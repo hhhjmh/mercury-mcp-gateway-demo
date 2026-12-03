@@ -1,0 +1,73 @@
+package demo.mercury.entrance;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.util.Assert;
+
+@SpringBootApplication
+public class EntranceApplication {
+    private static final Logger log = LoggerFactory.getLogger(EntranceApplication.class);
+    private static final Map<String, String> IDENTITIES = Map.of(
+            "research-token", "research",
+            "customer-token", "customer",
+            "admin-token", "admin");
+
+    public static void main(String[] args) {
+        SpringApplication.run(EntranceApplication.class, args);
+    }
+
+    @Bean
+    RouteLocator mcpRoute(RouteLocatorBuilder builder, @Value("${mercury.internal-key}") String internalKey) {
+        return builder.routes()
+                .route("mercury-mcp", route -> route.path("/mcp", "/admin/mcp/tools", "/admin/mcp/tools/**")
+                        .filters(filters -> filters.filter(bearerAuthentication(internalKey)))
+                        .uri("http://127.0.0.1:19000"))
+                .build();
+    }
+
+    /** 固定配置中的测试令牌映射为身份，内部请求头由入口重新写入。 */
+    private GatewayFilter bearerAuthentication(String internalKey) {
+        Assert.hasText(internalKey, "MERCURY_INTERNAL_KEY must be set");
+        return (exchange, chain) -> {
+            String path = exchange.getRequest().getPath().value();
+            List<String> authorizations = exchange.getRequest().getHeaders().getOrEmpty(HttpHeaders.AUTHORIZATION);
+            String authorization = authorizations.size() == 1 ? authorizations.get(0) : "";
+            String identity = authorization.regionMatches(true, 0, "Bearer ", 0, 7)
+                    ? IDENTITIES.get(authorization.substring(7)) : null;
+            if (identity == null) {
+                log.info("entrance method={} path={} outcome=denied status=401", exchange.getRequest().getMethod(), path);
+                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+                return exchange.getResponse().setComplete();
+            }
+
+            var request = exchange.getRequest().mutate().headers(headers -> {
+                List.copyOf(headers.keySet()).stream().filter(name -> name.toLowerCase(Locale.ROOT).startsWith("x-mercury-")
+                        || List.of("x-user", "x-role", "x-department", "x-user-id", "x-user-role")
+                        .contains(name.toLowerCase(Locale.ROOT))).forEach(headers::remove);
+                headers.remove(HttpHeaders.AUTHORIZATION);
+                headers.set("X-Mercury-Identity", identity);
+                headers.set("X-Mercury-Key", internalKey);
+            }).build();
+
+            return chain.filter(exchange.mutate().request(request).build())
+                    .doOnError(error -> log.warn("entrance identity={} method={} outcome=failed error={}",
+                            identity, request.getMethod(), error.getClass().getSimpleName()))
+                    .doOnSuccess(ignored -> log.info("entrance identity={} method={} path={} status={}",
+                            identity, request.getMethod(), path, exchange.getResponse().getStatusCode()));
+        };
+    }
+}

@@ -1,0 +1,31 @@
+server:
+  address: 127.0.0.1
+  port: 19000
+spring:
+  application:
+    name: mcp-gateway
+  ai:
+    mcp:
+      server:
+        name: mercury-gateway
+        version: 1.0.0
+        protocol: STREAMABLE
+        type: SYNC
+        streamable-http:
+          mcp-endpoint: /mcp
+    alibaba:
+      mcp:
+        gateway:
+          enabled: true
+          registry: nacos
+          nacos:
+            service-names:
+              - mercury-research
+              - mercury-customer
+        nacos:
+          server-addr: 127.0.0.1:8848
+          namespace: public
+mercury:
+  internal-key: ${MERCURY_INTERNAL_KEY}
+  permissions:
+    file: ${MERCURY_PERMISSIONS_FILE:}

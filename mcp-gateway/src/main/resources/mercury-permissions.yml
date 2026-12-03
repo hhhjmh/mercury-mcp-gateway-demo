@@ -1,0 +1,7 @@
+version: 1
+publishedAt: "2026-12-03T00:00:00Z"
+applicationGrants: [queryResult, queryCustomer]
+grants:
+  research: [queryResult]
+  customer: [queryCustomer]
+  admin: [queryResult, queryCustomer]

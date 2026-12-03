@@ -1,0 +1,24 @@
+server:
+  address: 127.0.0.1
+  port: 8082
+spring:
+  application:
+    name: customer-mcp-server
+  ai:
+    mcp:
+      server:
+        name: mercury-customer
+        version: 1.0.0
+        protocol: STREAMABLE
+        type: SYNC
+        streamable-http:
+          mcp-endpoint: /mcp
+    alibaba:
+      mcp:
+        nacos:
+          server-addr: 127.0.0.1:8848
+          namespace: public
+          register:
+            enabled: true
+            host: 127.0.0.1
+            port: 8082

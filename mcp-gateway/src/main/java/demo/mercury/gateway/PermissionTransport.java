@@ -1,0 +1,202 @@
+package demo.mercury.gateway;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.json.TypeRef;
+import io.modelcontextprotocol.server.transport.WebMvcStreamableServerTransportProvider;
+import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.spec.McpStreamableServerSession;
+import io.modelcontextprotocol.spec.McpStreamableServerTransport;
+import io.modelcontextprotocol.spec.McpStreamableServerTransportProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.servlet.function.RouterFunction;
+import org.springframework.web.servlet.function.ServerResponse;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/** 在 SDK 已解码的消息上检查权限，官方会话继续处理工具目录及调用。 */
+final class PermissionTransport implements McpStreamableServerTransportProvider {
+    static final String IDENTITY = "mercury.identity";
+    private static final Logger log = LoggerFactory.getLogger(PermissionTransport.class);
+    private static final TypeRef<McpSchema.CallToolRequest> TOOL_REQUEST = new TypeRef<>() { };
+
+    private final WebMvcStreamableServerTransportProvider delegate;
+
+    private final ToolCatalog catalog;
+    private final PermissionPolicy policy;
+
+    PermissionTransport(WebMvcStreamableServerTransportProvider delegate, ToolCatalog catalog, PermissionPolicy policy) {
+        this.delegate = delegate;
+        this.catalog = catalog;
+        this.policy = policy;
+    }
+
+    static boolean isKnown(String identity) {
+        return PermissionPolicy.IDENTITIES.contains(identity);
+    }
+
+    RouterFunction<ServerResponse> router() {
+        return delegate.getRouterFunction();
+    }
+
+    @Override
+    public void setSessionFactory(McpStreamableServerSession.Factory factory) {
+        delegate.setSessionFactory(request -> {
+            var init = factory.startSession(request);
+            return new McpStreamableServerSession.McpStreamableServerSessionInit(
+                    new AuthorizedSession(init.session(), request), init.initResult());
+        });
+    }
+
+    @Override
+    public List<String> protocolVersions() {
+        return delegate.protocolVersions();
+    }
+
+    @Override
+    public Mono<Void> notifyClients(String method, Object params) {
+        return delegate.notifyClients(method, params);
+    }
+
+    @Override
+    public Mono<Void> closeGracefully() {
+        return delegate.closeGracefully();
+    }
+
+    private final class AuthorizedSession extends McpStreamableServerSession {
+        private final McpStreamableServerSession session;
+
+        AuthorizedSession(McpStreamableServerSession session, McpSchema.InitializeRequest request) {
+            // 所有会话生命周期操作都转发，父类构造参数只用于保留 SDK 的会话类型。
+            super(session.getId(), request.capabilities(), request.clientInfo(), Duration.ZERO, Map.of(), Map.of());
+            this.session = session;
+        }
+
+        @Override
+        public Mono<Void> responseStream(McpSchema.JSONRPCRequest request, McpStreamableServerTransport transport) {
+            return Mono.deferContextual(context -> {
+                var identityContext = context.getOrDefault(McpTransportContext.KEY, McpTransportContext.EMPTY);
+                Object identity = identityContext.get(IDENTITY);
+                var snapshot = policy.current();
+                if (McpSchema.METHOD_TOOLS_LIST.equals(request.method())) {
+                    return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, null, catalog));
+                }
+                if (!McpSchema.METHOD_TOOLS_CALL.equals(request.method())) {
+                    return session.responseStream(request, transport);
+                }
+
+                String tool;
+                try {
+                    var call = transport.unmarshalFrom(request.params(), TOOL_REQUEST);
+                    tool = call == null ? null : call.name();
+                } catch (IllegalArgumentException exception) {
+                    tool = null;
+                }
+                if (!snapshot.allows(identity, tool)) {
+                    log.info("mcp audit identity={} operation=tools/call tool={} outcome=denied policyVersion={}", identity, tool, snapshot.version());
+                    var error = new McpSchema.JSONRPCResponse.JSONRPCError(-32001, "Tool access denied", null);
+                    return transport.sendMessage(new McpSchema.JSONRPCResponse(request.jsonrpc(), request.id(),
+                            null, error)).then(transport.closeGracefully());
+                }
+                if (!catalog.allows(tool)) {
+                    log.info("mcp audit identity={} operation=tools/call tool={} outcome=denied reason=TOOL_OFFLINE policyVersion={}",
+                            identity, tool, snapshot.version());
+                    var error = new McpSchema.JSONRPCResponse.JSONRPCError(-32002, "Tool is offline", null);
+                    return transport.sendMessage(new McpSchema.JSONRPCResponse(request.jsonrpc(), request.id(),
+                            null, error)).then(transport.closeGracefully());
+                }
+                return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, tool, catalog));
+            });
+        }
+
+        @Override
+        public McpStreamableServerSessionStream listeningStream(McpStreamableServerTransport transport) {
+            return session.listeningStream(transport);
+        }
+
+        @Override
+        public Flux<McpSchema.JSONRPCMessage> replay(Object id) {
+            return session.replay(id);
+        }
+
+        @Override
+        public Mono<Void> accept(McpSchema.JSONRPCNotification notification) {
+            return session.accept(notification);
+        }
+
+        @Override
+        public Mono<Void> accept(McpSchema.JSONRPCResponse response) {
+            return session.accept(response);
+        }
+
+        @Override
+        public Mono<Void> sendNotification(String method, Object params) {
+            return session.sendNotification(method, params);
+        }
+
+        @Override
+        public Mono<Void> delete() {
+            return session.delete();
+        }
+
+        @Override
+        public Mono<Void> closeGracefully() {
+            return session.closeGracefully();
+        }
+    }
+
+    private record ToolResponseTransport(McpStreamableServerTransport delegate, Object identity,
+                                         PermissionPolicy.Snapshot snapshot,
+                                         String tool, ToolCatalog catalog) implements McpStreamableServerTransport {
+        @Override
+        public Mono<Void> sendMessage(McpSchema.JSONRPCMessage message) {
+            return delegate.sendMessage(applyPermissionAndAudit(message));
+        }
+
+        @Override
+        public Mono<Void> sendMessage(McpSchema.JSONRPCMessage message, String messageId) {
+            return delegate.sendMessage(applyPermissionAndAudit(message), messageId);
+        }
+
+        private McpSchema.JSONRPCMessage applyPermissionAndAudit(McpSchema.JSONRPCMessage message) {
+            if (message instanceof McpSchema.JSONRPCResponse response) {
+                if (tool == null && response.result() instanceof McpSchema.ListToolsResult result) {
+                    var visible = result.tools().stream()
+                            .filter(entry -> snapshot.allows(identity, entry.name()) && catalog.allows(entry.name())).toList();
+                    log.info("mcp audit identity={} operation=tools/list outcome=success count={} policyVersion={}",
+                            identity, visible.size(), snapshot.version());
+                    return new McpSchema.JSONRPCResponse(response.jsonrpc(), response.id(),
+                            new McpSchema.ListToolsResult(visible, result.nextCursor()), null);
+                }
+                if (tool == null) {
+                    log.info("mcp audit identity={} operation=tools/list outcome=failed policyVersion={}", identity, snapshot.version());
+                } else {
+                    boolean failed = !(response.result() instanceof McpSchema.CallToolResult);
+                    if (response.result() instanceof McpSchema.CallToolResult result) {
+                        // Alibaba 1.1.2.3 会将部分下游异常转换为普通文本。
+                        failed |= Boolean.TRUE.equals(result.isError()) || result.content().stream().anyMatch(
+                                entry -> entry instanceof McpSchema.TextContent text
+                                        && (text.text().startsWith("Error:") || text.text().startsWith("\"Error:")));
+                    }
+                    log.info("mcp audit identity={} operation=tools/call tool={} outcome={} policyVersion={}",
+                            identity, tool, failed ? "failed" : "success", snapshot.version());
+                }
+            }
+            return message;
+        }
+
+        @Override
+        public <T> T unmarshalFrom(Object data, TypeRef<T> type) {
+            return delegate.unmarshalFrom(data, type);
+        }
+
+        @Override
+        public Mono<Void> closeGracefully() {
+            return delegate.closeGracefully();
+        }
+    }
+}
