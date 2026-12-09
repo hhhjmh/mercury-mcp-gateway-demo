@@ -11,6 +11,7 @@ import io.modelcontextprotocol.server.transport.WebMvcStreamableServerTransportP
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.mcp.server.autoconfigure.McpServerStreamableHttpWebMvcAutoConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -32,6 +33,19 @@ public class McpGatewayApplication {
     }
 
     @Bean
+    PermissionProvider permissionProvider(@Value("${mercury.mcp.permission.mode:XINGYUN}") String mode,
+            @Value("${mercury.permissions.file:}") String file,
+            @Value("${spring.ai.alibaba.mcp.nacos.namespace:public}") String namespace,
+            @Value("${mercury.mcp.permission.admin-url:http://127.0.0.1:19090}") String adminUrl,
+            @Value("${mercury.mcp.permission.admin-pull-key:}") String pullKey) {
+        return switch (mode) {
+            case "XINGYUN" -> new LocalPermissionProvider(file, namespace);
+            case "ADMIN" -> new AdminPermissionProvider(adminUrl, pullKey);
+            default -> throw new IllegalArgumentException("Unsupported permission mode");
+        };
+    }
+
+    @Bean
     PermissionTransport permissionTransport(@Qualifier("mcpServerObjectMapper") ObjectMapper mapper,
             ToolCatalog catalog, PermissionPolicy policy) {
         var transport = WebMvcStreamableServerTransportProvider.builder()
@@ -47,30 +61,33 @@ public class McpGatewayApplication {
     @Bean
     RouterFunction<ServerResponse> webMvcStreamableServerRouterFunction(PermissionTransport transport,
             InternalIdentity identities) {
-        Map<String, String> sessionOwners = new ConcurrentHashMap<>();
+        Map<String, SessionOwner> sessionOwners = new ConcurrentHashMap<>();
         return transport.router().filter((request, next) -> {
-            String identity = identities.verified(request);
+            var identity = identities.verifiedPrincipal(request);
             if (identity == null) {
                 log.info("mcp internal-auth method={} outcome=denied", request.method());
                 return ServerResponse.status(HttpStatus.UNAUTHORIZED).build();
             }
+            var owner = new SessionOwner(identity.userId(), identity.application());
             List<String> sessionIds = request.headers().header(SESSION_HEADER);
             String sessionId = request.headers().firstHeader(SESSION_HEADER);
-            if (sessionIds.size() > 1 || (sessionId != null && !identity.equals(sessionOwners.get(sessionId)))) {
-                log.info("mcp session-auth identity={} method={} outcome=denied", identity, request.method());
+            if (sessionIds.size() > 1 || (sessionId != null && !owner.equals(sessionOwners.get(sessionId)))) {
+                log.info("mcp session-auth identity={} method={} outcome=denied", identity.userId(), request.method());
                 return ServerResponse.notFound().build();
             }
             request.attributes().put(PermissionTransport.IDENTITY, identity);
             ServerResponse response = next.handle(request);
             String newSession = response.headers().getFirst(SESSION_HEADER);
             if (response.statusCode().is2xxSuccessful() && newSession != null) {
-                sessionOwners.put(newSession, identity);
+                sessionOwners.put(newSession, owner);
             }
             if (HttpMethod.DELETE.equals(request.method()) && response.statusCode().is2xxSuccessful()
                     && sessionId != null) {
-                sessionOwners.remove(sessionId, identity);
+                sessionOwners.remove(sessionId, owner);
             }
             return response;
         });
     }
+
+    private record SessionOwner(String userId, String application) {}
 }

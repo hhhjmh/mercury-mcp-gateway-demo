@@ -2,6 +2,7 @@ package demo.mercury.gateway;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 
 import com.alibaba.cloud.ai.mcp.nacos.service.NacosMcpOperationService;
 import com.alibaba.nacos.api.exception.NacosException;
@@ -24,6 +25,10 @@ public final class FaultInjectionGateway {
         @Primary
         ToolCatalog faultCatalog(NacosMcpOperationService nacos,
                 @Value("${mercury.test-fault-dir}") Path flags) {
+            Objects.requireNonNull(flags, "mercury.test-fault-dir");
+            if (!Files.isDirectory(flags)) {
+                throw new IllegalStateException("mercury.test-fault-dir is not a directory: " + flags);
+            }
             return new ToolCatalog(nacos) {
                 @Override
                 void write(ToolRef tool, Snapshot snapshot, boolean enabled) throws NacosException {
@@ -50,4 +55,6 @@ public final class FaultInjectionGateway {
             };
         }
     }
+
+
 }

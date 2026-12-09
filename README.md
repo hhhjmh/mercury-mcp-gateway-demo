@@ -1,6 +1,6 @@
 # Mercury MCP Gateway 最小 Demo
 
-Java 17，五个独立 Maven 模块。所有应用和 Compose 映射端口均使用 IPv4 回环地址。示例使用三个固定测试令牌和两套模拟数据。
+Java 17 本机演示。示例使用三个固定测试令牌和两套模拟数据。
 
 | 模块 | 端口 | 职责 |
 | --- | --- | --- |
@@ -24,12 +24,31 @@ Java 17，五个独立 Maven 模块。所有应用和 Compose 映射端口均使
 
 Boot 版本与 Alibaba MCP Starter 的发布 POM 对齐，Cloud 2025.0.x 对应 Boot 3.5.x。MCP SDK 版本以 Spring AI 1.1.2 的实际发布依赖为准。参考 [官方网关示例](https://github.com/spring-ai-alibaba/examples/tree/main/spring-ai-alibaba-mcp-example/spring-ai-alibaba-mcp-nacos-example/server/mcp-nacos-gateway-example)、[Gateway 文档](https://java2ai.com/integration/1.x/mcps/nacos/nacos-gateway-mcp/)、[Nacos 自动注册手册](https://www.nacos.io/docs/latest/manual/user/ai/mcp-auto-register/) 和 [Cloud 发布说明](https://spring.io/blog/2025/12/17/spring-cloud-2025-0-1-aka-northfields-has-been-released)。
 
-## 启动顺序
+## Windows 一键启动
 
-在项目根目录启动 Nacos 并构建：
+在 Windows PowerShell 或 PowerShell 7 中，从项目根目录直接运行启动脚本。脚本会识别已安装的 JDK 17，校验 `java.exe` 和 `javac.exe`，并为本次启动临时设置 Java 环境。也可以用 `JAVA_HOME` 指定 JDK。脚本优先复用各模块 `target` 下的 JAR，缺少时查找 Maven（含 Maven Wrapper 和 IntelliJ 自带 Maven）并构建。ADMIN 模式使用已安装的 Node.js，缺少前端依赖时会运行 `npm ci`。
 
 ```powershell
-docker compose up -d
+.\start-admin.ps1
+.\status-demo.ps1
+.\stop-demo.ps1
+.\start-xingyun.ps1
+.\status-demo.ps1
+```
+
+- **ADMIN** 启动 7 个组件。管理页面为 [127.0.0.1:5173](http://127.0.0.1:5173/)，默认本地管理令牌为 `mercury-demo-admin-local`。首次启动需在权限管理中保存并发布策略，有效发布前 MCP 工具访问默认拒绝。
+- **XINGYUN** 启动 5 个公共组件，加载内置 YAML 或 `MERCURY_PERMISSIONS_FILE` 指定的配置。两个模式均使用 [127.0.0.1:8080/mcp](http://127.0.0.1:8080/mcp) 作为 MCP 客户端连接地址。
+- 两种模式先检查本机 Nacos。可用实例须是 3.1.0，使用服务端 `8848`、gRPC `9848` 和控制台 `8083`，并允许本 Demo 访问本地 MCP 注册 API。需要启动新实例时，脚本依次检查 `NACOS_HOME`、已有缓存、项目及本机常用目录。缺少有效发行包时下载官方 ZIP 并解压到 `.demo-runtime/nacos/nacos-server-3.1.0/`。后续复用已验证的缓存。 [Nacos 3.1.0 官方下载](https://download.nacos.io/nacos-server/nacos-server-3.1.0.zip)
+- 自动启动使用官方 `startup.cmd -m standalone`。托管的 HTTP、gRPC 和控制台监听 `127.0.0.1`，配置和数据位于 `.demo-runtime/nacos-3.1.0`。发行包原有配置和数据独立保留。模式切换前运行 `stop-demo.ps1`。停止只处理本次 Demo 的进程，复用的 Nacos 继续运行。官方 3.1.0 的 `shutdown.cmd` 会关闭匹配的所有 Nacos JVM，因此托管实例按已核验的 PID 和启动时间关闭。
+- 状态命令显示 Java 版本和路径、Nacos 版本、健康、归属和监听地址，以及 Gateway 权限来源和版本。按模式分类的应用日志位于 `.demo-runtime/logs`，托管 Nacos 日志位于 `.demo-runtime/nacos-3.1.0/logs`。停止后保留 H2、Nacos 数据和日志。
+- 客户 MCP Server 默认使用 `8082`。如果被占用且 `18082` 可用，脚本会自动使用 `18082`。也可以用 `MERCURY_DEMO_CUSTOMER_PORT` 或 `MERCURY_DEMO_RESEARCH_PORT` 指定端口。脚本同步检查服务监听端口和 Nacos 注册端口。
+- 脚本使用本地演示密钥。可在当前 PowerShell 中设置 `MERCURY_INTERNAL_KEY`、`MERCURY_ADMIN_TOKEN` 和 `MERCURY_ADMIN_PULL_KEY` 覆盖默认值。使用自定义值时，运行状态命令的终端需提供相同的内部密钥和管理令牌。
+
+## 手动启动顺序
+
+手动启动时，先在本机启动独立的 Nacos 3.1.0。使控制台监听 `8083`，并按官方文档完成本地注册接口所需配置。在 Nacos 的 `bin` 目录运行 `startup.cmd -m standalone`，然后回到项目根目录构建。 [Nacos 3.1 快速开始](https://nacos.io/docs/v3.1/quickstart/quick-start/)
+
+```powershell
 mvn package
 ```
 
@@ -60,6 +79,62 @@ java -jar $client research-token mercury-customer_tools_queryCustomer denied-dem
 ```
 
 前三条自动调用各自可见的工具，预期分别看到研发、客户和两个工具。第四条预期 HTTP 401。第五条用显式指定的工具名向 SDK 构造调用，预期 JSON-RPC 错误 `-32001`。Gateway 对外名称由官方组件拼成 `<Nacos 服务名>_tools_<原工具名>`。对照网关的 `mcp audit` 和两个业务进程的 `business service=...` 日志确认真实调用与拒绝结果。
+
+## 本地权限配置（Phase 1）
+
+各阶段的定向测试和本机端到端结果见 [Phase 1–3 验收记录](docs/PHASE_01_02_03_VALIDATION.md)。
+
+Gateway 通过 `mercury.mcp.permission.mode` 启动时选择权限来源，默认值为 `XINGYUN`，本节说明本地模式。通过 `MERCURY_PERMISSIONS_FILE` 指定外部 YAML，或使用随包的 [默认策略](mcp-gateway/src/main/resources/mercury-permissions.yml)。外部配置更新请写入同目录临时文件，再原子替换目标文件。初次加载失败会阻止启动，运行时加载失败会保留最后有效版本。
+
+新策略用 `schemaVersion: 1`、递增的 `version` 和 `servers → tools → permission`。每个工具必须显式设置 `exposure`，且应用规则与用户、角色、部门之一同时命中才能使用。无规则、隐藏和未配置工具在列表中不可见，直接调用返回 `-32001`。上下架仍由 Nacos 与 Gateway 生命周期接口管理。旧版 `applicationGrants` 和 `grants` YAML 仍可读。迁移文件时请使用更高的策略版本。
+
+## 双模式身份 Mock（Phase 4）
+
+两种模式都由入口将三个固定测试令牌映射为 Mock 身份。客户端只提交 Bearer Token。入口覆盖内部身份头，MCP Gateway 验证内部共享密钥，并把每个会话绑定到用户和应用。
+
+| 测试令牌 | 用户 | 部门 | 角色 | 应用 |
+| --- | --- | --- | --- | --- |
+| `research-token` | `research` | `research` | — | `mercury-demo` |
+| `customer-token` | `customer` | `customer` | — | `mercury-demo` |
+| `admin-token` | `admin` | `administration` | `mcp-admin` | `mercury-demo` |
+
+XINGYUN 模式可以在 Admin 停止时启动。ADMIN 模式运行中拉取失败时继续使用进程内最后有效快照。验证结果见 [Phase 4 联合验收](docs/PHASE_04_DUAL_MODE.md)。
+
+## Admin 权限发布（Phase 2）
+
+Admin Backend 默认监听 `127.0.0.1:19090`，使用文件型 H2（`./data/mercury-admin`）。可通过 `MERCURY_ADMIN_DB_URL` 指定其他 H2 文件位置。启动前设置两个不同的测试密钥 `MERCURY_ADMIN_TOKEN` 和 `MERCURY_ADMIN_PULL_KEY`，分别用于管理请求与 Gateway 读取。密钥通过运行环境注入。
+
+```powershell
+mvn -pl admin-server,mcp-gateway -am package
+java -jar admin-server/target/admin-server-0.1.0-SNAPSHOT.jar
+```
+
+启动 Gateway 前设置 `MERCURY_MCP_PERMISSION_MODE=ADMIN`，给它提供同一个 `MERCURY_ADMIN_PULL_KEY` 及原有内部密钥。默认 Admin 地址为 `http://127.0.0.1:19090`，可以用 `MERCURY_ADMIN_URL` 覆盖。模式只在启动时选择。ADMIN 冷启动未加载策略时，列表为空且工具调用被拒绝。拉取失败时保留进程内最后有效快照，重新连通后继续同步。XINGYUN 继续读取本地 YAML。
+
+| API | 用途 |
+| --- | --- |
+| `PUT /api/admin/policy/draft` | 保存 JSON 草稿，结构与 Phase 1 YAML 相同。提交的 `version` 只需为正整数，发布版本由服务端分配。响应包含草稿 `revision` |
+| `GET /api/admin/policy/draft` | 读取最近保存的草稿和修订号 |
+| `POST /api/admin/policy/publish?draftRevision=<revision>` | 发布指定的当前草稿。草稿过期返回 409，重复发布同一个修订返回原版本 |
+| `GET /api/admin/policy/current` | 读取当前已发布配置，无发布版本时返回 404 |
+| `GET /api/admin/policy/versions` 和 `GET /api/admin/policy/versions/{version}` | 列出发布历史和查看指定版本 |
+| `GET /internal/permissions/current` | Gateway 专用，只返回已发布快照 |
+
+管理接口带 `Authorization: Bearer <MERCURY_ADMIN_TOKEN>`，内部拉取接口使用 `MERCURY_ADMIN_PULL_KEY`。保存草稿不会改变已发布快照或 Nacos 状态。
+
+## Admin 前端（Phase 3）
+
+先启动 Nacos、两个 MCP Server、Gateway 和 Admin Backend。Admin 与 Gateway 使用相同的 `MERCURY_INTERNAL_KEY` 和 Nacos 命名空间，默认 `public`。本机地址可通过 `MERCURY_ADMIN_NACOS_URL` 和 `MERCURY_ADMIN_GATEWAY_URL` 覆盖。
+
+```powershell
+cd admin-web
+npm ci
+npm run dev
+```
+
+打开 `http://127.0.0.1:5173/`，输入 Admin Backend 的管理令牌。Vite 将 `/api/admin` 转发至本机 `19090`，可用 `MERCURY_ADMIN_WEB_PROXY` 修改目标。`npm run build` 检查 TypeScript 并生成前端产物。
+
+工具目录实时读取 Nacos。Gateway 可管理的工具提供上下架操作，其他工具仍可查看目录和编辑权限草稿。暴露状态与权限需保存草稿并发布后才会被 ADMIN 模式加载。系统设置中的模式只用于导出下次启动配置。
 
 ## 工具上下架
 

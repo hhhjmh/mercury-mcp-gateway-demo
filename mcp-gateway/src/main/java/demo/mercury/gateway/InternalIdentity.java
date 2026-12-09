@@ -3,6 +3,9 @@ package demo.mercury.gateway;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
+import java.util.Set;
+
+import demo.mercury.permission.McpIdentity;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -21,12 +24,29 @@ final class InternalIdentity {
 
     String verified(ServerRequest request) {
         List<String> keys = request.headers().header("X-Mercury-Key");
-        List<String> identities = request.headers().header("X-Mercury-Identity");
+        List<String> identities = request.headers().header(McpIdentity.USER_HEADER);
         if (keys.size() != 1 || identities.size() != 1
                 || !MessageDigest.isEqual(expected, keys.get(0).getBytes(StandardCharsets.UTF_8))
-                || !PermissionTransport.isKnown(identities.get(0))) {
+                || !PermissionPolicy.IDENTITIES.contains(identities.get(0))) {
             return null;
         }
         return identities.get(0);
+    }
+
+    /** MCP 请求必须带入口生成的完整主体，服务管理接口沿用原有身份校验。 */
+    McpIdentity verifiedPrincipal(ServerRequest request) {
+        String user = verified(request);
+        List<String> departments = request.headers().header(McpIdentity.DEPARTMENT_HEADER);
+        List<String> applications = request.headers().header(McpIdentity.APPLICATION_HEADER);
+        List<String> roles = request.headers().header(McpIdentity.ROLES_HEADER);
+        if (user == null || departments.size() != 1 || applications.size() != 1 || roles.size() > 1) {
+            return null;
+        }
+        try {
+            return new McpIdentity(user, departments.get(0),
+                    roles.isEmpty() ? Set.of() : Set.of(roles.get(0).split(",", -1)), applications.get(0));
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 }

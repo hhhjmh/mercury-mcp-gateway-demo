@@ -18,8 +18,9 @@ class ToolAdminRoutes {
     private static final String ROOT = "/admin/mcp/tools";
 
     @Bean
-    RouterFunction<ServerResponse> toolManagement(ToolAdministration admin, InternalIdentity identities) {
+    RouterFunction<ServerResponse> toolManagement(ToolAdministration admin, InternalIdentity identities, PermissionPolicy policy) {
         return RouterFunctions.route()
+                .GET("/admin/mcp/permission-status", request -> ServerResponse.ok().body(policy.status()))
                 .GET(ROOT, request -> ServerResponse.ok().body(admin.list()))
                 .GET(ROOT + "/{toolName}/status",
                         request -> ServerResponse.ok().body(admin.status(request.pathVariable("toolName"))))

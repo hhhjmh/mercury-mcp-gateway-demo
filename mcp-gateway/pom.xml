@@ -10,6 +10,11 @@
   <artifactId>mcp-gateway</artifactId>
   <dependencies>
     <dependency>
+      <groupId>demo.mercury</groupId>
+      <artifactId>permission-model</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.ai</groupId>
       <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
     </dependency>

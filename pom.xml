@@ -14,7 +14,9 @@
   <packaging>pom</packaging>
   <modules>
     <module>entrance-gateway</module>
+    <module>permission-model</module>
     <module>mcp-gateway</module>
+    <module>admin-server</module>
     <module>research-mcp-server</module>
     <module>customer-mcp-server</module>
     <module>mcp-client-demo</module>

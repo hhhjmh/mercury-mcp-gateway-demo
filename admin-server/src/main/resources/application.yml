@@ -1,0 +1,22 @@
+server:
+  address: 127.0.0.1
+  port: 19090
+spring:
+  application:
+    name: admin-server
+  datasource:
+    url: ${MERCURY_ADMIN_DB_URL:jdbc:h2:file:./data/mercury-admin;DB_CLOSE_ON_EXIT=FALSE}
+    username: sa
+  sql:
+    init:
+      mode: always
+  jackson:
+    default-property-inclusion: non_null
+mercury:
+  admin:
+    token: ${MERCURY_ADMIN_TOKEN:}
+    pull-key: ${MERCURY_ADMIN_PULL_KEY:}
+    nacos-url: ${MERCURY_ADMIN_NACOS_URL:http://127.0.0.1:8848}
+    nacos-namespace: ${MERCURY_ADMIN_NACOS_NAMESPACE:public}
+    gateway-url: ${MERCURY_ADMIN_GATEWAY_URL:http://127.0.0.1:19000}
+    gateway-key: ${MERCURY_INTERNAL_KEY:}

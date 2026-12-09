@@ -1,0 +1,55 @@
+export const subjects = ['applications', 'departments', 'roles', 'users'] as const
+export type Subject = typeof subjects[number]
+export type Rules = Record<Subject, string[]>
+export interface ToolRule { name: string; exposure: boolean; permission: Rules }
+export interface ServerRule { namespace: string; name: string; tools: ToolRule[] }
+export interface Policy { schemaVersion: 1; version: number; publishedAt?: string; servers: ServerRule[] }
+export interface Draft { revision: number; config: Policy }
+export interface Version { version: number; publishedAt: string }
+export interface Server { id: string; namespace: string; name: string; protocol: string; description: string; version: string }
+export interface GatewayTool { nacosEnabled: boolean; gatewayRegistered: boolean; inSync: boolean }
+export interface Tool { name: string; description: string; enabled: boolean; gateway?: GatewayTool }
+export interface GatewayStatus { mode: 'ADMIN' | 'XINGYUN'; loadedVersion: number; syncResult: string }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+export function api(token: string) {
+  async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    const response = await fetch('/api/admin' + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!response.ok) {
+      const data = await response.json().catch(() => null)
+      const defaults: Record<number, string> = {
+        401: '管理令牌无效', 404: '未找到记录', 409: '当前状态有冲突，请刷新后重试',
+        422: '权限配置无效', 502: 'Nacos 目录不可用', 503: 'Gateway 不可用或未确认操作',
+      }
+      throw new ApiError(response.status, data?.error && response.status === 422
+        ? defaults[422] + ' · ' + data.error
+        : defaults[response.status] ?? ('请求失败 · HTTP ' + response.status))
+    }
+    return response.json() as Promise<T>
+  }
+  async function optional<T>(path: string): Promise<T | null> {
+    try { return await request<T>(path) }
+    catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error }
+  }
+  return {
+    servers: () => request<Server[]>('/servers'),
+    tools: (server: string) => request<Tool[]>('/servers/' + encodeURIComponent(server) + '/tools'),
+    lifecycle: (server: string, tool: string, enabled: boolean) =>
+      request<GatewayTool>('/servers/' + encodeURIComponent(server) + '/tools/' + encodeURIComponent(tool) + '/lifecycle',
+        'PUT', { enabled }),
+    current: () => optional<Policy>('/policy/current'),
+    draft: () => optional<Draft>('/policy/draft'),
+    save: (config: Policy) => request<Draft>('/policy/draft', 'PUT', config),
+    publish: (revision: number) => request<Policy>('/policy/publish?draftRevision=' + revision, 'POST'),
+    versions: () => request<Version[]>('/policy/versions'),
+    version: (version: number) => request<Policy>('/policy/versions/' + version),
+    status: () => request<GatewayStatus>('/gateway/status'),
+  }
+}

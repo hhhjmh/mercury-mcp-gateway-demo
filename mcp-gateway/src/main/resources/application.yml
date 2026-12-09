@@ -27,5 +27,10 @@ spring:
           namespace: public
 mercury:
   internal-key: ${MERCURY_INTERNAL_KEY}
+  mcp:
+    permission:
+      mode: ${MERCURY_MCP_PERMISSION_MODE:XINGYUN}
+      admin-url: ${MERCURY_ADMIN_URL:http://127.0.0.1:19090}
+      admin-pull-key: ${MERCURY_ADMIN_PULL_KEY:}
   permissions:
     file: ${MERCURY_PERMISSIONS_FILE:}

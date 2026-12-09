@@ -1,1 +1,17 @@
 /**/target/
+/data/
+/admin-server/data/
+/admin-web/node_modules/
+/admin-web/dist/
+/.demo-runtime/
+/.idea/
+/.proxyai/
+/.env
+/.env.local
+/nacos/
+/nacos-3.1.0/
+/nacos-server-3.1.0/
+nacos-server-3.1.0.zip
+*.log
+*.mv.db
+*.trace.db
