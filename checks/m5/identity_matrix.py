@@ -1,0 +1,237 @@
+"""M7 only. M5-02, M5-ID-01..13. Both modes run against the same live SDK clients."""
+
+import asyncio
+from contextlib import asynccontextmanager
+import json
+import time
+from uuid import uuid4
+
+import httpx
+import jwt
+from mcp import ClientSession, McpError
+from mcp.client.streamable_http import streamable_http_client
+
+SERVICES = {"mercury-orders": 18086, "mercury-orders-python": 18088}
+CANARY = "M5-SYNTHETIC-PRIVATE-7F3A"
+TOOLS = {name + "_tools_queryOrder" for name in SERVICES}
+ORDER = {"orderId": "DEMO-1"}
+
+
+def headers(token):
+    return {
+        "Authorization": "Bearer " + token,
+        "X-Mercury-Identity": "admin",
+        "X-Mercury-Application": "order-demo",
+        "X-Mercury-Key": CANARY,
+        "X-Mercury-Trace-Id": CANARY,
+    }
+
+
+@asynccontextmanager
+async def session(token=None, port=8080):
+    traces = []
+
+    async def capture(response):
+        if response.request.method == "POST":
+            traces.append(response.headers.get("X-Mercury-Trace-Id"))
+
+    async with httpx.AsyncClient(
+        headers=headers(token) if token else {},
+        trust_env=False,
+        timeout=30,
+        event_hooks={"response": [capture]},
+    ) as http:
+        async with streamable_http_client(f"http://127.0.0.1:{port}/mcp", http_client=http) as (
+            rx,
+            tx,
+            session_id,
+        ):
+            async with ClientSession(rx, tx) as sdk:
+                await sdk.initialize()  # includes notifications/initialized
+                yield sdk, session_id(), traces
+
+
+async def listed(sdk):
+    names, cursors = set(), set()
+    page = await sdk.list_tools()
+    while True:
+        for tool in page.tools:
+            assert tool.name not in names
+            names.add(tool.name)
+            if tool.name in TOOLS:
+                assert tool.inputSchema["required"] == ["orderId"]
+                assert tool.outputSchema["type"] == "object"
+                assert set(tool.outputSchema["required"]) == {"orderId", "status", "source"}
+        if not page.nextCursor:
+            return names
+        assert page.nextCursor not in cursors
+        cursors.add(page.nextCursor)
+        page = await sdk.list_tools(cursor=page.nextCursor)
+
+
+async def wait_list(sdk, expected):
+    for _ in range(120):
+        if await listed(sdk) == expected:
+            return
+        await asyncio.sleep(0.25)
+    raise AssertionError("Directory did not converge")
+
+
+async def denied(sdk, name, traces, code, evidence):
+    try:
+        await sdk.call_tool(
+            name, ORDER, meta={"applicationId": "order-demo", "mercury/identity": CANARY}
+        )
+    except McpError as error:
+        assert error.error.code == code
+        evidence.append((traces[-1], name, "DENIED", False))
+        return
+    raise AssertionError("Gateway granted a forbidden call")
+
+
+def check_error(result, code):
+    assert result.isError is True and result.structuredContent is None
+    error = json.loads(result.content[0].text)
+    assert error["code"] == code
+    assert error["traceId"] == result.meta["traceId"]
+    assert error["requestId"] == result.meta["requestId"]
+
+
+def signed(key, name, **changes):
+    now = int(time.time())
+    claims = dict(
+        iss="mercury-gateway",
+        aud=name,
+        environment="local",
+        namespace="public",
+        serverId=name,
+        toolName="queryOrder",
+        kind="APPLICATION",
+        applicationId="order-demo",
+        iat=now,
+        exp=now + 30,
+        policyVersion=1,
+        traceId=str(uuid4()),
+        requestId=str(uuid4()),
+    )
+    claims.update(changes)
+    return jwt.encode(claims, key, algorithm="RS256", headers={"typ": "mercury-call+jwt"})
+
+
+async def direct(name, port, key):
+    async with session(port=port) as (sdk, _, _):
+        # ID-05,06,07. No identity, forgery, expiry and correctly signed wrong scopes.
+        now = int(time.time())
+        for meta in (
+            None,
+            {"serviceId": "mercury-gateway", "applicationId": "order-demo"},
+            {"mercury/identity": CANARY},
+        ):
+            check_error(await sdk.call_tool("queryOrder", ORDER, meta=meta), "UNAUTHENTICATED")
+        for changes in (
+            dict(iat=now - 60, exp=now - 30),
+            dict(iat=now + 60, exp=now + 90),
+            dict(iss="other"),
+            dict(aud="other"),
+            dict(serverId="other"),
+            dict(namespace="other"),
+            dict(environment="other"),
+            dict(toolName="other"),
+            dict(kind="USER"),
+            dict(userId="incomplete"),
+            dict(policyVersion=0),
+        ):
+            result = await sdk.call_tool(
+                "queryOrder", ORDER, meta={"mercury/identity": signed(key, name, **changes)}
+            )
+            check_error(result, "UNAUTHENTICATED")
+        good = signed(key, name, kind="USER", userId="buyer", departmentId="orders", roles=["reader"])
+        raw = await sdk.call_tool("queryOrder", ORDER, meta={"mercury/identity": good})
+        assert not raw.isError and raw.meta["parentRequestId"]
+        return raw.structuredContent
+
+
+async def probe(http, sid, token, expected):
+    # Replay a tools/list HTTP request on an existing, closed or foreign session.
+    response = await http.post(
+        "http://127.0.0.1:8080/mcp",
+        headers={
+            **headers(token),
+            "Mcp-Session-Id": sid,
+            "Accept": "application/json, text/event-stream",
+        },
+        json={"jsonrpc": "2.0", "id": 50, "method": "tools/list", "params": {}},
+    )
+    assert response.status_code == expected
+
+
+async def matrix(key, update):
+    evidence, seen, results = [], set(), []
+    async with httpx.AsyncClient(trust_env=False) as http:
+        async with session("order-user-token") as (sdk, sid, traces):
+            assert sid
+            await wait_list(sdk, TOOLS)
+            await probe(http, sid, CANARY, 401)
+            for token in ("order-peer-token", "order-other-token", "order-app-token"):  # ID-11,12
+                await probe(http, sid, token, 404)
+            for name, port in SERVICES.items():
+                tool = name + "_tools_queryOrder"
+                raw = await direct(name, port, key)
+                # ID-01,02,07,13. Caller-supplied meta cannot override the authenticated identity.
+                for args, code in (
+                    (ORDER, "SUCCESS"),
+                    ({"orderId": "DEMO-2"}, "ACCESS_DENIED"),
+                    ({"orderId": 42}, "INVALID_ARGUMENT"),
+                    ({**ORDER, "applicationId": "order-demo"}, "INVALID_ARGUMENT"),
+                ):
+                    result = await sdk.call_tool(tool, args, meta={"mercury/identity": CANARY})
+                    if code == "SUCCESS":
+                        assert not result.isError and result.structuredContent == raw
+                        assert raw == {**ORDER, "source": name, "status": "SHIPPED"}
+                        assert json.loads(result.content[0].text) == raw
+                        results.append(raw)
+                    else:
+                        check_error(result, code)
+                    meta = result.meta
+                    assert set(meta) == {"traceId", "requestId", "parentRequestId"}
+                    assert meta["traceId"] == traces[-1] != CANARY
+                    assert len(set(meta.values())) == 3 and seen.isdisjoint(meta.values())
+                    seen.update(meta.values())
+                    evidence.append((traces[-1], tool, code, True))
+            # ID-10, then grant again and unpublish on the SAME session.
+            for state, code in (("revoked", -32001), ("offline", -32002)):
+                await update(state)
+                await wait_list(sdk, set())
+                for tool in TOOLS:
+                    await denied(sdk, tool, traces, code, evidence)
+                await update("active")
+                await wait_list(sdk, TOOLS)
+        await probe(http, sid, "order-user-token", 404)
+        await probe(http, str(uuid4()), "order-user-token", 404)
+
+    for token, expected in (
+        ("admin-token", "ACCESS_DENIED"),
+        ("order-app-token", "SUCCESS"),
+        ("order-peer-token", "SUCCESS"),
+        ("order-other-token", "DENIED"),
+        ("order-ungranted-token", "DENIED"),
+        ("application-token", "DENIED"),
+    ):
+        # ID-03,04,08,09. Same user in another app, or a pure app without an explicit grant.
+        async with session(token) as (sdk, _, traces):
+            assert await listed(sdk) == (set() if expected == "DENIED" else TOOLS)
+            for tool in sorted(TOOLS):
+                if expected == "DENIED":
+                    await denied(sdk, tool, traces, -32001, evidence)
+                    continue
+                result = await sdk.call_tool(tool, ORDER, meta={"applicationId": "order-demo"})
+                if expected == "SUCCESS":
+                    assert (
+                        not result.isError
+                        and result.structuredContent["source"] == tool.split("_tools_")[0]
+                    )
+                else:
+                    check_error(result, expected)
+                assert result.meta["traceId"] == traces[-1]
+                evidence.append((traces[-1], tool, expected, True))
+    return results, evidence

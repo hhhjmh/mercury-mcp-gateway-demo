@@ -35,7 +35,7 @@ if __name__ == "__main__":
 | 参数 | 默认值与约束 |
 |---|---|
 | name、port | 必填，稳定注册名及 1–65535 整数端口。服务与工具只用字母、数字、点、下划线和连字符，禁止 `_tools_` 和边界重叠 |
-| host、register_host | 监听 IPv4 默认 127.0.0.1，注册地址默认随监听地址。监听 0.0.0.0 时必须另传可达的具体地址。登记端口使用监听端口 |
+| host、register_host | 监听 IPv4 默认 127.0.0.1，注册地址默认随监听地址。Demo 禁止非回环监听。登记端口使用监听端口 |
 | version、endpoint | 1.0.0、/mcp。下游采用无状态 Streamable HTTP |
 | environment、namespace、group | local、public、DEFAULT_GROUP。环境通过独立注册中心或命名空间隔离，Gateway 和策略必须同域 |
 | server_addr、nacos_enabled | 127.0.0.1:8848、True。单个 Nacos 地址，需连通服务端及 gRPC 端口。False 完全跳过登记 |
@@ -45,7 +45,7 @@ if __name__ == "__main__":
 
 ## 身份、数据权限与调用边界
 
-`verifier(request, tool_name)` 收到官方 SDK RequestContext 和注册原名。由业务适配器验证来源、服务凭据、主体、完整性和时效，返回 TrustedCaller 或 None。请求参数、头和 _meta 只能作为待验证输入。禁止直接转成可信身份。实际凭据规范留待 M5。
+`verifier(request, tool_name)` 收到官方 SDK RequestContext 和注册原名。由业务适配器验证来源、服务凭据、主体、完整性和时效，返回 TrustedCaller 或 None。请求参数、头和 _meta 只能作为待验证输入。禁止直接转成可信身份。
 
 - 用户身份提供 service_id、application_id、user_id、department_id 及角色集合 roles。纯应用只提供前两项。可信 trace_id 可选。
 - `data_access(context, arguments)` 在严格校验后取得独立 JSON 视图，按原工具、应用、用户和业务对象限定范围，仅显式 True 放行。业务函数声明 `context: InvocationContext` 即可接收独立不可变上下文，该参数不出现在 Schema 中。不在全局、线程或会话保存主体。
@@ -59,7 +59,7 @@ Uvicorn 监听后查询 Nacos 3.1.0 v3 Admin MCP 定义。首次 POST 创建 REF
 
 通过 Naming SDK 登记 `<name>::<version>` 临时实例，正常停止只注销本实例。运行时短暂断连依靠 SDK 重连和 redo，要求 Nacos 的持久化定义仍在。注册中心丢失定义或冷启动失败，先恢复定义和连接再重启。3.0.4 的 shutdown 错误地 await 同步 stop，适配层分别关闭 RPC、更新器、redo 和临时目录。a2a-sdk 固定 0.3.25，避免 1.x 导入冲突。
 
-工具注册后默认关闭。管理员在 `GET /admin/mcp/tools` 核对技术目录，通过 ADMIN 或 XINGYUN v2 声明四维资产、发布、曝光及逐条应用主体授权，客户端调用 `<name>_tools_<原名>`。下游身份与业务数据权限独立生效。Gateway 当前转发可能丢失错误状态、结构化结果与关联字段，必须保留直连对照。
+工具注册后默认关闭。管理员在 `GET /admin/mcp/tools` 核对技术目录，通过 ADMIN 或 XINGYUN v2 声明四维资产、发布、曝光及逐条应用主体授权，客户端调用 `<name>_tools_<原名>`。下游身份与业务数据权限独立生效。M5 转发尚待 M7 验证，必须保留直连对照。
 
 ## 构建与排障
 
@@ -83,8 +83,12 @@ $py = '.\.venv-install\Scripts\python.exe'
 |---|---|
 | 注册失败 | 检查隔离 Nacos 配置、HTTP 和 gRPC 连通性、同版本定义及可达 IP。使用代理时只在服务启动环境中把 Nacos 主机加入 no_grpc_proxy。Starter 不修改宿主代理。当前适配面向 M1 本地无认证隔离环境 |
 | Gateway 不可见 | 检查命名空间、技术健康、业务发布、曝光及应用和主体授权 |
-| UNAUTHENTICATED | 默认没有可信验证器。禁止把真实业务改为公开。先用订单示例的本地模拟复验 |
+| UNAUTHENTICATED | 确认已配置公钥或验证器。禁止把真实业务改为公开。先用订单示例的本地模拟复验 |
 | INVALID_ARGUMENT | 数字字符串、JSON 字符串冒充对象、缺字段或额外字段均可能被拒绝 |
 | INTERNAL_ERROR | 用 requestId 和 phase 区分执行、转换与输出失败，不自动重放 |
 
 M7 从 Mercury 仓库根目录执行 `.\m4-checks.ps1`，真实层使用 `.\m4-checks.ps1 -Live`，详细前置条件见仓库 README 的 M4 部分。不要在业务环境运行故障场景。
+
+## M5 可信调用
+
+将公钥文件 Path 传给 MercuryMCP 的 gateway_public_key，与自定义 verifier 二选一。仅回环监听。私钥只配置到 Gateway。按[身份契约](../docs/V2.0_IDENTITY_CONTEXT.md)隔离部署，受保护工具缺失验证默认拒绝。订单专项使用 order-user-token 或 order-app-token，校验 DEMO-1 的 source、traceId、parentRequestId 和 DEMO-2 的 ACCESS_DENIED。功能 NOT_RUN。

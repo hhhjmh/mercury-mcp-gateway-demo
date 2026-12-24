@@ -1,6 +1,8 @@
 package demo.mercury.starter;
 
 import java.util.List;
+import demo.mercury.permission.GatewayToken;
+import demo.mercury.permission.ToolAsset;
 
 import com.alibaba.cloud.ai.autoconfigure.mcp.register.NacosMcpRegisterAutoConfiguration;
 import com.alibaba.cloud.ai.mcp.nacos.NacosMcpProperties;
@@ -26,8 +28,23 @@ import static demo.mercury.starter.ServerDefaults.NACOS;
 public class MercuryServerAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
-    TrustedCallerVerifier trustedCallerVerifier() {
-        return (exchange, request) -> null;
+    TrustedCallerVerifier trustedCallerVerifier(Environment env, McpServerProperties properties) throws Exception {
+        String file = env.getProperty("MERCURY_GATEWAY_PUBLIC_KEY", "");
+        if (file.isBlank()) return (exchange, request) -> null;
+        var key = GatewayToken.publicKey(java.nio.file.Path.of(file));
+        String gateway = env.getProperty("mercury.mcp.gateway-service-id", "mercury-gateway");
+        String environment = env.getProperty("mercury.mcp.environment", "local");
+        String namespace = env.getProperty(NACOS + "namespace", "public");
+        return (exchange, request) -> {
+            try {
+                var target = new ToolAsset(environment, namespace, properties.getName(), request.name());
+                var verified = GatewayToken.verify(key, gateway, target, request.meta(), java.time.Instant.now());
+                return verified == null ? null : new TrustedCallerVerifier.Caller(verified.serviceId(),
+                        verified.identity(), verified.traceId(), verified.requestId(), verified.policyVersion());
+            } catch (Exception invalid) {
+                return null;
+            }
+        };
     }
 
     @Bean

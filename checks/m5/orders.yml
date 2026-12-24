@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "version": 1,
+  "assets": [
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders",
+        "originalToolName": "queryOrder"
+      },
+      "published": true,
+      "exposure": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders-python",
+        "originalToolName": "queryOrder"
+      },
+      "published": true,
+      "exposure": true
+    }
+  ],
+  "grants": [
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders",
+        "originalToolName": "queryOrder"
+      },
+      "application": "order-demo",
+      "subjectType": "APPLICATION",
+      "subjectId": "order-demo",
+      "enabled": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders",
+        "originalToolName": "queryOrder"
+      },
+      "application": "order-demo",
+      "subjectType": "DEPARTMENT",
+      "subjectId": "orders",
+      "enabled": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders",
+        "originalToolName": "queryOrder"
+      },
+      "application": "order-demo",
+      "subjectType": "ROLE",
+      "subjectId": "reviewer",
+      "enabled": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders",
+        "originalToolName": "queryOrder"
+      },
+      "application": "mercury-demo",
+      "subjectType": "ROLE",
+      "subjectId": "mcp-admin",
+      "enabled": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders-python",
+        "originalToolName": "queryOrder"
+      },
+      "application": "order-demo",
+      "subjectType": "APPLICATION",
+      "subjectId": "order-demo",
+      "enabled": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders-python",
+        "originalToolName": "queryOrder"
+      },
+      "application": "order-demo",
+      "subjectType": "DEPARTMENT",
+      "subjectId": "orders",
+      "enabled": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders-python",
+        "originalToolName": "queryOrder"
+      },
+      "application": "order-demo",
+      "subjectType": "ROLE",
+      "subjectId": "reviewer",
+      "enabled": true
+    },
+    {
+      "asset": {
+        "environment": "local",
+        "namespace": "public",
+        "serverId": "mercury-orders-python",
+        "originalToolName": "queryOrder"
+      },
+      "application": "mercury-demo",
+      "subjectType": "ROLE",
+      "subjectId": "mcp-admin",
+      "enabled": true
+    }
+  ]
+}

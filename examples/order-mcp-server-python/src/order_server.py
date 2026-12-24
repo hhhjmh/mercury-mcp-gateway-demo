@@ -1,6 +1,7 @@
 """A standalone consumer of the installed Mercury distribution."""
 
 import argparse
+import os
 from pathlib import Path
 
 from mercury_mcp import MercuryMCP
@@ -31,6 +32,9 @@ def order_scope(context, arguments):
 
 
 def create_server(*, simulate=False, name="mercury-orders-python", port=18088, **settings):
+    public_key = os.environ.get("MERCURY_GATEWAY_PUBLIC_KEY")
+    if not simulate and public_key:
+        settings.setdefault("gateway_public_key", Path(public_key))
     server = MercuryMCP(
         name=name,
         port=port,

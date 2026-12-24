@@ -52,7 +52,8 @@ public class McpGatewayApplication {
                 .jsonMapper(new JacksonMcpJsonMapper(mapper))
                 .mcpEndpoint("/mcp")
                 .contextExtractor(request -> McpTransportContext.create(Map.of(
-                        PermissionTransport.IDENTITY, request.attribute(PermissionTransport.IDENTITY).orElseThrow())))
+                        PermissionTransport.IDENTITY, request.attribute(PermissionTransport.IDENTITY).orElseThrow(),
+                        Admission.KEY, request.attribute(Admission.KEY).orElseThrow())))
                 .build();
         return new PermissionTransport(transport, catalog, policy);
     }
@@ -76,13 +77,14 @@ public class McpGatewayApplication {
                 return ServerResponse.notFound().build();
             }
             request.attributes().put(PermissionTransport.IDENTITY, identity);
+            request.attributes().put(Admission.KEY, Admission.Hop.from(request));
             ServerResponse response = next.handle(request);
             String newSession = response.headers().getFirst(SESSION_HEADER);
             if (response.statusCode().is2xxSuccessful() && newSession != null) {
                 sessionOwners.put(newSession, owner);
             }
-            if (HttpMethod.DELETE.equals(request.method()) && response.statusCode().is2xxSuccessful()
-                    && sessionId != null) {
+            if (sessionId != null && (response.statusCode().value() == 404
+                    || HttpMethod.DELETE.equals(request.method()) && response.statusCode().is2xxSuccessful())) {
                 sessionOwners.remove(sessionId, owner);
             }
             return response;

@@ -89,7 +89,7 @@ spring:
 | 没找到工具、工具重名 | 检查 Spring Bean、公开方法、编译参数名、官方 @Tool、保留分隔符与重复回调 |
 | 注册失败或无实例 | 核对地址、命名空间、版本、绑定地址、同版本 Schema、临时实例设置、服务端及 gRPC 可达性 |
 | 管理目录有定义，列表没有 | 核对健康、发布、曝光、策略版本、有效期和应用与主体的同条授权 |
-| 下游 UNAUTHENTICATED / ACCESS_DENIED | 检查验证器和数据规则。当前 Gateway 未传递完整可信身份，不应为绕过拒绝将真实业务改为公开 |
+| 下游 UNAUTHENTICATED / ACCESS_DENIED | 检查验证器和数据规则。不应为绕过拒绝将真实业务改为公开 |
 | 只有文本结果 | String 工具走兼容路径。对象输出请对比直连 SDK 及管理目录，官方 Gateway 不保证透传全部扩展 |
 
 ## M7
@@ -105,3 +105,7 @@ spring:
 真实层须准备全新隔离 Nacos 3.1.0（127.0.0.1:8848、public）、按[手动启动](../README.md#手动启动顺序)只起 Gateway 和入口，使用随包 XINGYUN v2 策略和相同内部密钥。不要启动业务进程，保持 8081、8082、18086、18087 空闲。不要复用旧数据。脚本只管理自身创建的业务子进程，经 JDK 本地 Attach 和 Spring Boot Admin MBean 请求正常退出，超时或强退判失败。日志在 `.demo-runtime/m3-*.log`。必须核对进程退出码和残留线程。
 
 另在隔离环境验证订单工程本机模拟模式、注册中心短暂离线及恢复、定义冲突和兼容变更。记录重连后实例唯一性、丢失全部健康实例期间的拒绝和恢复耗时。对照公共契约复验 Java/Python 与双模式，记录第三方组件日志。不得仅凭测试进程打印 PASS 判定验收完成。
+
+## M5 可信调用
+
+Java 自动配置从 MERCURY_GATEWAY_PUBLIC_KEY 加载本地公钥。自定义 TrustedCallerVerifier 可替换它。私钥只配置到 Gateway。按[身份契约](../docs/V2.0_IDENTITY_CONTEXT.md)隔离部署，受保护工具缺失验证默认拒绝。订单专项使用 order-user-token 或 order-app-token，校验 DEMO-1 的 source、traceId、parentRequestId 和 DEMO-2 的 ACCESS_DENIED。功能 NOT_RUN。

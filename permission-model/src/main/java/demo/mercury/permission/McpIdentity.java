@@ -4,6 +4,8 @@ import java.util.Set;
 
 /** 已认证入口传递的主体，权限配置不会生成或覆盖这些属性。 */
 public record McpIdentity(String userId, String department, Set<String> roles, String application) {
+    public static final String TRACE_HEADER = "X-Mercury-Trace-Id";
+    public static final String REQUEST_HEADER = "X-Mercury-Request-Id";
     public static final String KIND_HEADER = "X-Mercury-Principal-Kind";
     public static final String USER_HEADER = "X-Mercury-Identity";
     public static final String DEPARTMENT_HEADER = "X-Mercury-Department";

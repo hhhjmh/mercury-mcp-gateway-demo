@@ -26,25 +26,27 @@ public class EntranceApplication {
     }
 
     @Bean
-    RouteLocator mcpRoute(RouteLocatorBuilder builder, @Value("${mercury.internal-key}") String internalKey) {
+    RouteLocator mcpRoute(RouteLocatorBuilder builder, @Value("${mercury.internal-key}") String internalKey, IdentitySource source) {
         return builder.routes()
                 .route("mercury-mcp", route -> route.path("/mcp", "/admin/mcp/tools", "/admin/mcp/tools/**")
-                        .filters(filters -> filters.filter(bearerAuthentication(internalKey)))
+                        .filters(filters -> filters.filter(bearerAuthentication(internalKey, source)))
                         .uri("http://127.0.0.1:19000"))
                 .build();
     }
 
     /** 固定配置中的测试令牌映射为身份，内部请求头由入口重新写入。 */
-    private GatewayFilter bearerAuthentication(String internalKey) {
+    private GatewayFilter bearerAuthentication(String internalKey, IdentitySource source) {
         Assert.hasText(internalKey, "MERCURY_INTERNAL_KEY must be set");
         return (exchange, chain) -> {
-            String path = exchange.getRequest().getPath().value();
+            String trace = java.util.UUID.randomUUID().toString();
+            String id = java.util.UUID.randomUUID().toString();
+            exchange.getResponse().getHeaders().set(McpIdentity.TRACE_HEADER, trace);
             List<String> authorizations = exchange.getRequest().getHeaders().getOrEmpty(HttpHeaders.AUTHORIZATION);
             String authorization = authorizations.size() == 1 ? authorizations.get(0) : "";
             McpIdentity identity = authorization.regionMatches(true, 0, "Bearer ", 0, 7)
-                    ? XingyunMockIdentityAdapter.authenticate(authorization.substring(7)) : null;
+                    ? source.authenticate(authorization.substring(7)) : null;
             if (identity == null) {
-                log.info("entrance method={} path={} outcome=denied status=401", exchange.getRequest().getMethod(), path);
+                log.info("entrance traceId={} requestId={} outcome=denied status=401", trace, id);
                 exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
                 exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
                 return exchange.getResponse().setComplete();
@@ -66,13 +68,15 @@ public class EntranceApplication {
                     headers.set(McpIdentity.ROLES_HEADER, String.join(",", identity.roles()));
                 }
                 headers.set("X-Mercury-Key", internalKey);
+                headers.set(McpIdentity.TRACE_HEADER, trace);
+                headers.set(McpIdentity.REQUEST_HEADER, id);
             }).build();
 
             return chain.filter(exchange.mutate().request(request).build())
-                    .doOnError(error -> log.warn("entrance identity={} method={} outcome=failed error={}",
-                            identity.userId(), request.getMethod(), error.getClass().getSimpleName()))
-                    .doOnSuccess(ignored -> log.info("entrance identity={} method={} path={} status={}",
-                            identity.userId(), request.getMethod(), path, exchange.getResponse().getStatusCode()));
+                    .doOnError(error -> log.warn("entrance traceId={} requestId={} outcome=failed error={}",
+                            trace, id, error.getClass().getSimpleName()))
+                    .doOnSuccess(ignored -> log.info("entrance traceId={} requestId={} method={} status={}",
+                            trace, id, request.getMethod(), exchange.getResponse().getStatusCode()));
         };
     }
 }

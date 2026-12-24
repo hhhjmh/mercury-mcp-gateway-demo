@@ -16,6 +16,8 @@ class TrustedCaller:
     user_id: str | None = None
     department_id: str | None = None
     roles: frozenset[str] = frozenset()
+    parent_request_id: str | None = None
+    policy_version: int = 0
     trace_id: str | None = None
 
     def __post_init__(self):
@@ -44,6 +46,8 @@ class InvocationContext:
     user_id: str | None = None
     department_id: str | None = None
     roles: frozenset[str] = frozenset()
+    parent_request_id: str | None = None
+    policy_version: int = 0
 
 
 TrustedCallerVerifier = Callable[

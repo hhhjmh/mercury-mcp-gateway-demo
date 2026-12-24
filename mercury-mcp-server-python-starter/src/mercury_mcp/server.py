@@ -15,6 +15,7 @@ from starlette.routing import Route
 
 from .config import ServerConfig, address, tool_name
 from .context import DataAccessPolicy, InvocationContext, TrustedCaller, TrustedCallerVerifier
+from .identity import gateway_verifier
 from .registry import Registration, RegistrationConflict
 from .tools import Binding, Dispatcher, ErrorCode, _failure
 
@@ -27,12 +28,17 @@ class MercuryMCP:
         name: str,
         port: int,
         *,
+        gateway_public_key: Path | None = None,
         verifier: TrustedCallerVerifier | None = None,
         data_access: DataAccessPolicy | None = None,
         simulate_application: str | None = None,
         **settings,
     ):
         self.config = cfg = ServerConfig(name=name, port=port, **settings)
+        if gateway_public_key is not None:
+            if verifier is not None:
+                raise ValueError("Select one verifier")
+            verifier = gateway_verifier(cfg, gateway_public_key)
         if simulate_application is not None:
             if (
                 verifier is not None
@@ -86,14 +92,14 @@ class MercuryMCP:
 
     def _app(self):
         cfg = self.config
-        security = None
-        if address(cfg.host, "host").is_loopback:
-            origins = [f"{host}:{cfg.port}" for host in (cfg.host, "localhost")]
-            security = TransportSecuritySettings(
-                enable_dns_rebinding_protection=True,
-                allowed_hosts=origins,
-                allowed_origins=[f"http://{host}" for host in origins],
-            )
+        if not address(cfg.host, "host").is_loopback:
+            raise ValueError("The Demo requires loopback and a trusted local Gateway")
+        origins = [f"{host}:{cfg.port}" for host in (cfg.host, "localhost")]
+        security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=origins,
+            allowed_origins=[f"http://{host}" for host in origins],
+        )
         manager = StreamableHTTPSessionManager(
             app=self._sdk, stateless=True, security_settings=security
         )

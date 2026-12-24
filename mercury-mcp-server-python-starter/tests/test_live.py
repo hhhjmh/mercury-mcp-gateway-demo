@@ -264,7 +264,7 @@ def test_m3_p1_01_gateway_preserves_failure(tmp_path, name, port):
                 assert forwarded.isError is True, (
                     "M3-P1-01: Gateway converted a real failure to success"
                 )
-                assert text_json(forwarded)["code"] in {"UNAUTHENTICATED", "ACCESS_DENIED"}
+                assert text_json(forwarded)["code"] == "ACCESS_DENIED"
                 assert forwarded.meta["requestId"] and forwarded.meta["traceId"]
 
     asyncio.run(run())

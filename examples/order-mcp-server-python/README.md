@@ -45,4 +45,8 @@ Ctrl+C 正常停止。无 `--simulate` 时即使传入自报身份，受保护�
 
 在 Nacos 核对 `mercury-orders-python::1.0.0` 和两个定义。默认不会通过 Gateway 向客户端开放。管理员在 ADMIN 草稿或 XINGYUN v2 配置声明 local、public、mercury-orders-python、describeStatus 四维键，发布并开启曝光，按应用和主体明确授权。示例入口使用 mercury-demo、ROLE、mcp-admin。客户端经入口调用 `mercury-orders-python_tools_describeStatus`。缺少健康实例、策略或主体授权时不可调用。
 
-业务数据规则见 `src/order_server.py` 的 order_scope。真实接入需给 create_server 提供 verifier，核验调用服务和上下文后返回 TrustedCaller。M5 前没有正式 Gateway 身份透传。不能为避免身份拒绝把 queryOrder 改为公开。若注册冲突，先检查同版本旧 Schema，勿覆盖其他实例的定义。下游失败时必须核对 isError 和关联标识，Gateway 转发风险由 M5 处理。
+业务数据规则见 `src/order_server.py` 的 order_scope。真实接入需给 create_server 提供 verifier，核验调用服务和上下文后返回 TrustedCaller。不能为避免身份拒绝把 queryOrder 改为公开。若注册冲突，先检查同版本旧 Schema，勿覆盖其他实例的定义。下游失败时必须核对 isError 和关联标识，Gateway 转发风险由 M5 处理。
+
+## M5 可信调用
+
+给本进程设置 MERCURY_GATEWAY_PUBLIC_KEY，禁用 --simulate。私钥只配置到 Gateway。按[身份契约](../../docs/V2.0_IDENTITY_CONTEXT.md)隔离部署，受保护工具缺失验证默认拒绝。订单专项使用 order-user-token 或 order-app-token，校验 DEMO-1 的 source、traceId、parentRequestId 和 DEMO-2 的 ACCESS_DENIED。功能 NOT_RUN。

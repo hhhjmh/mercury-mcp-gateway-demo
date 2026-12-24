@@ -9,5 +9,9 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 public interface TrustedCallerVerifier {
     Caller verify(McpSyncServerExchange exchange, CallToolRequest request);
 
-    record Caller(String serviceId, McpIdentity identity, String traceId) {}
+    record Caller(String serviceId, McpIdentity identity, String traceId, String parentRequestId, long policyVersion) {
+        public Caller(String serviceId, McpIdentity identity, String traceId) {
+            this(serviceId, identity, traceId, null, 0);
+        }
+    }
 }

@@ -4,7 +4,7 @@ import java.net.URI;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Map;
-import java.util.UUID;
+import demo.mercury.permission.GatewayToken;
 import java.util.concurrent.TimeoutException;
 
 import com.alibaba.cloud.ai.mcp.nacos.service.NacosMcpOperationService;
@@ -27,8 +27,14 @@ import org.springframework.stereotype.Component;
 final class DownstreamCalls {
     private final NacosMcpOperationService nacos;
     private final Duration timeout;
+    private final java.security.interfaces.RSAPrivateKey signingKey;
+    private final String issuer;
 
-    DownstreamCalls(NacosMcpOperationService nacos, @Value("${mercury.mcp.call-timeout-ms:10000}") long timeoutMs) {
+    DownstreamCalls(NacosMcpOperationService nacos, @Value("${mercury.mcp.call-timeout-ms:10000}") long timeoutMs,
+                    @Value("${MERCURY_GATEWAY_PRIVATE_KEY:}") String file,
+                    @Value("${spring.ai.mcp.server.name}") String issuer) throws Exception {
+        this.issuer = issuer;
+        this.signingKey = file.isBlank() ? null : GatewayToken.privateKey(java.nio.file.Path.of(file));
         this.nacos = nacos;
         if (timeoutMs <= 0) throw new IllegalArgumentException("INVALID_CALL_TIMEOUT");
         this.timeout = Duration.ofMillis(timeoutMs);
@@ -36,16 +42,25 @@ final class DownstreamCalls {
 
     CallToolResult invoke(ToolCatalog.Snapshot state, ToolAsset asset, Map<String, Object> output,
                           McpSyncServerExchange exchange, CallToolRequest request) {
-        String id = UUID.randomUUID().toString();
-        boolean dispatched = false;
+        if (!(exchange.transportContext().get(Admission.KEY) instanceof Admission admission)
+                || !asset.equals(admission.asset()) || !asset.gatewayName().equals(request.name())) {
+            String fallback = java.util.UUID.randomUUID().toString();
+            return GatewayResults.failure(Outcome.UNAUTHENTICATED, fallback, fallback);
+        }
+        var hop = admission.hop();
         try {
             var transport = transport(state);
             var client = McpClient.sync(transport).requestTimeout(timeout).initializationTimeout(timeout)
                     .enableCallToolSchemaCaching(false).build();
             try {
                 client.initialize();
-                var call = new CallToolRequest(asset.originalToolName(), request.arguments(), Map.of());
-                dispatched = true;
+                Map<String, Object> meta = signingKey == null ? Map.of() : Map.of(GatewayToken.FIELD,
+                        GatewayToken.issue(signingKey, issuer, admission.identity(), asset, hop.traceId(),
+                                hop.requestId(), admission.version(), java.time.Instant.now()));
+                var call = new CallToolRequest(asset.originalToolName(), request.arguments(), meta);
+                if (!admission.dispatched().compareAndSet(false, true)) {
+                    return GatewayResults.failure(Outcome.RESULT_UNKNOWN, hop.traceId(), hop.requestId());
+                }
                 return GatewayResults.forward(client.callTool(call), output);
             } finally {
                 try {
@@ -56,7 +71,7 @@ final class DownstreamCalls {
                 }
             }
         } catch (Exception error) {
-            return GatewayResults.failure(classify(error, dispatched), id, id);
+            return GatewayResults.failure(classify(error, admission.dispatched().get()), hop.traceId(), hop.requestId());
         }
     }
 

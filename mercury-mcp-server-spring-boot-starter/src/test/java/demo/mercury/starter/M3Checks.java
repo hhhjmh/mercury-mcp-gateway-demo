@@ -63,6 +63,24 @@ public final class M3Checks {
         }
     }
 
+    public static class FailingConverter implements org.springframework.ai.tool.execution.ToolCallResultConverter {
+        @Override
+        public String convert(Object result, java.lang.reflect.Type type) {
+            throw new IllegalArgumentException(SECRET);
+        }
+    }
+
+    public static class OutputFixture {
+        int count;
+
+        @PublicTool
+        @Tool(description = "Fail post execution", resultConverter = FailingConverter.class)
+        public String failOutput(String value) {
+            count++;
+            return value;
+        }
+    }
+
     public static class Duplicate {
         @Tool(name = "read") public String other() { return "duplicate"; }
     }
@@ -156,6 +174,13 @@ public final class M3Checks {
             logger.detachAppender(captured);
             captured.stop();
         }
+        var outputBeans = new org.springframework.beans.factory.support.DefaultListableBeanFactory();
+        var output = new OutputFixture();
+        outputBeans.registerBeanDefinition("output", org.springframework.beans.factory.support.BeanDefinitionBuilder
+                .genericBeanDefinition(OutputFixture.class, () -> output).getBeanDefinition());
+        var outputSpec = ToolDiscovery.discover(outputBeans, "local", "public", "test", invocation).get(0);
+        error(outputSpec.callHandler().apply(null, new CallToolRequest("failOutput", Map.of("value", "x"))), Code.INTERNAL_ERROR);
+        check(output.count == 1, "post-execution serialization failure replayed");
         concurrent(beans);
         System.out.println("M3_COMPONENT_AND_SIMULATION PASS");
     }

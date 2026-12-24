@@ -58,8 +58,15 @@ final class ToolDiscovery {
     private static SyncToolSpecification specification(Object bean, Method method, ToolInvocation invocation) {
         Assert.isInstanceOf(method.getDeclaringClass(), bean, "Use a class-based proxy for @Tool");
         var definition = ToolDefinitions.from(method);
+        var converter = ToolUtils.getToolCallResultConverter(method);
         var callback = MethodToolCallback.builder().toolDefinition(definition).toolMetadata(ToolMetadata.from(method))
-                .toolObject(bean).toolMethod(method).toolCallResultConverter(ToolUtils.getToolCallResultConverter(method))
+                .toolObject(bean).toolMethod(method).toolCallResultConverter((result, type) -> {
+                    try {
+                        return converter.convert(result, type);
+                    } catch (RuntimeException error) {
+                        throw new ToolInvocation.OutputFailure();
+                    }
+                })
                 .build();
         var input = schema(definition.inputSchema());
         var base = McpToolUtils.toSyncToolSpecification(callback).tool();

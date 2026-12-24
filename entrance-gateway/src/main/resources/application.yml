@@ -5,4 +5,6 @@ spring:
   application:
     name: entrance-gateway
 mercury:
+  identity:
+    source: MOCK # local synthetic identities only
   internal-key: ${MERCURY_INTERNAL_KEY}

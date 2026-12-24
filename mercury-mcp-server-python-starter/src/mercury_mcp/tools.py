@@ -47,8 +47,15 @@ def _json(data) -> str:
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
-def _failure(code, ctx):
+def _metadata(ctx):
     meta = {"requestId": ctx.request_id, "traceId": ctx.trace_id}
+    if ctx.parent_request_id:
+        meta["parentRequestId"] = ctx.parent_request_id
+    return meta
+
+
+def _failure(code, ctx):
+    meta = _metadata(ctx)
     text = _json({"code": code.value, **meta})
     return types.CallToolResult(
         isError=True, content=[types.TextContent(type="text", text=text)], _meta=meta
@@ -129,7 +136,7 @@ class Binding:
             isError=False,
             structuredContent=data,
             content=[types.TextContent(type="text", text=text)],
-            _meta={"requestId": ctx.request_id, "traceId": ctx.trace_id},
+            _meta=_metadata(ctx),
         )
 
 
@@ -157,6 +164,8 @@ class Dispatcher:
             user_id=caller.user_id,
             department_id=caller.department_id,
             roles=caller.roles,
+            parent_request_id=caller.parent_request_id,
+            policy_version=caller.policy_version,
         )
 
     async def invoke(self, binding: Binding, arguments: dict, request):
@@ -174,6 +183,20 @@ class Dispatcher:
                     outcome = ErrorCode.UNAUTHENTICATED.value
                     return _failure(ErrorCode.UNAUTHENTICATED, ctx)
                 ctx = trusted
+            elif (
+                request is not None
+                and request.meta
+                and "mercury/identity" in (request.meta.model_extra or {})
+            ):
+                trusted = await self._authenticate(request, tool.name, rid)
+                if trusted:
+                    ctx = InvocationContext(
+                        request_id=rid,
+                        tool_name=tool.name,
+                        trace_id=trusted.trace_id,
+                        parent_request_id=trusted.parent_request_id,
+                        policy_version=trusted.policy_version,
+                    )
 
             phase = "input"
             if not binding.input_validator.is_valid(arguments):
@@ -221,7 +244,7 @@ class Dispatcher:
             return _failure(code, ctx)
         finally:
             log.info(
-                "mcp requestId=%s traceId=%s server=%s tool=%s serviceId=%s application=%s user=%s "
+                "mcp requestId=%s traceId=%s server=%s tool=%s serviceId=%s application=%s parentRequestId=%s policyVersion=%s "
                 "phase=%s dispatched=%s result=%s elapsedUs=%d",
                 rid,
                 ctx.trace_id,
@@ -229,7 +252,8 @@ class Dispatcher:
                 tool.name,
                 ctx.service_id,
                 ctx.application_id,
-                ctx.user_id,
+                ctx.parent_request_id,
+                ctx.policy_version,
                 phase,
                 executed,
                 outcome,

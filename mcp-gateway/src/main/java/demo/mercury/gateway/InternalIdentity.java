@@ -38,7 +38,9 @@ final class InternalIdentity {
 
     /** MCP 请求必须带入口生成的完整主体，服务管理接口沿用原有身份校验。 */
     McpIdentity verifiedPrincipal(ServerRequest request) {
-        String user = verified(request);
+        if (!trusted(request)) return null;
+        var users = request.headers().header(McpIdentity.USER_HEADER);
+        String user = users.size() == 1 ? users.get(0) : null;
         List<String> departments = request.headers().header(McpIdentity.DEPARTMENT_HEADER);
         List<String> applications = request.headers().header(McpIdentity.APPLICATION_HEADER);
         List<String> roles = request.headers().header(McpIdentity.ROLES_HEADER);
@@ -50,7 +52,7 @@ final class InternalIdentity {
                         || !departments.isEmpty() || !roles.isEmpty()) return null;
                 return McpIdentity.applicationOnly(applications.get(0));
             }
-            if (user == null || departments.size() != 1 || roles.size() > 1) return null;
+            if (!request.headers().header(McpIdentity.KIND_HEADER).isEmpty() || user == null || departments.size() != 1 || roles.size() > 1) return null;
             return new McpIdentity(user, departments.get(0),
                     roles.isEmpty() ? Set.of() : Set.of(roles.get(0).split(",", -1)), applications.get(0));
         } catch (IllegalArgumentException exception) {

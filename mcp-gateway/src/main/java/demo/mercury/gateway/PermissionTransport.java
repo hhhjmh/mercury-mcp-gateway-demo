@@ -109,7 +109,11 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
                 }
                 log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome=admitted policyVersion={}",
                         auditUser(identity), identity.application(), tool, snapshot.version());
-                return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, tool));
+                var admission = new Admission(identity, snapshot.available().get(tool), snapshot.version(),
+                        (Admission.Hop) identityContext.get(Admission.KEY), new java.util.concurrent.atomic.AtomicBoolean());
+                return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, tool))
+                        .contextWrite(ctx -> ctx.put(McpTransportContext.KEY, McpTransportContext.create(
+                                Map.of(IDENTITY, identity, Admission.KEY, admission))));
             });
         }
 

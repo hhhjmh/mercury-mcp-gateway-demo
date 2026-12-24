@@ -50,3 +50,7 @@ grants:
 ```
 
 使用 Demo 管理员通过入口 `http://127.0.0.1:8080/mcp` 调用 `mercury-orders_tools_describeStatus`，参数同上。默认部署的 queryOrder 即便在网关获得授权也会因缺少可信下游身份而拒绝。正式接入须实现 TrustedCallerVerifier 并按业务改写 DataAccessPolicy。禁止把模拟器带入真实环境。配置与错误排查参见 [Starter 说明](../../mercury-mcp-server-spring-boot-starter/README.md)和[公共契约](../../docs/V2.0_SERVER_CONTRACT.md)。
+
+## M5 可信调用
+
+给本进程设置 MERCURY_GATEWAY_PUBLIC_KEY，关闭 local-simulation。私钥只配置到 Gateway。按[身份契约](../../docs/V2.0_IDENTITY_CONTEXT.md)隔离部署，受保护工具缺失验证默认拒绝。订单专项使用 order-user-token 或 order-app-token，校验 DEMO-1 的 source、traceId、parentRequestId 和 DEMO-2 的 ACCESS_DENIED。功能 NOT_RUN。
