@@ -11,9 +11,20 @@ Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用四�
 | `python-mcp-server-poc` | 18084 | 可选 FastMCP 服务，含 queryOrder、queryResult |
 | `mcp-client-demo` | — | 官方 Java SDK 通过入口初始化会话、列工具并调用 |
 
+## V2.0 M3 Java 业务服务接入
+
+[Java Starter](mercury-mcp-server-spring-boot-starter/README.md) 提供 Spring Boot 自动装配。研发、客户示例只保留启动类、业务 Tool 和配置。新团队可复制[独立订单工程](examples/order-mcp-server/README.md)，使用 JDK 17 配置服务名、端口和注册中心。该工程独立于根 reactor，默认端口 18086。
+
+```powershell
+mvn -pl mercury-mcp-server-spring-boot-starter -am -DskipTests install
+mvn -f examples/order-mcp-server/pom.xml -DskipTests package
+```
+
+工具注册只创建技术定义和实例。业务发布、曝光、主体授权仍由 ADMIN 或 XINGYUN 管理。带真实业务数据的工具还需实现可信来源和数据权限两个 Bean。两个历史 Java 工具仅演示合成数据，显式使用 `@PublicTool`，请限制业务端口的网络访问。参照 [Java/Python 契约](docs/V2.0_SERVER_CONTRACT.md)和 [M7 检查步骤](mercury-mcp-server-spring-boot-starter/README.md#m7)。M3 待架构评审，测试均为 NOT_RUN。
+
 ## V2.0 M2 业务发布与授权
 
-M2 开发完成，功能验证均为 NOT_RUN，统一留到 [M7](docs/V2.0_ROADMAP.md)。当前策略示例和迁移规则见下方“本地权限配置”。M1 的实测只对应历史基线。
+M2 架构有条件通过，功能验证均为 NOT_RUN，统一留到 [M7](docs/V2.0_ROADMAP.md)。当前策略示例和迁移规则见下方“本地权限配置”。M1 的实测只对应历史基线。
 
 ## V2.0 M1 动态目录
 
@@ -109,6 +120,8 @@ Gateway 通过 `mercury.mcp.permission.mode` 启动时选择权限来源，默�
 - 通过 Admin 的 `GET /api/admin/gateway/status` 查看模式、作用域、加载版本、发布时间、加载及确认时间、有效截止时间、是否生效和同步错误。每次请求固定一份策略、技术目录和判断时间，原会话的下一次请求重新判断。在途调用按准入版本记录 admitted 和最终结果。
 
 ### 旧配置迁移
+
+**复用历史数据前必须处理 [M2-P1-01](docs/V2.0_ISSUES.md)。** 旧格式读取时的自动转换无法证明上架状态。先隔离并核对旧 YAML、H2 与 Nacos 历史下架记录，无法确认的资产保持关闭。未经确认不要让启动脚本复用旧数据。
 
 1. 迁移前核对 M1 在 Nacos 中下架的工具。M2 不再读取工具元数据的 enabled 作为业务状态，须先将这些工具写为 `published: false`，避免旧曝光配置重新放行。
 2. v1 的单应用规则按原服务器、原工具和 namespace 映射到 local 环境。exposure 同时初始化 published 和 exposure，用户、角色、部门逐条展开。多应用数组无法还原配对，拒绝加载，须人工拆为独立规则。无 schema 的 applicationGrants / grants 仅按随包示例短名迁移到 mercury-demo，不扩散到同名服务。其他环境显式改写四维键。

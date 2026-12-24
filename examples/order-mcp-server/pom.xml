@@ -1,0 +1,32 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.5.10</version>
+    <relativePath/>
+  </parent>
+  <groupId>example.orders</groupId>
+  <artifactId>order-mcp-server</artifactId>
+  <version>1.0.0</version>
+  <properties>
+    <java.version>17</java.version>
+    <!-- Repackage when only the Starter snapshot changed. -->
+    <maven.jar.forceCreation>true</maven.jar.forceCreation>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>demo.mercury</groupId>
+      <artifactId>mercury-mcp-server-spring-boot-starter</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

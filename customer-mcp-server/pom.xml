@@ -8,15 +8,15 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
   <artifactId>customer-mcp-server</artifactId>
+  <properties>
+    <!-- Repackage when only the Starter snapshot changed. -->
+    <maven.jar.forceCreation>true</maven.jar.forceCreation>
+  </properties>
   <dependencies>
     <dependency>
-      <groupId>org.springframework.ai</groupId>
-      <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.alibaba.cloud.ai</groupId>
-      <artifactId>spring-ai-alibaba-starter-mcp-registry</artifactId>
-      <version>${alibaba.version}</version>
+      <groupId>demo.mercury</groupId>
+      <artifactId>mercury-mcp-server-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
     </dependency>
   </dependencies>
   <build>

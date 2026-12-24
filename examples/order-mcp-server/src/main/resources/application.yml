@@ -1,0 +1,9 @@
+server:
+  address: 127.0.0.1
+  port: 18086
+spring:
+  ai:
+    mcp.server.name: mercury-orders
+    alibaba.mcp.nacos:
+      server-addr: 127.0.0.1:8848
+      register.host: 127.0.0.1
