@@ -1,4 +1,4 @@
-param([switch]$Live, [switch]$M2, [switch]$M2Live, [switch]$M5)
+param([switch]$Live, [switch]$M2, [switch]$M2Live, [switch]$M5, [switch]$M6)
 $ErrorActionPreference='Stop'
 $DemoRoot=$PSScriptRoot
 . (Join-Path $DemoRoot 'demo-tools.ps1')
@@ -26,6 +26,7 @@ try {
     $checks=@('PhaseOneChecks','PhaseTwoChecks','M1Checks')
     if($M2 -or $M2Live){ $checks=@('M2Checks') }
     if($M5){ $checks=@('ForwardingChecks','M5Checks','M2Checks','PhaseOneChecks','PhaseTwoChecks') }
+    if($M6){ $checks=@('M1Checks','PhaseTwoChecks','M6Checks') }
     if($M2Live){ $checks+='M2LiveChecks' }
     foreach($check in $checks){
         if($check -eq 'M2LiveChecks'){ $extra=@('isolated-admin') }else{ $extra=@() }

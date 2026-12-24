@@ -9,54 +9,42 @@ export interface Policy {
   schemaVersion: 2; version: number; publishedAt?: string; expiresAt?: string
   assets: Publication[]; grants: Grant[]
 }
-export interface Draft { workflow: string; revision: number; config: Policy }
+export interface Draft { revision: number; config: Policy; workflow: string; scope?: string; note?: string }
 export interface Version { version: number; publishedAt: string }
-export interface Server { id: string; namespace: string; name: string; protocol: string; description: string; version: string }
-export interface GatewayTool { asset: Asset; published: boolean; healthy: boolean; policyVersion: number; gatewayRegistered: boolean; inSync: boolean }
-export interface Tool { name: string; description: string; enabled: boolean; gateway?: GatewayTool }
-export interface GatewayStatus { mode: 'ADMIN' | 'XINGYUN'; environment: string; namespace: string; loadedVersion: number; syncResult: string }
-
-export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message) }
+export interface Manager { id:string; department:string; role:'PLATFORM'|'EDITOR'|'REVIEWER'|'READER' }
+export interface Server {
+  id:string; environment:string; namespace:string; name:string; version:string; protocol:string
+  description:string; department?:string; owner?:string; discovered:boolean; syncedAt:string
 }
-
-export function api(token: string) {
-  async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-    const response = await fetch('/api/admin' + path, {
-      method,
-      headers: { Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    if (!response.ok) {
-      const data = await response.json().catch(() => null)
-      const defaults: Record<number, string> = {
-        401: '管理令牌无效', 403: '无操作权限', 404: '未找到记录', 409: '当前状态有冲突，请刷新后重试',
-        422: '权限配置无效', 502: 'Nacos 目录不可用', 503: 'Gateway 不可用或未确认操作',
-      }
-      throw new ApiError(response.status, data?.error && response.status === 422
-        ? defaults[422] + ' · ' + data.error
-        : defaults[response.status] ?? ('请求失败 · HTTP ' + response.status))
+export interface Tool {
+  asset:Asset; name:string; gatewayToolName:string; review:string; department?:string; discovered:boolean
+  description:string; inputSchema:string; outputSchema?:string
+  gateway?:{healthy:boolean; routable:boolean; gatewayRegistered:boolean; published:boolean; exposed:boolean
+    instances:{ip:string;port:number;healthy:boolean}[]}
+}
+export interface Status {
+  targetEnvironment:string; targetNamespace:string; mode?:string; environment?:string; namespace?:string
+  adminVersion:number; adminPublishedAt?:string; loadedVersion?:number; loadedAt?:string; confirmedAt?:string
+  validUntil?:string; lastFailure?:string; effective?:boolean; syncResult?:string; minimumVersion?:number; state:string
+}
+export class ApiError extends Error {
+  constructor(public status:number) {
+    const messages:Record<number,string> = {
+      400:'请求参数不完整',401:'管理令牌无效，请重新登录',403:'当前身份无权执行此操作',404:'未找到记录',
+      409:'修订、审核状态或业务前提已变化，请重新加载并核对。转移归属或拒绝前须撤权、隐藏并下架。',
+      422:'请核对工具归属、审核状态、标识和有效期',502:'Nacos 技术目录不可用',503:'Gateway 不可用或未确认操作'
     }
-    return response.json() as Promise<T>
+    super(messages[status] ?? '请求失败 · HTTP ' + status)
   }
-  async function optional<T>(path: string): Promise<T | null> {
-    try { return await request<T>(path) }
-    catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error }
-  }
-  return {
-    sync: () => request<{count:number}>('/sync', 'POST'),
-    submit: (revision:number) => request<Draft>('/policy/submit?draftRevision=' + revision, 'POST'),
-    review: (revision:number, approved:boolean, note:string) =>
-      request<Draft>('/policy/review?draftRevision=' + revision, 'POST', {approved,note}),
-    patch: (config:Policy, revision:number) => request<Draft>('/policy/tool?expectedRevision=' + revision, 'PUT', config),
-    servers: () => request<Server[]>('/servers'),
-    tools: (server: string) => request<Tool[]>('/servers/' + encodeURIComponent(server) + '/tools'),
-    current: () => optional<Policy>('/policy/current'),
-    draft: () => optional<Draft>('/policy/draft'),
-    save: (config: Policy, revision: number) => request<Draft>('/policy/draft?expectedRevision=' + revision, 'PUT', config),
-    publish: (revision: number) => request<Policy>('/policy/publish?draftRevision=' + revision, 'POST'),
-    versions: () => request<Version[]>('/policy/versions'),
-    version: (version: number) => request<Policy>('/policy/versions/' + version),
-    status: () => request<GatewayStatus>('/gateway/status'),
+}
+export function api(token:string) {
+  return async function request<T>(path:string, method='GET', body?:unknown):Promise<T> {
+    const response = await fetch('/api/admin'+path,{
+      method, cache:'no-store', redirect:'error',
+      headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},
+      body:body===undefined?undefined:JSON.stringify(body)
+    })
+    if(!response.ok) throw new ApiError(response.status)
+    return response.json()
   }
 }

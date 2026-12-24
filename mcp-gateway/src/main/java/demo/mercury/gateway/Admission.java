@@ -12,36 +12,25 @@ import org.springframework.web.servlet.function.ServerRequest;
 
 /** Created once per HTTP request after entrance verification. No session or thread state. */
 record Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop,
-                 AtomicBoolean dispatched, AtomicBoolean completed) {
+                 AtomicBoolean dispatched, AtomicBoolean completed, AuditJournal journal,
+                 java.util.concurrent.atomic.AtomicReference<Boolean> execution) {
     static final String KEY = "mercury.admission";
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Admission.class);
 
-    // A local, per-process pseudonym permits correlation without retaining user IDs.
-    private static final javax.crypto.SecretKey AUDIT_KEY = newAuditKey();
-
-    private static javax.crypto.SecretKey newAuditKey() {
-        try {
-            return javax.crypto.KeyGenerator.getInstance("HmacSHA256").generateKey();
-        } catch (java.security.GeneralSecurityException unavailable) {
-            throw new IllegalStateException(unavailable);
-        }
-    }
-
-    private String subjectRef() {
-        if (identity == null || identity.userId() == null) return null;
-        try {
-            var mac = javax.crypto.Mac.getInstance("HmacSHA256");
-            mac.init(AUDIT_KEY);
-            byte[] subject = (identity.application() + "/" + identity.userId())
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            return java.util.HexFormat.of().formatHex(mac.doFinal(subject), 0, 16);
-        } catch (java.security.GeneralSecurityException unavailable) {
-            throw new IllegalStateException(unavailable);
-        }
-    }
-
     Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop) {
-        this(identity, asset, version, hop, new AtomicBoolean(), new AtomicBoolean());
+        this(identity, asset, version, hop, null);
+    }
+
+    Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop, AuditJournal journal) {
+        this(identity, asset, version, hop, new AtomicBoolean(), new AtomicBoolean(), journal, new java.util.concurrent.atomic.AtomicReference<>());
+    }
+
+    void evidence(java.util.Map<String, Object> meta) {
+        if (meta != null && hop.traceId().equals(meta.get("traceId"))
+                && hop.requestId().equals(meta.get("parentRequestId"))
+                && meta.get("mercury/executed") instanceof Boolean executed) {
+            execution.compareAndSet(null, executed);
+        }
     }
 
     synchronized boolean dispatch() {
@@ -58,7 +47,9 @@ record Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop,
         var event = new CallAudit(java.time.Instant.now(), hop.traceId(), hop.requestId(), hop.parentRequestId(),
                 downstreamId, identity == null ? null : identity.application(),
                 identity == null ? null : identity.userId() == null ? "APPLICATION" : "USER",
-                subjectRef(), asset, version, stage, dispatched.get(), outcome, (System.nanoTime() - hop.started()) / 1000);
+                journal == null ? null : journal.subject(identity), asset, version, stage, dispatched.get(), outcome, (System.nanoTime() - hop.started()) / 1000,
+                stage == Stage.COMPLETED ? execution.get() : null);
+        if (journal != null) journal.append(event);
         log.info("mcp audit traceId={} requestId={} parentRequestId={} downstreamRequestId={} application={} "
                         + "principalKind={} subjectRef={} environment={} namespace={} server={} tool={} policyVersion={} "
                         + "stage={} dispatched={} outcome={} elapsedUs={}",

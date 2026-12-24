@@ -107,6 +107,14 @@ function Start-DemoProcess($State, [string]$Name, [string]$Executable, [string[]
         [string]$WorkingDirectory, [hashtable]$Variables) {
     $original = @{}
     try {
+        # Explicitly scope inherited management credentials to the intended child.
+        foreach ($variable in [Environment]::GetEnvironmentVariables().Keys) {
+            if ($variable -match '^MERCURY_(ADMIN_TOKEN|ADMIN_PULL_KEY|CATALOG_KEY|AUDIT_KEY_FILE|INTERNAL_KEY|(?:RESEARCH|CUSTOMER)_(?:EDITOR|REVIEWER|READER)_TOKEN)$' -and
+                -not $Variables.ContainsKey($variable) -and
+                -not ($Name -eq 'admin-server' -and $variable -match '^MERCURY_(RESEARCH|CUSTOMER)_')) {
+                $Variables[$variable] = $null
+            }
+        }
         foreach ($variable in $Variables.Keys) {
             $original[$variable] = [Environment]::GetEnvironmentVariable($variable)
             [Environment]::SetEnvironmentVariable($variable, $Variables[$variable])
@@ -180,28 +188,34 @@ function Test-DemoRegistration([string]$Server, [string]$Tool, [int]$Port) {
         $entity.data.toolSpec.tools.name -contains $Tool -and $null -ne $endpoint
 }
 
-function Get-DemoCatalogKey {
-    $value = Get-DemoSetting 'MERCURY_CATALOG_KEY' ''
-    if ($value) { return $value }
-    $file = Join-Path $DemoData 'catalog.key'
+function Get-DemoCredentialFile([string]$FileName) {
+    $directory = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MercuryMcpDemo'
+    [void][IO.Directory]::CreateDirectory($directory)
+    $file = Join-Path $directory $FileName
     if (-not [IO.File]::Exists($file)) {
         $bytes = New-Object byte[] 32
         $random = [Security.Cryptography.RandomNumberGenerator]::Create()
         try { $random.GetBytes($bytes) } finally { $random.Dispose() }
         [IO.File]::WriteAllText($file, [Convert]::ToBase64String($bytes))
     }
-    [IO.File]::ReadAllText($file)
+    return $file
+}
+
+function Get-DemoCredential([string]$Name, [string]$FileName) {
+    $value = Get-DemoSetting $Name ''
+    if ($value) { return $value }
+    [IO.File]::ReadAllText((Get-DemoCredentialFile $FileName))
 }
 
 function Get-GatewayStatus {
     $headers = @{
-        'X-Mercury-Catalog-Key' = Get-DemoCatalogKey
+        'X-Mercury-Catalog-Key' = Get-DemoCredential 'MERCURY_CATALOG_KEY' 'catalog.key'
     }
     (Invoke-DemoHttp 'http://127.0.0.1:19000/admin/mcp/permission-status' $headers).Content | ConvertFrom-Json
 }
 
 function Test-DemoService($State, [string]$Name) {
-    $headers = @{ Authorization = 'Bearer ' + (Get-DemoSetting 'MERCURY_ADMIN_TOKEN' 'mercury-demo-admin-local') }
+    $headers = @{ Authorization = 'Bearer ' + (Get-DemoCredential 'MERCURY_ADMIN_TOKEN' 'admin.key') }
     switch ($Name) {
         'research-mcp-server' {
             (Test-DemoMcp $State.researchPort) -and (Test-DemoRegistration 'mercury-research' 'queryResult' $State.researchPort)
@@ -335,9 +349,9 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
         }
 
         $state.java = Find-DemoJdk
-        $internalKey = Get-DemoSetting 'MERCURY_INTERNAL_KEY' 'mercury-demo-internal-local'
-        $adminToken = Get-DemoSetting 'MERCURY_ADMIN_TOKEN' 'mercury-demo-admin-local'
-        $pullKey = Get-DemoSetting 'MERCURY_ADMIN_PULL_KEY' 'mercury-demo-pull-local'
+        $internalKey = Get-DemoCredential 'MERCURY_INTERNAL_KEY' 'internal.key'
+        $adminToken = Get-DemoCredential 'MERCURY_ADMIN_TOKEN' 'admin.key'
+        $pullKey = Get-DemoCredential 'MERCURY_ADMIN_PULL_KEY' 'pull.key'
         if ($Mode -eq 'ADMIN' -and $adminToken -ceq $pullKey) { throw 'Admin token and pull key must be distinct.' }
 
         [void][IO.Directory]::CreateDirectory($state.logs)
@@ -369,7 +383,7 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
                         }
                         'admin-server' {
                             $variables.MERCURY_INTERNAL_KEY = $internalKey
-                            $variables.MERCURY_CATALOG_KEY = Get-DemoCatalogKey
+                            $variables.MERCURY_CATALOG_KEY = Get-DemoCredential 'MERCURY_CATALOG_KEY' 'catalog.key'
                             $variables.MERCURY_ADMIN_TOKEN = $adminToken
                             $variables.MERCURY_ADMIN_PULL_KEY = $pullKey
                             $variables.MERCURY_ADMIN_NACOS_URL = 'http://127.0.0.1:8848'
@@ -378,8 +392,11 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
                         }
                         'mcp-gateway' {
                             $variables.MERCURY_INTERNAL_KEY = $internalKey
-                            $variables.MERCURY_CATALOG_KEY = Get-DemoCatalogKey
+                            $variables.MERCURY_CATALOG_KEY = Get-DemoCredential 'MERCURY_CATALOG_KEY' 'catalog.key'
                             $variables.MERCURY_MCP_PERMISSION_MODE = $Mode
+                            if (-not $env:MERCURY_AUDIT_KEY_FILE) {
+                                $variables.MERCURY_AUDIT_KEY_FILE = Get-DemoCredentialFile 'audit.key'
+                            }
                             if ($Mode -eq 'ADMIN') {
                                 $variables.MERCURY_ADMIN_URL = 'http://127.0.0.1:19090'
                                 $variables.MERCURY_ADMIN_PULL_KEY = $pullKey

@@ -31,6 +31,8 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
 
     private final ToolCatalog catalog;
     private final PermissionPolicy policy;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AuditJournal journal;
     private java.util.function.Consumer<String> releaseSession = ignored -> {};
 
     void onSessionClosed(java.util.function.Consumer<String> callback) {
@@ -103,8 +105,9 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
                 }
                 var decision = snapshot.decide(identity, tool);
                 var entry = tool == null ? null : snapshot.snapshot().tools().get(tool);
-                var admission = new Admission(identity, entry == null ? null : entry.publication().asset(),
-                        snapshot.version(), hop);
+                var admission = new Admission(identity, entry == null
+                        ? tool == null ? null : snapshot.available().get(tool) : entry.publication().asset(),
+                        snapshot.version(), hop, journal);
                 if (decision != PermissionPolicy.Decision.ALLOW) {
                     boolean offline = decision == PermissionPolicy.Decision.OFFLINE;
                     admission.audit(Stage.DENIED, offline ? Outcome.TOOL_OFFLINE : Outcome.NOT_AUTHORIZED, null);

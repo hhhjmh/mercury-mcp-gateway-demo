@@ -7,12 +7,11 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Predicate;
-import demo.mercury.permission.Grant;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import demo.mercury.permission.Grant;
 import demo.mercury.permission.PermissionConfig;
 import demo.mercury.permission.PermissionConfigDocument;
 import demo.mercury.permission.ToolAsset;
@@ -35,8 +34,11 @@ class PermissionStore {
     private final AssetStore assets;
     private final AssetScope target;
     private final DirectoryClient directory;
+    private final ManagementAudit audit;
 
-    PermissionStore(JdbcClient jdbc, ObjectMapper json, AssetStore assets, AssetScope target, DirectoryClient directory) {
+    PermissionStore(JdbcClient jdbc, ObjectMapper json, AssetStore assets, AssetScope target, DirectoryClient directory,
+                    ManagementAudit audit) {
+        this.audit = audit;
         this.assets = assets;
         this.target = target;
         this.directory = directory;
@@ -44,8 +46,9 @@ class PermissionStore {
         this.json = json;
     }
 
-    Draft draft(AdminActor actor) {
-        State s = state(false);
+    @Transactional
+    public Draft draft(AdminActor actor) {
+        State s = state(true);
         boolean visible = actor.sees(s.scope()) || !pending(s);
         return new Draft(s.draftRevision(), project(actor, base(s), 0),
                 visible ? s.workflow() : "LOCKED", actor.sees(s.scope()) ? s.scope() : null, actor.sees(s.scope()) ? s.note() : null);
@@ -69,6 +72,8 @@ class PermissionStore {
                 UPDATE permission_state SET draft_revision=?, draft_payload=?, workflow='DRAFT',
                 draft_scope=?, review_note=NULL WHERE id=1
                 """).param(revision).param(encode(next)).param(scope).update();
+        audit.changes(actor, base(s), next, assets.allTools());
+        audit.record(actor, scope, "DRAFT_SAVE", null, null, "assets=" + next.assets().size());
         return draft(actor);
     }
 
@@ -90,6 +95,7 @@ class PermissionStore {
         jdbc.sql("UPDATE permission_state SET workflow=?, review_note=? WHERE id=1")
                 .param(stage).param(note).update();
         review(actor, s, stage, note);
+        audit.record(actor, s.scope(), stage, null, null, "POLICY");
         return draft(actor);
     }
 
@@ -121,6 +127,7 @@ class PermissionStore {
                 """).param(published.version()).param(revision).update();
         review(actor, state, "PUBLISHED", null);
         assets.freeze(published.version());
+        audit.record(actor, state.scope(), "PUBLISHED", null, null, "POLICY");
         return project(actor, published, published.version());
     }
 
@@ -241,6 +248,8 @@ class PermissionStore {
             assets.reset(name);
         }
         assets.assign(name, department, owner);
+        audit.record(actor, department, server.department() == null ? "ASSIGN" : "OWNER_CHANGE", name, null,
+                "department=" + department);
     }
 
     @Transactional
@@ -253,6 +262,7 @@ class PermissionStore {
         if (approved == null || approved && !tool.discovered()) throw new IllegalArgumentException();
         if (!approved) requireClosed(s, key::equals);
         assets.review(key, approved ? "APPROVED" : "REJECTED");
+        audit.record(actor, tool.department(), approved ? "TOOL_APPROVE" : "TOOL_REJECT", server, name, "REVIEW");
     }
 
     record PublicationStatus(long version, Instant publishedAt, String tag) {}

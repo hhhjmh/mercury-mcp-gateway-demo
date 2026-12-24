@@ -86,6 +86,14 @@ class DirectoryClient {
         return result;
     }
 
+    JsonNode audit(demo.mercury.permission.AuditQuery.Calls query) {
+        return gatewayBody(gateway.post().uri("/admin/mcp/audits/query").body(query));
+    }
+
+    JsonNode journal() {
+        return gatewayBody(gateway.get().uri("/admin/mcp/audits/status"));
+    }
+
     JsonNode status() {
         return gatewayBody(gateway.get().uri("/admin/mcp/permission-status"));
     }

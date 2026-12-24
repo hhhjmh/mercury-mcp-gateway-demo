@@ -72,6 +72,17 @@ public final class PhaseTwoChecks {
                 status(url, INTERNAL, "GET", TOKEN, null, 401);
                 status(url, ADMIN + "/draft", "GET", KEY, null, 401);
                 seed(url);
+                emptyDirectory = true;
+                status(url, "/api/admin/sync", "POST", TOKEN, null, 200);
+                var saved = JSON.readTree(status(url, "/api/admin/servers", "GET", TOKEN, null, 200));
+                check(saved.size() == 2, "offline definitions retained");
+                for (var row : saved) {
+                    check(!row.path("discovered").asBoolean(true) && row.hasNonNull("department"), "owner retained");
+                }
+                emptyDirectory = false;
+                status(url, "/api/admin/sync", "POST", TOKEN, null, 200);
+                check(JSON.readTree(status(url, "/api/admin/servers", "GET", TOKEN, null, 200)).size() == 2,
+                        "rediscovery must be idempotent");
                 long first = draft(url, BASE);
                 status(url, ADMIN + "/draft?expectedRevision=0", "PUT", TOKEN, BASE, 409);
                 status(url, ADMIN + "/publish?draftRevision=" + first, "POST", TOKEN, null, 409);
@@ -182,6 +193,7 @@ public final class PhaseTwoChecks {
     }
 
     private static String fixtureUrl;
+    private static volatile boolean emptyDirectory;
 
     private static HttpServer fixture() throws Exception {
         var http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -198,6 +210,9 @@ public final class PhaseTwoChecks {
                     {"code":0,"data":{"name":"%s","namespaceId":"public","toolSpec":{"tools":[
                     {"name":"%s","inputSchema":{"type":"object"}}]}}}
                     """.formatted(name, tool);
+            if (emptyDirectory && uri.getPath().endsWith("list")) {
+                body = "{\"code\":0,\"data\":{\"pagesAvailable\":0,\"pageItems\":[]}}";
+            }
             try (exchange) {
                 var bytes = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");

@@ -15,8 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 class AssetStore {
     private final JdbcClient db;
     private final AssetScope scope;
+    private final ManagementAudit audit;
 
-    AssetStore(JdbcClient db, AssetScope scope) {
+    AssetStore(JdbcClient db, AssetScope scope, ManagementAudit audit) {
+        this.audit = audit;
         this.db = db;
         this.scope = scope;
     }
@@ -46,6 +48,10 @@ class AssetStore {
     }
 
     List<Tool> tools(AdminActor actor, Map<ToolAsset, JsonNode> live) {
+        return rows(live).stream().filter(tool -> actor.sees(tool.department())).toList();
+    }
+
+    private List<Tool> rows(Map<ToolAsset, JsonNode> live) {
         return local("""
                 SELECT t.*,s.department FROM tool_asset t JOIN service_asset s
                 ON s.environment=t.environment AND s.ns=t.ns AND s.server_id=t.server_id
@@ -55,11 +61,11 @@ class AssetStore {
                     return new Tool(key, key.gatewayName(), key.originalToolName(), r.getString("description"),
                             r.getString("department"), r.getBoolean("discovered"), r.getString("review_status"),
                             r.getString("input_schema"), r.getString("output_schema"), live.get(key));
-                }).list().stream().filter(tool -> actor == null || actor.sees(tool.department())).toList();
+                }).list();
     }
 
     Map<ToolAsset, Tool> allTools() {
-        return index(null);
+        return rows(Map.of()).stream().collect(Collectors.toMap(Tool::asset, Function.identity()));
     }
 
     Map<ToolAsset, Tool> index(AdminActor actor) {
@@ -87,13 +93,21 @@ class AssetStore {
                         .param(t.inputSchema()).param(t.outputSchema()).update();
             }
         }
+        audit.record(actor, "*", "SYNC", null, null, "services=" + servers.size());
+    }
+
+    java.time.Instant since(AdminActor actor, String server) {
+        service(actor, server);
+        return local("SELECT owned_since FROM service_asset WHERE environment=? AND ns=? AND server_id=? AND department=?")
+                .param(server).param(actor.department()).query(java.time.OffsetDateTime.class)
+                .optional().orElseThrow(AdminActor::denied).toInstant();
     }
 
     void assign(String server, String department, String owner) {
         if (department == null || !List.of("research", "customer").contains(department)
                 || owner == null || !owner.matches("[a-zA-Z0-9_.-]{1,80}")) throw new IllegalArgumentException();
-        db.sql("UPDATE service_asset SET department=?, owner_ref=? WHERE environment=? AND ns=? AND server_id=?")
-                .param(department).param(owner).param(scope.environment()).param(scope.namespace()).param(server).update();
+        db.sql("UPDATE service_asset SET owned_since=CASE WHEN department=? THEN owned_since ELSE CURRENT_TIMESTAMP END, department=?, owner_ref=? WHERE environment=? AND ns=? AND server_id=?")
+                .param(department).param(department).param(owner).param(scope.environment()).param(scope.namespace()).param(server).update();
     }
 
     void reset(String server) {

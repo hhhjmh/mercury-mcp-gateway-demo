@@ -64,11 +64,13 @@ public class AdminServerApplication {
     }
 
     @Bean
-    FilterRegistrationBean<Filter> policyAuthentication(AdminIdentitySource source,
+    FilterRegistrationBean<Filter> policyAuthentication(AdminIdentitySource source, ManagementAudit audit,
             @Value("${mercury.admin.pull-key}") String pullKey,
-            @Value("${mercury.admin.gateway-key}") String catalogKey) {
+            @Value("${mercury.admin.gateway-key}") String catalogKey,
+            @Value("${MERCURY_INTERNAL_KEY:}") String internalKey) {
         Assert.hasText(pullKey, "MERCURY_ADMIN_PULL_KEY required");
-        Assert.isTrue(!pullKey.equals(catalogKey), "Use independent service credentials");
+        Assert.isTrue(!pullKey.matches("(research|customer|admin|application|order-[a-z]+)-token")
+                && !pullKey.equals(internalKey) && !pullKey.equals(catalogKey), "Use independent service credentials");
         var filter = new FilterRegistrationBean<Filter>((request, response, chain) -> {
             var http = (HttpServletRequest) request;
             var result = (HttpServletResponse) response;
@@ -88,12 +90,19 @@ public class AdminServerApplication {
                 var actor = source.authenticate(header);
                 if (actor != null) {
                     http.setAttribute("actor", actor);
-                    chain.doFilter(request, response);
+                    boolean finished = false;
+                    try {
+                        chain.doFilter(request, response);
+                        finished = true;
+                    } finally {
+                        if (!finished || result.getStatus() >= 400) audit.failure(http, finished ? result.getStatus() : 500);
+                    }
                     return;
                 }
             }
             result.setHeader("WWW-Authenticate", "Bearer");
             result.setStatus(401);
+            audit.failure(http, 401);
         });
         filter.addUrlPatterns("/*");
         return filter;

@@ -18,15 +18,25 @@ class ToolAdminRoutes {
     private static final String ROOT = "/admin/mcp/tools";
 
     @Bean
-    RouterFunction<ServerResponse> toolManagement(ToolAdministration admin, PermissionPolicy policy,
+    RouterFunction<ServerResponse> toolManagement(ToolAdministration admin, PermissionPolicy policy, AuditJournal journal,
             @org.springframework.beans.factory.annotation.Value("${MERCURY_CATALOG_KEY:}") String key,
             @org.springframework.beans.factory.annotation.Value("${mercury.internal-key}") String internal,
             @org.springframework.beans.factory.annotation.Value("${MERCURY_ADMIN_PULL_KEY:}") String pull) {
-        if (!key.isBlank() && (key.equals(internal) || key.equals(pull))) {
+        if (!pull.isBlank() && pull.equals(internal)) throw new IllegalArgumentException("Independent pull credential required");
+        if (!key.isBlank() && (key.equals(internal) || key.equals(pull)
+                || key.matches("(research|customer|admin|application|order-[a-z]+)-token"))) {
             throw new IllegalArgumentException("Independent catalog credential required");
         }
         return RouterFunctions.route()
                 .GET("/admin/mcp/permission-status", request -> ServerResponse.ok().body(policy.status()))
+                .GET("/admin/mcp/audits/status", request -> ServerResponse.ok().body(journal.status()))
+                .POST("/admin/mcp/audits/query", request -> {
+                    try {
+                        return ServerResponse.ok().body(journal.query(request.body(demo.mercury.permission.AuditQuery.Calls.class)));
+                    } catch (Exception unavailable) {
+                        return ServerResponse.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+                    }
+                })
                 .GET(ROOT, request -> ServerResponse.ok().body(admin.list()))
                 .GET(ROOT + "/{toolName}/status",
                         request -> ServerResponse.ok().body(admin.status(request.pathVariable("toolName"))))

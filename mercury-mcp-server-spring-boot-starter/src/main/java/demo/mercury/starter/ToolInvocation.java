@@ -89,7 +89,7 @@ final class ToolInvocation {
                 throw wrapped;
             }
             phase = "serialize";
-            var response = CallToolResult.builder().addTextContent(text).isError(false).meta(metadata(context));
+            var response = CallToolResult.builder().addTextContent(text).isError(false).meta(metadata(context, executed));
             if (binding.output() != null) {
                 Object structured = JSON.readValue(text, Object.class);
                 phase = "output";
@@ -112,7 +112,7 @@ final class ToolInvocation {
             };
             String message = JSON.createObjectNode().put("code", result).put("requestId", id)
                     .put("traceId", context.traceId()).toString();
-            return CallToolResult.builder().isError(true).addTextContent(message).meta(metadata(context)).build();
+            return CallToolResult.builder().isError(true).addTextContent(message).meta(metadata(context, executed)).build();
         } finally {
             var identity = context.identity();
             log.info("mcp requestId={} traceId={} server={} tool={} serviceId={} application={} parentRequestId={} policyVersion={} phase={} dispatched={} result={} elapsedUs={}",
@@ -138,10 +138,10 @@ final class ToolInvocation {
                 caller.serviceId(), caller.identity(), tool, caller.parentRequestId(), caller.policyVersion());
     }
 
-    private static Map<String, Object> metadata(InvocationContext context) {
+    private static Map<String, Object> metadata(InvocationContext context, boolean executed) {
         if (context.parentRequestId() == null) return Map.of("requestId", context.requestId(), "traceId", context.traceId());
         return Map.of("requestId", context.requestId(), "traceId", context.traceId(),
-                "parentRequestId", context.parentRequestId());
+                "parentRequestId", context.parentRequestId(), "mercury/executed", executed);
     }
 
     private static Code classify(Exception error) {

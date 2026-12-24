@@ -10,10 +10,18 @@ Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用固�
 | `customer-mcp-server` | 8082 | `queryCustomer(customerId)`，启动时通过官方 Registry 注册 |
 | `python-mcp-server-poc` | 18084 | Python Starter 消费方，含 queryOrder、queryResult |
 | `mcp-client-demo` | — | 官方 Java SDK 通过入口初始化会话、列工具并调用 |
+| `admin-server` | 19090 | 管理身份、资产、审核发布、审计查询 |
+| `admin-web` | 5173 | Vue 管理控制台 |
+
+## M6
+
+M6-A / B / C 开发完成，等待统一架构评审。所有功能与数据库迁移 **NOT_RUN**。先读[治理设计](docs/V2.0_ADMIN_DESIGN.md)、[M7 隔离操作指南](docs/V2.0_ADMIN_GUIDE.md)和[审计设计](docs/V2.0_AUDIT_DESIGN.md)。严禁沿用未经核对的旧 H2、Nacos 或策略。下文历史阶段的命令只供 M7 在隔离环境执行。
+
+管理后台使用独立身份。同步 Nacos 后依次设置归属、审核工具、编辑上架和曝光、逐条授权、提交策略、审核和发布。发布后核对 Gateway 加载版本与实际生效状态。旧业务 admin-token 不能访问管理接口。M3 / M4 的目录检查进程和 Gateway 须配置相同的专用 `MERCURY_CATALOG_KEY`。
 
 ## M5
 
-M5 开发完成待架构评审。功能、双模式、真实注册、故障、脱敏和性能验证全部 **NOT_RUN**。仅限隔离的本机合成数据。禁止复用未核准的旧治理数据，见[历史迁移阻断项](docs/V2.0_ISSUES.md)。
+M5 架构有条件通过。功能、双模式、真实注册、故障、脱敏和性能验证全部 **NOT_RUN**。仅限隔离的本机合成数据。禁止复用未核准的旧治理数据，见[历史迁移阻断项](docs/V2.0_ISSUES.md)。
 
 1. [调用适配](docs/V2.0_GATEWAY_ADAPTATION.md)保留官方发现、选址和 SDK，按类型转发下游结果，单次调用不重放。`mercury.mcp.call-timeout-ms` 默认 10000，分别用于连接、初始化和工具请求，不是整个链路的总时限。
 2. [可信身份](docs/V2.0_IDENTITY_CONTEXT.md)独立于权限模式。入口配置 `mercury.identity.source=MOCK`。仅 Gateway 进程设置 `MERCURY_GATEWAY_PRIVATE_KEY` 指向临时测试私钥，仅业务服务设置 `MERCURY_GATEWAY_PUBLIC_KEY` 指向对应公钥。未配密钥仍可调用原显式公开的合成工具，受保护订单默认拒绝。M4 Live 同样需要签名和验证，admin-token 必须得到 ACCESS_DENIED。
@@ -103,13 +111,13 @@ Boot 版本与 Alibaba MCP Starter 的发布 POM 对齐，Cloud 2025.0.x 对应 
 .\status-demo.ps1
 ```
 
-- **ADMIN** 启动 7 个组件。管理页面为 [127.0.0.1:5173](http://127.0.0.1:5173/)，默认本地管理令牌为 `mercury-demo-admin-local`。首次启动需在权限管理中保存并发布策略，有效发布前 MCP 工具访问默认拒绝。
+- **ADMIN** 启动 7 个组件。管理页面为 [127.0.0.1:5173](http://127.0.0.1:5173/)，管理令牌由环境注入或首次生成到当前用户 `%LOCALAPPDATA%\MercuryMcpDemo\admin.key`。首次使用按 M6 指南配置并审核发布，有效发布前 MCP 工具访问默认拒绝。
 - **XINGYUN** 启动 5 个公共组件，加载内置 YAML 或 `MERCURY_PERMISSIONS_FILE` 指定的配置。两个模式均使用 [127.0.0.1:8080/mcp](http://127.0.0.1:8080/mcp) 作为 MCP 客户端连接地址。
 - 两种模式先检查本机 Nacos。可用实例须是 3.1.0，使用服务端 `8848`、gRPC `9848` 和控制台 `8083`，并允许本 Demo 访问本地 MCP 注册 API。需要启动新实例时，脚本依次检查 `NACOS_HOME`、已有缓存、项目及本机常用目录。缺少有效发行包时下载官方 ZIP 并解压到 `.demo-runtime/nacos/nacos-server-3.1.0/`。后续复用已验证的缓存。 [Nacos 3.1.0 官方下载](https://download.nacos.io/nacos-server/nacos-server-3.1.0.zip)
 - 自动启动使用官方 `startup.cmd -m standalone`。托管的 HTTP、gRPC 和控制台监听 `127.0.0.1`，配置和数据位于 `.demo-runtime/nacos-3.1.0`。发行包原有配置和数据独立保留。模式切换前运行 `stop-demo.ps1`。停止只处理本次 Demo 的进程，复用的 Nacos 继续运行。官方 3.1.0 的 `shutdown.cmd` 会关闭匹配的所有 Nacos JVM，因此托管实例按已核验的 PID 和启动时间关闭。
 - 状态命令显示 Java 版本和路径、Nacos 版本、健康、归属和监听地址，以及 Gateway 权限来源和版本。按模式分类的应用日志位于 `.demo-runtime/logs`，托管 Nacos 日志位于 `.demo-runtime/nacos-3.1.0/logs`。停止后保留 H2、Nacos 数据和日志。
 - 客户 MCP Server 默认使用 `8082`。如果被占用且 `18082` 可用，脚本会自动使用 `18082`。也可以用 `MERCURY_DEMO_CUSTOMER_PORT` 或 `MERCURY_DEMO_RESEARCH_PORT` 指定端口。脚本同步检查服务监听端口和 Nacos 注册端口。
-- 脚本使用本地演示密钥。可在当前 PowerShell 中设置 `MERCURY_INTERNAL_KEY`、`MERCURY_ADMIN_TOKEN` 和 `MERCURY_ADMIN_PULL_KEY` 覆盖默认值。使用自定义值时，运行状态命令的终端需提供相同的内部密钥和管理令牌。
+- 脚本使用本地演示密钥。可在当前 PowerShell 中设置 `MERCURY_INTERNAL_KEY`、`MERCURY_ADMIN_TOKEN`、`MERCURY_ADMIN_PULL_KEY`、`MERCURY_CATALOG_KEY` 和 `MERCURY_AUDIT_KEY_FILE` 覆盖本机配置。使用自定义值时，运行状态命令的终端需提供相同的目录密钥和管理令牌。
 
 ## 手动启动顺序
 
@@ -168,7 +176,7 @@ Gateway 通过 `mercury.mcp.permission.mode` 启动时选择权限来源，默�
 
 1. 迁移前核对 M1 在 Nacos 中下架的工具。M2 不再读取工具元数据的 enabled 作为业务状态，须先将这些工具写为 `published: false`，避免旧曝光配置重新放行。
 2. v1 的单应用规则按原服务器、原工具和 namespace 映射到 local 环境。exposure 同时初始化 published 和 exposure，用户、角色、部门逐条展开。多应用数组无法还原配对，拒绝加载，须人工拆为独立规则。无 schema 的 applicationGrants / grants 仅按随包示例短名迁移到 mercury-demo，不扩散到同名服务。其他环境显式改写四维键。
-3. 参照[默认 v2 YAML](mcp-gateway/src/main/resources/mercury-permissions.yml)合并资产及授权，递增版本。ADMIN 通过草稿和发布生成新版本，XINGYUN 在同目录原子替换。旧 H2 记录在读取时转换，不批量重写历史数据。迁移前备份旧配置和 H2。
+3. 参照[默认 v2 YAML](mcp-gateway/src/main/resources/mercury-permissions.yml)合并资产及授权，递增版本。ADMIN 通过草稿和发布生成新版本，XINGYUN 在同目录原子替换。旧 H2 必须隔离，在新库人工复核重建。迁移前备份旧配置和 H2。
 
 ## 双模式身份 Mock（Phase 4）
 
@@ -183,47 +191,11 @@ Gateway 通过 `mercury.mcp.permission.mode` 启动时选择权限来源，默�
 
 XINGYUN 模式可以在 Admin 停止时启动。ADMIN 模式运行中拉取失败时仅在有效期内使用进程内最后有效快照。历史验证结果见 [Phase 4 联合验收](docs/PHASE_04_DUAL_MODE.md)。
 
-## Admin 权限发布（Phase 2）
+## Admin 管理与发布
 
-Admin Backend 默认监听 `127.0.0.1:19090`，使用文件型 H2（`./data/mercury-admin`）。可通过 `MERCURY_ADMIN_DB_URL` 指定其他 H2 文件位置。启动前设置两个不同的测试密钥 `MERCURY_ADMIN_TOKEN` 和 `MERCURY_ADMIN_PULL_KEY`，分别用于管理请求与 Gateway 读取。密钥通过运行环境注入。
+M6 替代 Phase 2、3 的直接发布流程。手动启动前在 Admin 设置 `MERCURY_ADMIN_TOKEN`、`MERCURY_ADMIN_PULL_KEY` 和 `MERCURY_CATALOG_KEY`，在 ADMIN Gateway 设置同一拉取与目录凭据、`MERCURY_MCP_PERMISSION_MODE=ADMIN` 及独立的入口凭据、审计密钥文件。前端在 admin-web 下执行 `npm ci` 和 `npm run dev`，仅连接本机服务。详见[接入步骤与接口](docs/V2.0_ADMIN_GUIDE.md)。
 
-```powershell
-mvn -pl admin-server,mcp-gateway -am package
-java -jar admin-server/target/admin-server-0.1.0-SNAPSHOT.jar
-```
-
-启动 Gateway 前设置 `MERCURY_MCP_PERMISSION_MODE=ADMIN`，给它提供同一个 `MERCURY_ADMIN_PULL_KEY` 及原有内部密钥。默认 Admin 地址为 `http://127.0.0.1:19090`，可以用 `MERCURY_ADMIN_URL` 覆盖。模式只在启动时选择。ADMIN 冷启动未加载策略时，列表为空且工具调用被拒绝。拉取失败时仅在有效期内保留进程内最后有效快照，重新连通后继续同步。XINGYUN 继续读取本地 YAML。
-
-| API | 用途 |
-| --- | --- |
-| `PUT /api/admin/policy/draft` | 保存 JSON 草稿，结构与 v2 YAML 相同。提交的 `version` 只需为正整数，发布版本由服务端分配。响应包含草稿 `revision` |
-| `GET /api/admin/policy/draft` | 读取最近保存的草稿和修订号 |
-| `POST /api/admin/policy/publish?draftRevision=<revision>` | 发布指定的当前草稿。草稿过期返回 409，重复发布同一个修订返回原版本 |
-| `GET /api/admin/policy/current` | 读取当前已发布配置，无发布版本时返回 404 |
-| `GET /api/admin/policy/versions` 和 `GET /api/admin/policy/versions/{version}` | 列出发布历史和查看指定版本 |
-| `GET /internal/permissions/current` | Gateway 专用，只返回已发布快照 |
-
-管理接口带 `Authorization: Bearer <MERCURY_ADMIN_TOKEN>`，内部拉取接口使用 `MERCURY_ADMIN_PULL_KEY`。保存草稿不会改变已发布快照或 Nacos 状态。
-
-## Admin 前端（Phase 3）
-
-先启动 Nacos、两个 MCP Server、Gateway 和 Admin Backend。Admin 与 Gateway 使用相同的 `MERCURY_INTERNAL_KEY` 和 Nacos 命名空间，默认 `public`。本机地址可通过 `MERCURY_ADMIN_NACOS_URL` 和 `MERCURY_ADMIN_GATEWAY_URL` 覆盖。
-
-```powershell
-cd admin-web
-npm ci
-npm run dev
-```
-
-打开 `http://127.0.0.1:5173/`，输入 Admin Backend 的管理令牌。Vite 将 `/api/admin` 转发至本机 `19090`，可用 `MERCURY_ADMIN_WEB_PROXY` 修改目标。`npm run build` 检查 TypeScript 并生成前端产物。
-
-工具目录读取 Nacos，业务发布状态、曝光和授权由当前草稿维护。确认应用与主体逐条配对后保存、发布，ADMIN Gateway 后台同步。查看 Gateway 当前状态和加载版本确认生效。XINGYUN 直接维护本地文件。
-
-## 工具上下架
-
-入口 `GET /admin/mcp/tools` 及 `GET /admin/mcp/tools/{完整名}/status` 使用 admin-token。技术注册和健康状态独立展示，callable 仅表示发布、曝光和技术状态满足条件，具体请求仍须授权。短名歧义返回 409。旧 Gateway enable/disable 写接口返回 405。已授权且曝光的下架或离线工具直调返回 -32002，隐藏、未授权或策略失效返回 -32001。
-
-ADMIN 支持快捷接口 `PUT /api/admin/servers/{Nacos记录ID}/tools/{原工具名}/lifecycle`，请求体为 `{"enabled":false}` 或 `{"enabled":true}`。该接口仅对已有发布声明的资产生成新的策略版本，保留其他规则。存在未发布草稿时返回 409。操作后等待 Gateway 同步。XINGYUN 改本地 published 并递增版本。两种方式均不改 Nacos。
+平台全量草稿和受限单工具修改都要求 expectedRevision。提交、审核和发布都要求 draftRevision。历史快捷 lifecycle 只修改已有草稿声明的上架位，后续须提交审核和发布。旧 Gateway enable/disable 写接口返回 405。授权且曝光的下架或离线工具直调返回 -32002，隐藏、未授权或策略失效返回 -32001。XINGYUN 修改本地 published 并递增版本，两种方式均不改 Nacos。
 
 ## M7 待执行的 M2 用例
 

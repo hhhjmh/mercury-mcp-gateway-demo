@@ -63,7 +63,9 @@ final class DownstreamCalls {
                 if (!admission.dispatch()) {
                     return GatewayResults.failure(Outcome.RESULT_UNKNOWN, hop.traceId(), hop.requestId());
                 }
-                return GatewayResults.forward(client.callTool(call), output);
+                var result = client.callTool(call);
+                if (signingKey != null && result != null) admission.evidence(result.meta());
+                return GatewayResults.forward(result, output);
             } finally {
                 try {
                     if (!client.closeGracefully()) {

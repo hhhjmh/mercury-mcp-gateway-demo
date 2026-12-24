@@ -47,18 +47,22 @@ def _json(data) -> str:
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
-def _metadata(ctx):
+def _metadata(ctx, executed=None):
     meta = {"requestId": ctx.request_id, "traceId": ctx.trace_id}
     if ctx.parent_request_id:
         meta["parentRequestId"] = ctx.parent_request_id
+        if executed is not None:
+            meta["mercury/executed"] = executed
     return meta
 
 
-def _failure(code, ctx):
+def _failure(code, ctx, executed=False):
     meta = _metadata(ctx)
     text = _json({"code": code.value, **meta})
     return types.CallToolResult(
-        isError=True, content=[types.TextContent(type="text", text=text)], _meta=meta
+        isError=True,
+        content=[types.TextContent(type="text", text=text)],
+        _meta=_metadata(ctx, executed),
     )
 
 
@@ -136,7 +140,7 @@ class Binding:
             isError=False,
             structuredContent=data,
             content=[types.TextContent(type="text", text=text)],
-            _meta=_metadata(ctx),
+            _meta=_metadata(ctx, True),
         )
 
 
@@ -241,7 +245,7 @@ class Dispatcher:
                 elif isinstance(exc, (asyncio.TimeoutError, TimeoutError, TimeoutException)):
                     code = ErrorCode.TIMEOUT
             outcome = code.value
-            return _failure(code, ctx)
+            return _failure(code, ctx, executed)
         finally:
             log.info(
                 "mcp requestId=%s traceId=%s server=%s tool=%s serviceId=%s application=%s parentRequestId=%s policyVersion=%s "

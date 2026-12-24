@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS service_asset (
     synced_at TIMESTAMP WITH TIME ZONE NOT NULL,
     PRIMARY KEY (environment,ns,server_id)
 );
+ALTER TABLE service_asset ADD COLUMN IF NOT EXISTS owned_since TIMESTAMP WITH TIME ZONE;
 CREATE INDEX IF NOT EXISTS ix_owner ON service_asset(department,server_id);
 CREATE TABLE IF NOT EXISTS tool_asset (
     environment VARCHAR(128), ns VARCHAR(128), server_id VARCHAR(128), tool_name VARCHAR(128),
