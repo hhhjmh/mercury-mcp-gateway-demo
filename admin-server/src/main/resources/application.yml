@@ -20,3 +20,11 @@ mercury:
     nacos-namespace: ${MERCURY_ADMIN_NACOS_NAMESPACE:public}
     gateway-url: ${MERCURY_ADMIN_GATEWAY_URL:http://127.0.0.1:19000}
     gateway-key: ${MERCURY_INTERNAL_KEY:}
+
+# Keep Mercury lifecycle and audit logs. SDK exceptions may embed headers or payloads.
+logging:
+  level:
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: "OFF"
+    org.apache.catalina.core.ContainerBase: "OFF"
+    org.springframework.jdbc.core: "OFF"
+    com.alibaba.nacos: "OFF"

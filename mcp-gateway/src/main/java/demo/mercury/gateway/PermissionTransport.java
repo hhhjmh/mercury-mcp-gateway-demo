@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
+import demo.mercury.permission.CallAudit.Outcome;
+import demo.mercury.permission.CallAudit.Stage;
 import demo.mercury.permission.McpIdentity;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.TypeRef;
@@ -29,6 +31,11 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
 
     private final ToolCatalog catalog;
     private final PermissionPolicy policy;
+    private java.util.function.Consumer<String> releaseSession = ignored -> {};
+
+    void onSessionClosed(java.util.function.Consumer<String> callback) {
+        releaseSession = callback;
+    }
 
     PermissionTransport(WebMvcStreamableServerTransportProvider delegate, ToolCatalog catalog, PermissionPolicy policy) {
         this.delegate = delegate;
@@ -79,8 +86,9 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
                 var identityContext = context.getOrDefault(McpTransportContext.KEY, McpTransportContext.EMPTY);
                 McpIdentity identity = identityContext.get(IDENTITY) instanceof McpIdentity principal ? principal : null;
                 var snapshot = policy.access(catalog);
+                var hop = (Admission.Hop) identityContext.get(Admission.KEY);
                 if (McpSchema.METHOD_TOOLS_LIST.equals(request.method())) {
-                    return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, null));
+                    return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, hop, null));
                 }
                 if (!McpSchema.METHOD_TOOLS_CALL.equals(request.method())) {
                     return session.responseStream(request, transport);
@@ -94,24 +102,22 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
                     tool = null;
                 }
                 var decision = snapshot.decide(identity, tool);
-                if (decision == PermissionPolicy.Decision.DENIED) {
-                    log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome=denied policyVersion={}", auditUser(identity), auditApp(identity), tool, snapshot.version());
-                    var error = new McpSchema.JSONRPCResponse.JSONRPCError(-32001, "Tool access denied", null);
+                var entry = tool == null ? null : snapshot.snapshot().tools().get(tool);
+                var admission = new Admission(identity, entry == null ? null : entry.publication().asset(),
+                        snapshot.version(), hop);
+                if (decision != PermissionPolicy.Decision.ALLOW) {
+                    boolean offline = decision == PermissionPolicy.Decision.OFFLINE;
+                    admission.audit(Stage.DENIED, offline ? Outcome.TOOL_OFFLINE : Outcome.NOT_AUTHORIZED, null);
+                    var error = new McpSchema.JSONRPCResponse.JSONRPCError(offline ? -32002 : -32001,
+                            offline ? "Tool is offline" : "Tool access denied",
+                            Map.of("traceId", hop.traceId(), "requestId", hop.requestId()));
                     return transport.sendMessage(new McpSchema.JSONRPCResponse(request.jsonrpc(), request.id(),
                             null, error)).then(transport.closeGracefully());
                 }
-                if (decision == PermissionPolicy.Decision.OFFLINE) {
-                    log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome=denied reason=TOOL_OFFLINE policyVersion={}",
-                            auditUser(identity), auditApp(identity), tool, snapshot.version());
-                    var error = new McpSchema.JSONRPCResponse.JSONRPCError(-32002, "Tool is offline", null);
-                    return transport.sendMessage(new McpSchema.JSONRPCResponse(request.jsonrpc(), request.id(),
-                            null, error)).then(transport.closeGracefully());
-                }
-                log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome=admitted policyVersion={}",
-                        auditUser(identity), identity.application(), tool, snapshot.version());
-                var admission = new Admission(identity, snapshot.available().get(tool), snapshot.version(),
-                        (Admission.Hop) identityContext.get(Admission.KEY), new java.util.concurrent.atomic.AtomicBoolean());
-                return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, tool))
+                admission.audit(Stage.ADMITTED, null, null);
+                return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, hop, admission))
+                        .doFinally(signal -> admission.finish(admission.dispatched().get()
+                                ? Outcome.RESULT_UNKNOWN : Outcome.INTERNAL_ERROR, null))
                         .contextWrite(ctx -> ctx.put(McpTransportContext.KEY, McpTransportContext.create(
                                 Map.of(IDENTITY, identity, Admission.KEY, admission))));
             });
@@ -144,55 +150,47 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
 
         @Override
         public Mono<Void> delete() {
-            return session.delete();
+            return session.delete().doOnSuccess(ignored -> releaseSession.accept(session.getId()));
         }
 
         @Override
         public Mono<Void> closeGracefully() {
-            return session.closeGracefully();
+            return session.closeGracefully().doFinally(ignored -> releaseSession.accept(session.getId()));
         }
     }
 
-    private static String auditApp(McpIdentity identity) {
-        return identity == null ? null : identity.application();
-    }
-
-    private static String auditUser(McpIdentity identity) {
-        return identity == null ? null : identity.userId() == null ? "application/" + identity.application() : identity.userId();
-    }
-
     private record ToolResponseTransport(McpStreamableServerTransport delegate, McpIdentity identity,
-                                         PermissionPolicy.Access snapshot, String tool) implements McpStreamableServerTransport {
+            PermissionPolicy.Access snapshot, Admission.Hop hop, Admission call) implements McpStreamableServerTransport {
         @Override
         public Mono<Void> sendMessage(McpSchema.JSONRPCMessage message) {
-            return delegate.sendMessage(applyPermissionAndAudit(message));
+            return send(message, delegate::sendMessage);
         }
 
         @Override
         public Mono<Void> sendMessage(McpSchema.JSONRPCMessage message, String messageId) {
-            return delegate.sendMessage(applyPermissionAndAudit(message), messageId);
+            return send(message, filtered -> delegate.sendMessage(filtered, messageId));
         }
 
-        private McpSchema.JSONRPCMessage applyPermissionAndAudit(McpSchema.JSONRPCMessage message) {
-            if (message instanceof McpSchema.JSONRPCResponse response) {
-                if (tool == null && response.result() instanceof McpSchema.ListToolsResult result) {
-                    var visible = result.tools().stream()
-                            .filter(entry -> snapshot.allows(identity, entry.name())).toList();
-                    log.info("mcp audit identity={} application={} operation=tools/list outcome=success count={} policyVersion={}",
-                            auditUser(identity), auditApp(identity), visible.size(), snapshot.version());
-                    return new McpSchema.JSONRPCResponse(response.jsonrpc(), response.id(),
-                            new McpSchema.ListToolsResult(visible, result.nextCursor()), null);
-                }
-                if (tool == null) {
-                    log.info("mcp audit identity={} application={} operation=tools/list outcome=failed policyVersion={}", auditUser(identity), auditApp(identity), snapshot.version());
-                } else {
-                    var outcome = response.result() instanceof McpSchema.CallToolResult result
-                            ? GatewayResults.outcome(result) : GatewayResults.Outcome.PROTOCOL_ERROR;
-                    log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome={} policyVersion={}",
-                            auditUser(identity), auditApp(identity), tool, outcome, snapshot.version());
-                }
+        private Mono<Void> send(McpSchema.JSONRPCMessage message,
+                                java.util.function.Function<McpSchema.JSONRPCMessage, Mono<Void>> sender) {
+            if (!(message instanceof McpSchema.JSONRPCResponse response)) return sender.apply(message);
+            if (call == null && response.result() instanceof McpSchema.ListToolsResult result) {
+                var visible = result.tools().stream().filter(entry -> snapshot.allows(identity, entry.name())).toList();
+                log.info("mcp list traceId={} requestId={} count={} policyVersion={}",
+                        hop.traceId(), hop.requestId(), visible.size(), snapshot.version());
+                return sender.apply(new McpSchema.JSONRPCResponse(response.jsonrpc(), response.id(),
+                        new McpSchema.ListToolsResult(visible, result.nextCursor()), null));
             }
-            return message;
+            if (call == null) {
+                log.warn("mcp list traceId={} requestId={} outcome=PROTOCOL_ERROR", hop.traceId(), hop.requestId());
+                return sender.apply(message);
+            }
+            var result = response.result() instanceof McpSchema.CallToolResult r && response.error() == null ? r : null;
+            var outcome = GatewayResults.outcome(result);
+            var id = result == null || result.meta() == null ? null : result.meta().get("requestId");
+            String downstreamId = id instanceof String text && text.matches("[A-Za-z0-9_.-]{1,128}")
+                    && !hop.requestId().equals(text) ? text : null;
+            return sender.apply(message).doOnSuccess(ignored -> call.finish(outcome, downstreamId));
         }
 
         @Override

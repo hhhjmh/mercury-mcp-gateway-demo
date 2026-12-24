@@ -4,11 +4,11 @@ import java.net.URI;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Map;
-import demo.mercury.permission.GatewayToken;
 import java.util.concurrent.TimeoutException;
 
 import com.alibaba.cloud.ai.mcp.nacos.service.NacosMcpOperationService;
-import demo.mercury.gateway.GatewayResults.Outcome;
+import demo.mercury.permission.CallAudit.Outcome;
+import demo.mercury.permission.GatewayToken;
 import demo.mercury.permission.ToolAsset;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
@@ -49,6 +49,7 @@ final class DownstreamCalls {
         }
         var hop = admission.hop();
         try {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             var transport = transport(state);
             var client = McpClient.sync(transport).requestTimeout(timeout).initializationTimeout(timeout)
                     .enableCallToolSchemaCaching(false).build();
@@ -58,13 +59,17 @@ final class DownstreamCalls {
                         GatewayToken.issue(signingKey, issuer, admission.identity(), asset, hop.traceId(),
                                 hop.requestId(), admission.version(), java.time.Instant.now()));
                 var call = new CallToolRequest(asset.originalToolName(), request.arguments(), meta);
-                if (!admission.dispatched().compareAndSet(false, true)) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+                if (!admission.dispatch()) {
                     return GatewayResults.failure(Outcome.RESULT_UNKNOWN, hop.traceId(), hop.requestId());
                 }
                 return GatewayResults.forward(client.callTool(call), output);
             } finally {
                 try {
-                    client.closeGracefully();
+                    if (!client.closeGracefully()) {
+                        org.slf4j.LoggerFactory.getLogger(getClass()).warn("MCP session cleanup timed out");
+                        client.close();
+                    }
                 } catch (RuntimeException ignored) {
                     // A failed teardown cannot replace an explicit business result.
                     org.slf4j.LoggerFactory.getLogger(getClass()).warn("MCP session cleanup failed");

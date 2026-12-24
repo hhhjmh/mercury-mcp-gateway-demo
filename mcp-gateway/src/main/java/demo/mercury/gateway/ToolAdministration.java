@@ -59,9 +59,10 @@ class ToolAdministration implements ApplicationRunner {
                     lastFailure.remove(tool);
                 } catch (RuntimeException e) {
                     catalog.allow(tool, false);
-                    lastFailure.put(tool, "GATEWAY_REGISTRY_FAILED");
+                    var prior = lastFailure.put(tool, "GATEWAY_REGISTRY_FAILED");
                     if (!next.containsKey(tool)) next.put(tool, states.get(tool));
-                    log.warn("Failed to sync tool={} error={}", tool.gatewayName(), e.getClass().getSimpleName());
+                    if (prior == null) log.warn("Failed to sync tool={} error={}",
+                            tool.gatewayName(), e.getClass().getSimpleName());
                 }
             }
             states = next;
@@ -102,7 +103,7 @@ class ToolAdministration implements ApplicationRunner {
         var matches = states.keySet().stream()
                 .filter(tool -> tool.name().equals(name) || tool.gatewayName().equals(name)).toList();
         if (matches.size() > 1) {
-            log.warn("Ambiguous tool name={}", name);
+            log.warn("Ambiguous tool name");
             throw new ResponseStatusException(HttpStatus.CONFLICT, "AMBIGUOUS_TOOL");
         }
         if (matches.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "UNKNOWN_TOOL");

@@ -89,7 +89,7 @@ class ToolCatalog {
             for (var entry : servers.getPageItems()) {
                 String name = entry.getName();
                 if (!valid(name)) {
-                    log.warn("Rejected ambiguous or invalid server name={}", name);
+                    log.warn("Rejected ambiguous or invalid server name");
                     continue;
                 }
                 if (seen.containsKey(name)) {
@@ -141,10 +141,10 @@ class ToolCatalog {
         for (var item : spec.getTools()) {
             String name = item.getName();
             var tool = new ToolRef(server.getName(), name);
-            // 官方回调按最后一个分隔符截取原名，边界重叠也会造成错路由。
+            // 保持旧名称规则，拒绝分隔符重叠导致的歧义。
             if (!valid(name) || !tool.unambiguous() || !names.add(name) || item.getInputSchema() == null) {
                 result.remove(tool);
-                log.warn("Rejected conflicting or invalid tool={}", tool.gatewayName());
+                log.warn("Rejected conflicting or invalid tool name");
                 continue;
             }
             var meta = spec.getToolsMeta() == null ? null : spec.getToolsMeta().get(name);
@@ -182,7 +182,7 @@ class ToolCatalog {
 
         com.fasterxml.jackson.databind.JsonNode outputSchema() {
             var context = meta == null ? null : meta.getInvokeContext();
-            if (context == null || !context.containsKey("mercury.outputSchema")) return null;
+            if (context == null || context.get("mercury.outputSchema") == null) return null;
             try {
                 return JSON.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                         .with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)

@@ -20,7 +20,11 @@ public final class ServerDefaults implements EnvironmentPostProcessor {
                 MCP + "annotation-scanner.enabled", false,
                 MCP + "tool-callback-converter", false,
                 // Spring AI 参数转换失败的 WARN 会包含原始异常及输入值。
-                "logging.level.org.springframework.ai.tool.method.MethodToolCallback", "ERROR",
+                "logging.level.org.springframework.ai.tool.method.MethodToolCallback", "OFF",
+                "logging.level.io.modelcontextprotocol", "OFF",
+                "logging.level.com.alibaba.cloud.ai.mcp", "OFF",
+                "logging.level.com.alibaba.nacos", "OFF",
+                "logging.level.org.apache.catalina.core.ContainerBase", "OFF",
                 NACOS + "namespace", "public",
                 NACOS + "register.enabled", true)));
     }

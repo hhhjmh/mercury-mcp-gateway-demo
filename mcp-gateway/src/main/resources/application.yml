@@ -30,9 +30,22 @@ mercury:
   mcp:
     environment: ${MERCURY_MCP_ENVIRONMENT:local}
     permission:
+      min-version: ${MERCURY_POLICY_MIN_VERSION:1}
+      refresh-ms: ${MERCURY_POLICY_REFRESH_MS:100}
       max-stale-ms: ${MERCURY_POLICY_MAX_STALE_MS:300000}
       mode: ${MERCURY_MCP_PERMISSION_MODE:XINGYUN}
       admin-url: ${MERCURY_ADMIN_URL:http://127.0.0.1:19090}
       admin-pull-key: ${MERCURY_ADMIN_PULL_KEY:}
   permissions:
     file: ${MERCURY_PERMISSIONS_FILE:}
+
+# Keep Mercury lifecycle and audit logs. SDK exceptions may embed headers or payloads.
+logging:
+  level:
+    com.alibaba.cloud.ai.mcp: "OFF"
+    com.alibaba.nacos: "OFF"
+    io.modelcontextprotocol: "OFF"
+    org.springframework.ai.mcp: "OFF"
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: "OFF"
+    org.apache.catalina.core.ContainerBase: "OFF"
+    reactor.core.publisher.Operators: "OFF"

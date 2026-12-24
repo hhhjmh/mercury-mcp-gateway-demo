@@ -22,6 +22,16 @@ public final class PermissionConfigDocument {
     private PermissionConfigDocument() {
     }
 
+    /** Strong validator over the exact published representation, including its version. */
+    public static String entityTag(byte[] bytes) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            return "\"" + java.util.HexFormat.of().formatHex(hash) + "\"";
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     public static PermissionConfig fromJson(InputStream input) throws IOException {
         byte[] bytes = input.readNBytes(MAX_BYTES + 1);
         if (bytes.length > MAX_BYTES) {

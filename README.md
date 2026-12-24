@@ -1,26 +1,48 @@
 # Mercury MCP Gateway 最小 Demo
 
-Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用四个固定测试令牌和合成业务数据。
+Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用固定 Mock 令牌和合成业务数据。
 
 | 模块 | 端口 | 职责 |
 | --- | --- | --- |
 | `entrance-gateway` | 8080 | Spring Cloud Gateway 鉴别 Bearer Token、覆盖内部头、记录入口请求并转发 HTTP |
-| `mcp-gateway` | 19000 | 从 Nacos 动态同步目录，复用官方 Gateway 注册和调用，Mercury 校验身份及权限 |
+| `mcp-gateway` | 19000 | 从 Nacos 动态同步目录，使用官方 SDK 注册和调用，Mercury 校验身份及权限 |
 | `research-mcp-server` | 8081 | `queryResult(taskId)`，启动时通过官方 Registry 注册 |
 | `customer-mcp-server` | 8082 | `queryCustomer(customerId)`，启动时通过官方 Registry 注册 |
 | `python-mcp-server-poc` | 18084 | Python Starter 消费方，含 queryOrder、queryResult |
 | `mcp-client-demo` | — | 官方 Java SDK 通过入口初始化会话、列工具并调用 |
 
+## M5
+
+M5 开发完成待架构评审。功能、双模式、真实注册、故障、脱敏和性能验证全部 **NOT_RUN**。仅限隔离的本机合成数据。禁止复用未核准的旧治理数据，见[历史迁移阻断项](docs/V2.0_ISSUES.md)。
+
+1. [调用适配](docs/V2.0_GATEWAY_ADAPTATION.md)保留官方发现、选址和 SDK，按类型转发下游结果，单次调用不重放。`mercury.mcp.call-timeout-ms` 默认 10000，分别用于连接、初始化和工具请求，不是整个链路的总时限。
+2. [可信身份](docs/V2.0_IDENTITY_CONTEXT.md)独立于权限模式。入口配置 `mercury.identity.source=MOCK`。仅 Gateway 进程设置 `MERCURY_GATEWAY_PRIVATE_KEY` 指向临时测试私钥，仅业务服务设置 `MERCURY_GATEWAY_PUBLIC_KEY` 指向对应公钥。未配密钥仍可调用原显式公开的合成工具，受保护订单默认拒绝。M4 Live 同样需要签名和验证，admin-token 必须得到 ACCESS_DENIED。
+3. ADMIN 条件读取已发布内容，XINGYUN 读取本地文件。`MERCURY_POLICY_REFRESH_MS` 默认 100，来源异常退避最长 3200 毫秒，实际重试还受轮询周期及 I/O 超时影响。`MERCURY_POLICY_MIN_VERSION` 为部署侧维护的版本下限，默认 1。状态接口增加 sourceReads、minimumVersion，拒绝和在途审计见[公共契约](docs/V2.0_SERVER_CONTRACT.md)。
+4. 订单示例使用不同的 source 验证路由。[专项策略](checks/m5/orders.yml) 为 JSON 语法的 YAML。只有 order-demo 的显式应用或已授权用户可查 DEMO-1，DEMO-2 返回 ACCESS_DENIED。来自其他应用的同名用户无授权，入口管理员虽有工具授权也不在业务范围。
+
+### M7 执行 M5 用例
+
+- JDK 17 和 Maven 3.9.x 在根目录运行 `mvn -DskipTests install -am -pl mercury-mcp-server-spring-boot-starter`、`mvn -DskipTests package` 和 `mvn -DskipTests -f examples/order-mcp-server/pom.xml package`。按 Python 示例说明将本次 Starter 和订单 Wheel 安装在独立 Python 3.10+ 环境中。
+- `.\m5-checks.ps1` 运行 ForwardingChecks、M5Checks、M2Checks 和 PhaseOne/TwoChecks。涵盖原 SDK 会话与可控时钟、旧配置、条件读取、来源中断恢复、版本冲突、超期及重启下限。组件轮会启动隔离的本地测试进程，仅限 M7。
+- 真实层须另备**全新专用** 127.0.0.1:8848 Nacos 3.1.0，public 命名空间，无历史数据，保留 8080、19000、19090、18086、18088、18089 空闲。勿与 M3/M4 并跑。指定已安装两个 Wheel 的解释器。
+
+```powershell
+$env:MERCURY_M5_LIVE='isolated'
+.\m5-checks.ps1 -Live -Python 'C:\path\to\venv\Scripts\python.exe'
+```
+
+[驱动](checks/m5/live.py)创建独立 H2、本地策略、临时密钥和自有子进程。先 ADMIN 后停 Admin 再 XINGYUN，执行[身份矩阵](checks/m5/identity_matrix.py)、带计数的探针、撤权和日志扫描。探针专用授权仅在驱动内追加。只清理本轮子进程，Nacos 由环境负责人管理，技术定义会保留。检查 `.demo-runtime/m5-live-*/` 的各进程日志、执行计数、evidence.json 和退出码，并单独扫描外部 Nacos 日志。未完成对账或任一敏感标记泄漏均不得通过。M1–M4 原有验收仍单列。
+
 ## M4
 
 [Python Starter](mercury-mcp-server-python-starter/README.md) 以 Wheel 交付。业务团队可复制[独立订单工程](examples/order-mcp-server-python/README.md)，使用 Python 3.10.9，配置名称、监听端口和 Nacos 地址，通过装饰器声明工具。服务 mercury-orders-python 使用 18088，第二实例 18089。原 [Python POC](python-mcp-server-poc/README.md) 保留 18084/18085 和原工具名。两个示例的安装步骤均使用已构建的 Wheel。
 
-M4 开发完成待评审，所有功能用例均为 **NOT_RUN**。仅执行构建、依赖、安装、导入及静态检查。Java 和 Python 使用相同的[公共契约](docs/V2.0_SERVER_CONTRACT.md)。受保护工具默认拒绝。M5 将处理可信身份传递、错误状态转发和日志脱敏。接入真实数据前须解决 [M3-P1-02](docs/V2.0_ISSUES.md)。
+M4 架构有条件通过，所有功能用例均为 **NOT_RUN**。仅执行构建、依赖、安装、导入及静态检查。Java 和 Python 使用相同的[公共契约](docs/V2.0_SERVER_CONTRACT.md)。受保护工具默认拒绝。M5 的可信身份、错误转发和日志控制待 M7 复验。接入真实数据前须解决 [M3-P1-02](docs/V2.0_ISSUES.md)。
 
 ### M7 执行 M4 用例
 
 1. 组件及模拟层使用 `.\m4-checks.ps1`。脚本在 `.demo-runtime/m4-<随机标识>` 创建干净的构建和安装环境，打包三个 Wheel，安装制品并检查依赖。pytest 从独立目录加载 Starter、订单示例及 POC，不使用 editable 安装。未选择的真实层会跳过。
-2. 真实层须使用隔离全新 Nacos 3.1.0、默认 public、127.0.0.1:8848。按下方手动启动说明配置同一内部密钥，启动 XINGYUN Gateway 及入口。在 Gateway 进程设置 `$env:MERCURY_PERMISSIONS_FILE=(Resolve-Path mercury-mcp-server-python-starter/tests/m4-permissions.yml).Path`。该专用策略只用于隔离验收，不要合并到历史策略。代理环境加入本机 gRPC 例外。
+2. 真实层须使用隔离全新 Nacos 3.1.0、默认 public、127.0.0.1:8848。按下方手动启动说明配置同一内部密钥，启动 XINGYUN Gateway 及入口。按 M5 身份契约准备测试密钥，Gateway 进程配置私钥，正常注册的 Java 订单服务和 m4-checks.ps1 所在终端配置对应公钥。在 Gateway 进程设置 `$env:MERCURY_PERMISSIONS_FILE=(Resolve-Path mercury-mcp-server-python-starter/tests/m4-permissions.yml).Path`。该专用策略只用于隔离验收，不要合并到历史策略。代理环境加入本机 gRPC 例外。
 3. 按 Java 示例说明构建订单 JAR，一个终端正常启动，另一个终端本机模拟。以下各行分别在独立终端执行。保留 18088、18089 给测试子进程。
 
 ```powershell
@@ -123,7 +145,7 @@ java -jar $client invalid-token
 java -jar $client research-token mercury-customer_tools_queryCustomer denied-demo
 ```
 
-前三条自动调用各自可见的工具，预期分别看到研发、客户和两个工具。第四条预期 HTTP 401。第五条用显式指定的工具名向 SDK 构造调用，预期 JSON-RPC 错误 `-32001`。Gateway 对外名称由官方组件拼成 `<Nacos 服务名>_tools_<原工具名>`。对照网关的 `mcp audit` 和两个业务进程的 `business service=...` 日志确认真实调用与拒绝结果。
+前三条自动调用各自可见的工具，预期分别看到研发、客户和两个工具。第四条预期 HTTP 401。第五条用显式指定的工具名向 SDK 构造调用，预期 JSON-RPC 错误 `-32001`。Gateway 对外名称由官方组件拼成 `<Nacos 服务名>_tools_<原工具名>`。对照网关的 `mcp audit` 和两个业务进程的 `mcp requestId=...` 日志确认真实调用与拒绝结果。
 
 ## 本地权限配置（Phase 1）
 
@@ -150,7 +172,7 @@ Gateway 通过 `mercury.mcp.permission.mode` 启动时选择权限来源，默�
 
 ## 双模式身份 Mock（Phase 4）
 
-两种模式都由入口将四个固定测试令牌映射为 Mock 身份。客户端只提交 Bearer Token。入口覆盖内部身份头，MCP Gateway 验证内部共享密钥，并把每个会话绑定到用户和应用。
+两种模式都由入口将固定 Mock 令牌映射为 Mock 身份。客户端只提交 Bearer Token。入口覆盖内部身份头，MCP Gateway 验证内部共享密钥，并把每个会话绑定到用户和应用。
 
 | 测试令牌 | 用户 | 部门 | 角色 | 应用 |
 | --- | --- | --- | --- | --- |
@@ -210,8 +232,8 @@ ADMIN 支持快捷接口 `PUT /api/admin/servers/{Nacos记录ID}/tools/{原工�
 ## 调用链与源码阅读顺序
 
 1. `McpClientDemo.main` → SDK `initialize`、`listTools`、`callTool` → `EntranceApplication.bearerAuthentication`、`mcpRoute`。入口保留 MCP 会话头及响应流。
-2. `McpGatewayApplication.webMvcStreamableServerRouterFunction` 校验内部凭据、绑定会话归属并提取本次身份 → `PermissionTransport.AuthorizedSession.responseStream` 按四维资产、发布状态、健康实例和独立授权规则检查调用 → `ToolResponseTransport.applyPermissionAndAudit` 过滤 SDK 的类型化列表并记录结果。
-3. 官方 `NacosMcpRegister` 注册服务和工具。`ToolAdministration.refresh` 经 `ToolCatalog.discover` 读取定义和实例，`GatewayToolRegistry` 通过官方 `NacosMcpSyncGatewayToolsProvider` 增删工具，`NacosMcpGatewayToolCallback.handleMcpStreamProtocol` 创建下游 SDK 客户端、初始化、调用并关闭 → 目标 Server 的 `Tools.queryResult` 或 `Tools.queryCustomer`。
+2. `McpGatewayApplication.webMvcStreamableServerRouterFunction` 校验内部凭据、绑定会话归属并提取本次身份 → `PermissionTransport.AuthorizedSession.responseStream` 按四维资产、发布状态、健康实例和独立授权规则检查调用 → `ToolResponseTransport.send` 过滤 SDK 的类型化列表并记录结果。
+3. 官方 `NacosMcpRegister` 注册服务和工具。`ToolAdministration.refresh` 经 `ToolCatalog.discover` 读取定义和实例，`GatewayToolRegistry` 使用官方 SyncToolSpecification 注册回调，`DownstreamCalls` 选址、初始化、签发上下文并调用 SDK 客户端，`GatewayResults` 保留结构和错误，`Admission` 记录派发及最终状态。
 
 Alibaba Gateway 1.1.2.3 的 `McpGatewayToolManager` 用于操作共享目录，SDK 默认 `tools/list` 读取该目录。此版本缺少身份维度的列表与调用拦截接口。Demo 采用 SDK 的 `McpStreamableServerTransportProvider` 和会话工厂包装，对已解码的消息做授权并保留默认会话、工具注册和路由。升级 SDK 时需重新验证该包装。另一种方案是在协议边界加类型化代理，代价是多一层 MCP 会话。全局工具启停继续用于注册目录管理。
 

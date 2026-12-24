@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import demo.mercury.permission.CallAudit.Outcome;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.schema.JsonSchemaValidator;
 import io.modelcontextprotocol.spec.McpSchema.*;
@@ -17,11 +18,6 @@ import io.modelcontextprotocol.spec.McpSchema.*;
 final class GatewayResults {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final McpJsonMapper MCP = McpJsonMapper.getDefault();
-
-    enum Outcome {
-        SUCCESS, INVALID_ARGUMENT, UNAUTHENTICATED, ACCESS_DENIED, BUSINESS_ERROR,
-        DOWNSTREAM_ERROR, TIMEOUT, RESULT_UNKNOWN, PROTOCOL_ERROR, INTERNAL_ERROR
-    }
 
     static Tool definition(ToolCatalog.ToolRef ref, ToolCatalog.Snapshot state) {
         var input = new HashMap<>(state.definition().getInputSchema());

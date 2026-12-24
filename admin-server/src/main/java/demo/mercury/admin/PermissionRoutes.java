@@ -26,7 +26,17 @@ class PermissionRoutes {
         this.store = store;
     }
 
-    @GetMapping({ADMIN + "/current", "/internal/permissions/current"})
+    @GetMapping(value = "/internal/permissions/current", produces = "application/json")
+    org.springframework.http.ResponseEntity<byte[]> snapshot(HttpServletRequest request) {
+        var bytes = store.publishedBytes();
+        String tag = PermissionConfigDocument.entityTag(bytes);
+        boolean unchanged = tag.equals(request.getHeader("If-None-Match"));
+        return org.springframework.http.ResponseEntity.status(unchanged ? 304 : 200)
+                .eTag(tag).header("Cache-Control", "private, no-store")
+                .body(unchanged ? null : bytes);
+    }
+
+    @GetMapping(ADMIN + "/current")
     PermissionConfig current() {
         return store.current();
     }
@@ -59,6 +69,7 @@ class PermissionRoutes {
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
     Map<String, String> invalidPolicy(IllegalArgumentException error) {
-        return Map.of("error", error.getMessage() == null ? "INVALID_POLICY" : error.getMessage());
+        return Map.of("error", error.getMessage() != null && error.getMessage().matches("[A-Z_]{1,64}")
+                ? error.getMessage() : "INVALID_POLICY");
     }
 }

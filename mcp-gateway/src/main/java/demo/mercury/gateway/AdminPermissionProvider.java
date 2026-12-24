@@ -13,6 +13,8 @@ final class AdminPermissionProvider implements PermissionProvider {
     private final RestClient client;
     private final URI endpoint;
     private final String key;
+    private String tag;
+    private PermissionConfig cached;
 
     AdminPermissionProvider(String url, String key) {
         URI base = URI.create(url);
@@ -37,17 +39,36 @@ final class AdminPermissionProvider implements PermissionProvider {
     }
 
     @Override
-    public PermissionConfig load() {
+    public synchronized PermissionConfig load() {
         try {
-            return client.get().uri(endpoint).headers(headers -> headers.setBearerAuth(key))
+            return client.get().uri(endpoint).headers(headers -> {
+                        headers.setBearerAuth(key);
+                        headers.setCacheControl("no-cache");
+                        if (tag != null) headers.setIfNoneMatch(tag);
+                    })
                     .exchange((request, response) -> {
+                        String returned = response.getHeaders().getETag();
+                        if (response.getStatusCode().value() == 304) {
+                            if (cached == null || tag == null || !tag.equals(returned)) {
+                                tag = null;
+                                throw new IllegalArgumentException("INVALID_SOURCE_CONFIRMATION");
+                            }
+                            return cached;
+                        }
                         if (response.getStatusCode().value() == 404) {
                             throw new IllegalArgumentException("ADMIN_POLICY_NOT_PUBLISHED");
                         }
                         if (response.getStatusCode().value() != 200) {
                             throw new IllegalArgumentException("ADMIN_HTTP_" + response.getStatusCode().value());
                         }
-                        return PermissionConfigDocument.fromJson(response.getBody());
+                        byte[] bytes = response.getBody().readNBytes(PermissionConfigDocument.MAX_BYTES + 1);
+                        if (returned != null && !returned.equals(PermissionConfigDocument.entityTag(bytes))) {
+                            throw new IllegalArgumentException("INVALID_SOURCE_CONFIRMATION");
+                        }
+                        var parsed = PermissionConfigDocument.fromJson(new java.io.ByteArrayInputStream(bytes));
+                        cached = parsed;
+                        tag = returned;
+                        return parsed;
                     });
         } catch (RestClientException exception) {
             throw new IllegalArgumentException("ADMIN_UNAVAILABLE");

@@ -34,12 +34,13 @@ public class EntranceApplication {
                 .build();
     }
 
-    /** 固定配置中的测试令牌映射为身份，内部请求头由入口重新写入。 */
+    /** 身份来源独立于治理模式，内部请求头由入口重新写入。 */
     private GatewayFilter bearerAuthentication(String internalKey, IdentitySource source) {
         Assert.hasText(internalKey, "MERCURY_INTERNAL_KEY must be set");
         return (exchange, chain) -> {
             String trace = java.util.UUID.randomUUID().toString();
             String id = java.util.UUID.randomUUID().toString();
+            log.info("entrance traceId={} requestId={} stage=RECEIVED", trace, id);
             exchange.getResponse().getHeaders().set(McpIdentity.TRACE_HEADER, trace);
             List<String> authorizations = exchange.getRequest().getHeaders().getOrEmpty(HttpHeaders.AUTHORIZATION);
             String authorization = authorizations.size() == 1 ? authorizations.get(0) : "";

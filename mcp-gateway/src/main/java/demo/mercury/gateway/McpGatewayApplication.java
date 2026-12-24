@@ -63,24 +63,28 @@ public class McpGatewayApplication {
     RouterFunction<ServerResponse> webMvcStreamableServerRouterFunction(PermissionTransport transport,
             InternalIdentity identities) {
         Map<String, SessionOwner> sessionOwners = new ConcurrentHashMap<>();
+        transport.onSessionClosed(sessionOwners::remove);
         return transport.router().filter((request, next) -> {
             var identity = identities.verifiedPrincipal(request);
             if (identity == null) {
-                log.info("mcp internal-auth method={} outcome=denied", request.method());
+                log.info("mcp internal-auth traceId={} outcome=denied", java.util.UUID.randomUUID());
                 return ServerResponse.status(HttpStatus.UNAUTHORIZED).build();
             }
+            var hop = Admission.Hop.from(request);
+            log.info("mcp ingress traceId={} requestId={} parentRequestId={} stage=AUTHENTICATED",
+                    hop.traceId(), hop.requestId(), hop.parentRequestId());
             var owner = new SessionOwner(identity.userId(), identity.application());
             List<String> sessionIds = request.headers().header(SESSION_HEADER);
             String sessionId = request.headers().firstHeader(SESSION_HEADER);
             if (sessionIds.size() > 1 || (sessionId != null && !owner.equals(sessionOwners.get(sessionId)))) {
-                log.info("mcp session-auth identity={} method={} outcome=denied", identity.userId(), request.method());
+                log.info("mcp session-auth traceId={} requestId={} outcome=denied", hop.traceId(), hop.requestId());
                 return ServerResponse.notFound().build();
             }
             request.attributes().put(PermissionTransport.IDENTITY, identity);
-            request.attributes().put(Admission.KEY, Admission.Hop.from(request));
+            request.attributes().put(Admission.KEY, hop);
             ServerResponse response = next.handle(request);
             String newSession = response.headers().getFirst(SESSION_HEADER);
-            if (response.statusCode().is2xxSuccessful() && newSession != null) {
+            if (response.statusCode().is2xxSuccessful() && newSession != null && sessionId == null) {
                 sessionOwners.put(newSession, owner);
             }
             if (sessionId != null && (response.statusCode().value() == 404

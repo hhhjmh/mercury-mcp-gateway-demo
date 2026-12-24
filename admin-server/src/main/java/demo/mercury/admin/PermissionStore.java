@@ -90,6 +90,14 @@ class PermissionStore {
         return publish(save(next).revision());
     }
 
+    byte[] publishedBytes() {
+        return jdbc.sql("""
+                SELECT v.payload FROM permission_versions v JOIN permission_state s
+                ON v.version = s.published_version WHERE s.id = 1
+                """).query(String.class).optional().orElseThrow(() -> missing("No published policy"))
+                .getBytes(StandardCharsets.UTF_8);
+    }
+
     PermissionConfig current() {
         return version(state(false).publishedVersion());
     }

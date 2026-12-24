@@ -145,10 +145,29 @@ async def direct(name, port, key):
                 "queryOrder", ORDER, meta={"mercury/identity": signed(key, name, **changes)}
             )
             check_error(result, "UNAUTHENTICATED")
+        valid = signed(key, name)
+        head, payload, signature = valid.split(".")
+        signature = ("A" if signature[0] != "A" else "B") + signature[1:]
+        tampered = ".".join((head, payload, signature))
+        check_error(
+            await sdk.call_tool("queryOrder", ORDER, meta={"mercury/identity": tampered}),
+            "UNAUTHENTICATED",
+        )
         good = signed(key, name, kind="USER", userId="buyer", departmentId="orders", roles=["reader"])
         raw = await sdk.call_tool("queryOrder", ORDER, meta={"mercury/identity": good})
         assert not raw.isError and raw.meta["parentRequestId"]
-        return raw.structuredContent
+        failures = []
+        for args, code in (
+            ({"orderId": "DEMO-2"}, "ACCESS_DENIED"),
+            ({"orderId": 42}, "INVALID_ARGUMENT"),
+            ({**ORDER, "applicationId": "order-demo"}, "INVALID_ARGUMENT"),
+        ):
+            error = await sdk.call_tool(
+                "queryOrder", args, meta={"mercury/identity": signed(key, name)}
+            )
+            check_error(error, code)
+            failures.append(error)
+        return raw.structuredContent, iter(failures)
 
 
 async def probe(http, sid, token, expected):
@@ -176,7 +195,7 @@ async def matrix(key, update):
                 await probe(http, sid, token, 404)
             for name, port in SERVICES.items():
                 tool = name + "_tools_queryOrder"
-                raw = await direct(name, port, key)
+                raw, failures = await direct(name, port, key)
                 # ID-01,02,07,13. Caller-supplied meta cannot override the authenticated identity.
                 for args, code in (
                     (ORDER, "SUCCESS"),
@@ -192,6 +211,13 @@ async def matrix(key, update):
                         results.append(raw)
                     else:
                         check_error(result, code)
+                        baseline = next(failures)
+                        assert baseline.isError == result.isError
+                        assert (
+                            json.loads(baseline.content[0].text)["code"]
+                            == json.loads(result.content[0].text)["code"]
+                        )
+                        assert set(baseline.meta) == set(result.meta)
                     meta = result.meta
                     assert set(meta) == {"traceId", "requestId", "parentRequestId"}
                     assert meta["traceId"] == traces[-1] != CANARY

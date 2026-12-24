@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,6 +21,31 @@ from .registry import Registration, RegistrationConflict
 from .tools import Binding, Dispatcher, ErrorCode, _failure
 
 log = logging.getLogger("mercury_mcp")
+
+
+@contextmanager
+def _safe_sdk_logs():
+    # Some SDK paths log arbitrary request or exception text, even at ERROR.
+    # Scope these overrides to serving, including registration and shutdown.
+    names = (
+        "mcp.server.lowlevel.server",
+        "mcp.server.streamable_http",
+        "mcp.server.streamable_http_manager",
+        "mcp.shared.session",
+        "uvicorn.error",
+        "naming",
+        "mercury_mcp.naming",
+        "httpx",
+        "httpcore",
+    )
+    previous = {logging.getLogger(name): logging.getLogger(name).level for name in names}
+    try:
+        for logger in previous:
+            logger.setLevel(logging.CRITICAL + 1)
+        yield
+    finally:
+        for logger, level in previous.items():
+            logger.setLevel(level)
 
 
 class MercuryMCP:
@@ -109,6 +135,10 @@ class MercuryMCP:
         )
 
     async def serve(self, *, stop_file: Path | None = None):
+        with _safe_sdk_logs():
+            await self._serve(stop_file)
+
+    async def _serve(self, stop_file):
         if self._serving or not self._tools:
             raise RuntimeError("Server is already running or has no tools")
         self._serving = True

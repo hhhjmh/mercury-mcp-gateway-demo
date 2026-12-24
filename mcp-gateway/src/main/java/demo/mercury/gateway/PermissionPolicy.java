@@ -32,25 +32,37 @@ final class PermissionPolicy {
     private final String mode;
     private final Clock clock;
     private final Duration maxStale;
+    private final long minimumVersion;
     private final AtomicReference<Snapshot> current = new AtomicReference<>(
             new Snapshot(null, Map.of(), null, null, Instant.MIN));
     private volatile String lastFailure;
+    private volatile long sourceReads;
+    private Instant nextPoll = Instant.MIN;
+    private int outages;
 
     @Autowired
     PermissionPolicy(PermissionProvider provider,
             @Value("${spring.ai.alibaba.mcp.nacos.namespace:public}") String namespace,
             @Value("${mercury.mcp.permission.mode:XINGYUN}") String mode,
             @Value("${mercury.mcp.environment:local}") String environment,
-            @Value("${mercury.mcp.permission.max-stale-ms:300000}") long maxStaleMs) {
-        this(provider, namespace, mode, environment, maxStaleMs, Clock.systemUTC());
+            @Value("${mercury.mcp.permission.max-stale-ms:300000}") long maxStaleMs,
+            @Value("${mercury.mcp.permission.min-version:1}") long minimumVersion) {
+        this(provider, namespace, mode, environment, maxStaleMs, Clock.systemUTC(), minimumVersion);
     }
 
     PermissionPolicy(PermissionProvider provider, String namespace, String mode) {
-        this(provider, namespace, mode, "local", 300000);
+        this(provider, namespace, mode, "local", 300000, 1);
     }
 
     PermissionPolicy(PermissionProvider provider, String namespace, String mode, String environment,
                      long maxStaleMs, Clock clock) {
+        this(provider, namespace, mode, environment, maxStaleMs, clock, 1);
+    }
+
+    PermissionPolicy(PermissionProvider provider, String namespace, String mode, String environment,
+                     long maxStaleMs, Clock clock, long minimumVersion) {
+        if (minimumVersion < 1) throw new IllegalArgumentException("INVALID_MINIMUM_VERSION");
+        this.minimumVersion = minimumVersion;
         if (maxStaleMs <= 0) throw new IllegalArgumentException("INVALID_STALENESS_LIMIT");
         this.provider = provider;
         this.namespace = namespace;
@@ -83,20 +95,35 @@ final class PermissionPolicy {
                 : !state.valid(now) ? "EXPIRED" : failure == null ? "IN_SYNC" : failure;
         return new Status(mode, environment, namespace, state.version(), result, failure,
                 state.config() == null ? null : state.config().publishedAt(), state.loadedAt(),
-                state.confirmedAt(), state.version() == 0 ? null : state.validUntil(), state.valid(now));
+                state.confirmedAt(), state.version() == 0 ? null : state.validUntil(), state.valid(now), sourceReads, minimumVersion);
     }
 
     record Status(String mode, String environment, String namespace, long loadedVersion, String syncResult,
                   String lastFailure, Instant publishedAt, Instant loadedAt, Instant confirmedAt,
-                  Instant validUntil, boolean effective) {}
+                  Instant validUntil, boolean effective, long sourceReads, long minimumVersion) {}
 
     @Scheduled(fixedDelayString = "${mercury.mcp.permission.refresh-ms:100}")
+    synchronized void poll() {
+        if (clock.instant().isBefore(nextPoll)) return;
+        refresh();
+        if ("ADMIN_UNAVAILABLE".equals(lastFailure) || "SOURCE_UNAVAILABLE".equals(lastFailure)
+                || lastFailure != null && lastFailure.startsWith("ADMIN_HTTP_5")) {
+            outages = Math.min(outages + 1, 5);
+            nextPoll = clock.instant().plusMillis(100L << outages);
+        } else {
+            outages = 0;
+            nextPoll = Instant.MIN;
+        }
+    }
+
     synchronized void refresh() {
         try {
+            sourceReads++;
             var next = provider.load();
             if (next == null) throw new IllegalArgumentException("EMPTY_POLICY");
             var previous = current();
             var now = clock.instant();
+            if (next.version() < minimumVersion) throw new IllegalArgumentException("BELOW_MINIMUM_VERSION");
             if (next.version() < previous.version()) throw new IllegalArgumentException("NON_ADVANCING_VERSION");
             boolean same = next.version() == previous.version();
             if (same && !next.equals(previous.config())) throw new IllegalArgumentException("VERSION_CONTENT_CONFLICT");

@@ -27,7 +27,8 @@ final class LocalPermissionProvider implements PermissionProvider {
     private static final int MAX_BYTES = PermissionConfigDocument.MAX_BYTES;
     private final Path file;
     private final String namespace;
-    private PermissionConfig bundled;
+    private PermissionConfig cached;
+    private byte[] lastBytes;
 
     LocalPermissionProvider(String externalFile, String namespace) {
         file = externalFile.isBlank() ? null : Path.of(externalFile).toAbsolutePath();
@@ -36,25 +37,24 @@ final class LocalPermissionProvider implements PermissionProvider {
 
     @Override
     public synchronized PermissionConfig load() {
-        if (file != null) return read();
-        if (bundled == null) bundled = read();
-        return bundled;
-    }
-
-    private PermissionConfig read() {
+        if (file == null && cached != null) return cached;
         try (InputStream input = file == null ? new ClassPathResource("mercury-permissions.yml").getInputStream()
                 : Files.newInputStream(file)) {
             byte[] bytes = input.readNBytes(MAX_BYTES + 1);
             if (bytes.length > MAX_BYTES) {
                 throw new IllegalArgumentException("POLICY_TOO_LARGE");
             }
+            // Timestamp and size alone cannot confirm source health or same-size replacements.
+            if (java.util.Arrays.equals(bytes, lastBytes)) return cached;
             var options = new LoaderOptions();
             options.setAllowDuplicateKeys(false);
             options.setMaxAliasesForCollections(0);
             var output = new DumperOptions();
             var yaml = new Yaml(new SafeConstructor(options), new Representer(output), output, options);
             var root = map(yaml.load(new java.io.ByteArrayInputStream(bytes)));
-            return root.containsKey("schemaVersion") ? PermissionConfigDocument.parse(root) : migrate(root);
+            cached = root.containsKey("schemaVersion") ? PermissionConfigDocument.parse(root) : migrate(root);
+            lastBytes = bytes;
+            return cached;
         } catch (IOException exception) {
             throw new IllegalArgumentException("SOURCE_UNAVAILABLE");
         } catch (YAMLException exception) {

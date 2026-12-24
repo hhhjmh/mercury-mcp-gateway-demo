@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import demo.mercury.gateway.GatewayResults.Outcome;
+import demo.mercury.permission.CallAudit.Outcome;
 import io.modelcontextprotocol.spec.McpSchema.*;
 
 /** M5-A. Run only in M7. */
@@ -16,7 +16,7 @@ public final class ForwardingChecks {
         var raw = new CallToolResult(List.of(plain, image), false, null, Map.of("traceId", "t", "private", "x"));
         var out = GatewayResults.forward(raw, null);
         check(GatewayResults.outcome(out) == Outcome.SUCCESS && plain.equals(out.content().get(0)));
-        check(out.content().get(1) instanceof ImageContent i && i.meta() == null && i.data().equals("AQID"));
+        check(out.content().get(1) instanceof ImageContent i && (i.meta() == null || i.meta().isEmpty()) && i.data().equals("AQID"));
         check(out.meta().equals(Map.of("traceId", "t")));
         for (var code : Outcome.values()) {
             if (code == Outcome.SUCCESS) continue;
@@ -26,7 +26,17 @@ public final class ForwardingChecks {
         }
         Map<String, Object> schema = Map.of("type", "object", "required", List.of("source"));
         var data = Map.of("source", "demo");
-        GatewayResults.validateSchema(new ObjectMapper().valueToTree(schema));
+        var mapper = new ObjectMapper();
+        for (String bad : List.of("[]", "{\"type\":\"array\"}", "{\"type\":\"object\",\"required\":1}",
+                "{\"type\":\"object\",\"$ref\":\"https://invalid.example/schema\"}")) {
+            try {
+                GatewayResults.validateSchema(mapper.readTree(bad));
+                throw new AssertionError("Invalid output schema accepted");
+            } catch (IllegalArgumentException expected) {
+                // A broken definition must not poison subsequent valid definitions.
+            }
+        }
+        GatewayResults.validateSchema(mapper.valueToTree(schema));
         var structured = new CallToolResult(List.of(), false, data, Map.of("requestId", "r"));
         var result = GatewayResults.forward(structured, schema);
         check(data.equals(result.structuredContent()) && result.meta().equals(structured.meta()));

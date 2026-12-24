@@ -105,6 +105,7 @@ public final class M2Checks {
             check(EXECUTIONS.get() == 1, "denied requests reached callback");
             // 已准入请求在业务执行中撤权，结果仍属于 v9，下一次原会话调用必须使用 v10。
             var admitted = policy.access(catalog);
+            long pollsBefore = policy.status().sourceReads();
             duringCall = () -> {
                 SOURCE.set(config(10, true, true));
                 policy.refresh();
@@ -112,6 +113,7 @@ public final class M2Checks {
             check(!call(session, NAME).isError(), "admitted request");
             duringCall = () -> {};
             check(admitted.version() == 9 && admitted.allows(identity("research"), NAME), "request snapshot changed");
+            check(policy.status().sourceReads() == pollsBefore + 1, "unexpected inline policy read");
             check(policy.current().version() == 10, "revocation did not load");
             listed(session, Set.of());
             denied(session, NAME, -32001);

@@ -30,8 +30,7 @@ class ToolAdminRoutes {
                 .filter((request, next) -> {
                     String actor = identities.verified(request);
                     if (!"admin".equals(actor)) {
-                        log.info("mcp admin actor={} method={} path={} outcome=denied",
-                                actor, request.method(), request.path());
+                        log.info("mcp admin method={} outcome=denied", request.method());
                         return ServerResponse.status(actor == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN)
                                 .build();
                     }
