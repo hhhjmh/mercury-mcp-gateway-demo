@@ -34,7 +34,7 @@ final class PermissionPolicy {
     private final Duration maxStale;
     private final long minimumVersion;
     private final AtomicReference<Snapshot> current = new AtomicReference<>(
-            new Snapshot(null, Map.of(), null, null, Instant.MIN));
+            new Snapshot(null, Map.of(), null, null, Instant.MIN, null));
     private volatile String lastFailure;
     private volatile long sourceReads;
     private Instant nextPoll = Instant.MIN;
@@ -95,12 +95,12 @@ final class PermissionPolicy {
                 : !state.valid(now) ? "EXPIRED" : failure == null ? "IN_SYNC" : failure;
         return new Status(mode, environment, namespace, state.version(), result, failure,
                 state.config() == null ? null : state.config().publishedAt(), state.loadedAt(),
-                state.confirmedAt(), state.version() == 0 ? null : state.validUntil(), state.valid(now), sourceReads, minimumVersion);
+                state.confirmedAt(), state.version() == 0 ? null : state.validUntil(), state.valid(now), sourceReads, minimumVersion, state.validator());
     }
 
     record Status(String mode, String environment, String namespace, long loadedVersion, String syncResult,
                   String lastFailure, Instant publishedAt, Instant loadedAt, Instant confirmedAt,
-                  Instant validUntil, boolean effective, long sourceReads, long minimumVersion) {}
+                  Instant validUntil, boolean effective, long sourceReads, long minimumVersion, String validator) {}
 
     @Scheduled(fixedDelayString = "${mercury.mcp.permission.refresh-ms:100}")
     synchronized void poll() {
@@ -135,7 +135,7 @@ final class PermissionPolicy {
             if (!now.isBefore(deadline)) throw new IllegalArgumentException("POLICY_EXPIRED");
             // 相同版本只续来源确认时间，不改变首次加载时间和绝对到期时间。
             var index = same ? previous.tools() : compile(next);
-            current.set(new Snapshot(next, index, same ? previous.loadedAt() : now, now, deadline));
+            current.set(new Snapshot(next, index, same ? previous.loadedAt() : now, now, deadline, provider.validator()));
             if (!same || lastFailure != null) {
                 log.info("mercury policy mode={} event={} version={} publishedAt={} loadedAt={} validUntil={}",
                         mode, same ? "source_recovered" : "loaded", next.version(), next.publishedAt(),
@@ -174,7 +174,7 @@ final class PermissionPolicy {
     record Entry(PermissionConfig.Publication publication, List<Grant> grants) {}
 
     record Snapshot(PermissionConfig config, Map<String, Entry> tools, Instant loadedAt, Instant confirmedAt,
-                    Instant validUntil) {
+                    Instant validUntil, String validator) {
         long version() { return config == null ? 0 : config.version(); }
 
         boolean valid(Instant at) {

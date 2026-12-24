@@ -149,7 +149,8 @@ class ToolCatalog {
             }
             var meta = spec.getToolsMeta() == null ? null : spec.getToolsMeta().get(name);
             var content = JSON.valueToTree(java.util.Arrays.asList(server.getProtocol(),
-                    server.getRemoteServerConfig(), item, meta, server.getVersionDetail()));
+                    server.getRemoteServerConfig(), item, meta, server.getVersionDetail(),
+                    instances.stream().filter(Endpoint::eligible).map(Endpoint::port).sorted().distinct().toList()));
             var revision = org.springframework.util.DigestUtils.md5DigestAsHex(
                     content.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             result.put(tool, new Snapshot(server, item, meta, instances, revision));
@@ -168,7 +169,11 @@ class ToolCatalog {
         }
     }
 
-    record Endpoint(String ip, int port, boolean healthy) {}
+    record Endpoint(String ip, int port, boolean healthy) {
+        boolean eligible() {
+            return healthy && "127.0.0.1".equals(ip) && port > 0 && port <= 65535;
+        }
+    }
 
     record Snapshot(McpServerDetailInfo server, McpTool definition, McpToolMeta meta,
                     List<Endpoint> instances, String revision) {
@@ -177,7 +182,7 @@ class ToolCatalog {
         }
 
         boolean routable() {
-            return server.isEnabled() && healthy();
+            return server.isEnabled() && instances.stream().anyMatch(Endpoint::eligible);
         }
 
         com.fasterxml.jackson.databind.JsonNode outputSchema() {

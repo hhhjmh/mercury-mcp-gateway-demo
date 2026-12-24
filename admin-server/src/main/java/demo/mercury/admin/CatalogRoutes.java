@@ -1,159 +1,118 @@
 package demo.mercury.admin;
 
-import java.util.ArrayList;
 import java.util.List;
-
+import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
-import demo.mercury.permission.PermissionConfig;
-import demo.mercury.permission.ToolAsset;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 技术目录只读。业务治理只能经由审核后的策略发布。 */
 @RestController
+@RequestMapping("/api/admin")
 class CatalogRoutes {
-    private static final String ROOT = "/api/admin";
-    private static final String GATEWAY_TOOLS = "/admin/mcp/tools";
-    private static final int PAGE_SIZE = 100;
-    private final RestClient nacos;
-    private final RestClient gateway;
-    private final String namespace;
+    private final DirectoryClient directory;
     private final PermissionStore store;
+    private final AssetStore assets;
+    private final AssetScope scope;
 
-    CatalogRoutes(@Value("${mercury.admin.nacos-url}") String nacosUrl,
-            @Value("${mercury.admin.nacos-namespace}") String namespace,
-            @Value("${mercury.admin.gateway-url}") String gatewayUrl,
-            @Value("${mercury.admin.gateway-key}") String gatewayKey, PermissionStore store) {
+    CatalogRoutes(DirectoryClient directory, PermissionStore store, AssetStore assets, AssetScope scope) {
+        this.directory = directory;
         this.store = store;
-        this.namespace = namespace;
-        var factory = new SimpleClientHttpRequestFactory() {
-            @Override
-            protected void prepareConnection(java.net.HttpURLConnection connection, String method)
-                    throws java.io.IOException {
-                super.prepareConnection(connection, method);
-                connection.setInstanceFollowRedirects(false);
-            }
-        };
-        factory.setConnectTimeout(1500);
-        factory.setReadTimeout(3000);
-        nacos = RestClient.builder().requestFactory(factory).baseUrl(nacosUrl).build();
-        gateway = RestClient.builder().requestFactory(factory).baseUrl(gatewayUrl)
-                .defaultHeader("X-Mercury-Catalog-Key", gatewayKey).build();
+        this.assets = assets;
+        this.scope = scope;
     }
 
-    @GetMapping(ROOT + "/servers")
-    List<Server> servers(@org.springframework.web.bind.annotation.RequestAttribute AdminActor actor) {
+    @PostMapping("/sync")
+    Map<String, Integer> sync(@RequestAttribute AdminActor actor) {
         actor.require(AdminActor.Role.PLATFORM);
-        List<Server> result = new ArrayList<>();
-        int pages;
-        int page = 1;
-        do {
-            final int number = page;
-            var data = nacosData(nacos.get().uri(uri -> uri.path("/nacos/v3/admin/ai/mcp/list")
-                    .queryParam("namespaceId", namespace).queryParam("pageNo", number)
-                    .queryParam("pageSize", PAGE_SIZE).build()));
-            for (var entry : data.path("pageItems")) {
-                result.add(new Server(entry.path("id").asText(), namespace, entry.path("name").asText(),
-                        entry.path("protocol").asText(), entry.path("description").asText(),
-                        entry.path("versionDetail").path("version").asText()));
-            }
-            pages = data.path("pagesAvailable").asInt();
-        } while (++page <= pages);
-        return result;
+        var servers = directory.scan();
+        assets.sync(actor, servers);
+        return Map.of("count", servers.size());
     }
 
-    @GetMapping(ROOT + "/servers/{serverId}/tools")
-    List<Tool> tools(@PathVariable String serverId, @org.springframework.web.bind.annotation.RequestAttribute AdminActor actor) {
-        actor.require(AdminActor.Role.PLATFORM);
-        var server = server(serverId);
-        var spec = server.path("toolSpec");
-        JsonNode statuses = null;
-        try {
-            if (matchesGatewayNamespace()) {
-                statuses = gatewayBody(gateway.get().uri(GATEWAY_TOOLS));
-            }
-        } catch (ResponseStatusException ignored) {
-            // Nacos 目录仍可读，Gateway 不可达时禁用生命周期操作。
-        }
-        var result = new ArrayList<Tool>();
-        for (var item : spec.path("tools")) {
-            String name = item.path("name").asText();
-            JsonNode status = null;
-            if (statuses != null) {
-                for (var candidate : statuses) {
-                    if (name.equals(candidate.path("toolName").asText())
-                            && server.path("name").asText().equals(candidate.path("mcpServer").asText())) {
-                        status = candidate;
-                        break;
-                    }
-                }
-            }
-            boolean enabled = status != null && status.path("published").asBoolean(false);
-            result.add(new Tool(name, item.path("description").asText(), enabled, status, item.path("inputSchema"),
-                    status == null ? item.get("outputSchema") : status.get("outputSchema")));
-        }
-        return result;
+    @GetMapping("/servers")
+    List<AssetStore.ServiceRow> servers(@RequestAttribute AdminActor actor) {
+        return assets.services(actor);
     }
 
-    @GetMapping(ROOT + "/gateway/status")
-    JsonNode status() {
-        return gatewayBody(gateway.get().uri("/admin/mcp/permission-status"));
-    }
-
-    private boolean matchesGatewayNamespace() {
-        return namespace.equals(status().path("namespace").asText());
-    }
-
-    private JsonNode server(String id) {
-        return nacosData(nacos.get().uri(uri -> uri.path("/nacos/v3/admin/ai/mcp").queryParam("namespaceId", namespace)
-                .queryParam("mcpId", id).build()));
-    }
-
-    private JsonNode nacosData(RestClient.RequestHeadersSpec<?> request) {
-        try {
-            JsonNode body = request.retrieve().body(JsonNode.class);
-            if (body != null && body.path("code").asInt(-1) == 0 && body.hasNonNull("data")) {
-                return body.path("data");
-            }
-        } catch (RestClientResponseException error) {
-            if (error.getStatusCode().value() == 404) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Server not found in Nacos");
-            }
-        } catch (RestClientException ignored) {
-            // 返回统一可诊断错误。
-        }
-        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Nacos directory unavailable");
-    }
-
-    private JsonNode gatewayBody(RestClient.RequestHeadersSpec<?> request) {
-        try {
-            JsonNode body = request.retrieve().body(JsonNode.class);
-            if (body != null) {
-                return body;
-            }
-        } catch (RestClientResponseException error) {
-            if (error.getStatusCode().value() == 404) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tool is not managed by this Gateway");
-            }
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Gateway did not confirm operation");
-        } catch (RestClientException ignored) {
-            // 连接失败与空响应都视为未确认。
-        }
-        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Gateway unavailable");
-    }
-
-    record Server(String id, String namespace, String name, String protocol, String description, String version) {}
-    record Tool(String name, String description, boolean enabled, JsonNode gateway,
-                JsonNode inputSchema, JsonNode outputSchema) {}
+    record Owner(String department, String owner) {}
+    record Decision(Boolean approved) {}
     record Lifecycle(Boolean enabled) {}
+
+    @PutMapping("/servers/{name}/owner")
+    Map<String, Boolean> assign(@RequestAttribute AdminActor actor, @PathVariable String name, @RequestBody Owner body) {
+        store.assign(actor, name, body.department(), body.owner());
+        return Map.of("saved", true);
+    }
+
+    @GetMapping("/servers/{serverId}/tools")
+    List<AssetStore.Tool> serverTools(@RequestAttribute AdminActor actor, @PathVariable String serverId) {
+        var server = assets.services(actor).stream().filter(row -> row.id().equals(serverId))
+                .findFirst().orElseThrow(AdminActor::denied);
+        return tools(actor, server.name(), null, null, null);
+    }
+
+    @GetMapping("/tools")
+    List<AssetStore.Tool> tools(@RequestAttribute AdminActor actor, @RequestParam(required=false) String server,
+            @RequestParam(required=false) String department, @RequestParam(required=false) String name,
+            @RequestParam(required=false) String review) {
+        if (department != null) actor.check(department);
+        if (server != null) assets.service(actor, server);
+        return assets.tools(actor, directory.live()).stream()
+                .filter(t -> server == null || t.asset().serverId().equals(server))
+                .filter(t -> department == null || department.equals(t.department()))
+                .filter(t -> name == null || t.name().contains(name))
+                .filter(t -> review == null || review.equals(t.review())).toList();
+    }
+
+    @PostMapping("/tools/{server}/{tool}/review")
+    Map<String, Boolean> decide(@RequestAttribute AdminActor actor, @PathVariable String server,
+                                @PathVariable String tool, @RequestBody Decision decision) {
+        store.decide(actor, server, tool, decision.approved());
+        return Map.of("saved", true);
+    }
+
+    @PutMapping("/servers/{serverId}/tools/{toolName}/lifecycle")
+    PermissionStore.Draft lifecycle(@RequestAttribute AdminActor actor, @PathVariable String serverId,
+            @PathVariable String toolName, @RequestParam long expectedRevision, @RequestBody Lifecycle body) {
+        return store.lifecycle(actor, expectedRevision, serverId, toolName, body.enabled());
+    }
+
+    @GetMapping("/gateway/status")
+    JsonNode status() {
+        JsonNode gateway;
+        try {
+            gateway = directory.status();
+        } catch (ResponseStatusException unavailable) {
+            gateway = JsonNodeFactory.instance.objectNode();
+        }
+        var current = store.latest();
+        var result = JsonNodeFactory.instance.objectNode();
+        for (var field : List.of("mode", "environment", "namespace", "loadedVersion", "syncResult", "lastFailure",
+                "publishedAt", "loadedAt", "confirmedAt", "validUntil", "effective", "minimumVersion")) {
+            if (gateway.hasNonNull(field)) result.set(field, gateway.get(field));
+        }
+        result.put("targetEnvironment", scope.environment()).put("targetNamespace", scope.namespace())
+                .put("adminVersion", current.version());
+        if (current.publishedAt() != null) result.put("adminPublishedAt", current.publishedAt().toString());
+        return result.put("state", state(current, gateway));
+    }
+
+    private String state(PermissionStore.PublicationStatus current, JsonNode gateway) {
+        String sync = gateway.path("syncResult").asText();
+        if (!gateway.hasNonNull("mode")) return "GATEWAY_DOWN";
+        if (!"ADMIN".equals(gateway.path("mode").asText())) return "NOT_APPLICABLE";
+        if (!directory.matches(gateway)) return "FAILED";
+        if ("EXPIRED".equals(sync) || "POLICY_EXPIRED".equals(sync)) return "EXPIRED";
+        if ("ADMIN_UNAVAILABLE".equals(sync) || sync.startsWith("ADMIN_HTTP_5")) return "UNAVAILABLE";
+        if ("WAITING".equals(sync) || "ADMIN_POLICY_NOT_PUBLISHED".equals(sync)) return "WAITING";
+        if (!"IN_SYNC".equals(sync) || gateway.hasNonNull("lastFailure")) return "FAILED";
+        long version = gateway.path("loadedVersion").asLong();
+        if (version < current.version()) return "WAITING";
+        if (version == 0 || version != current.version() || !current.tag().equals(gateway.path("validator").asText())
+                || !gateway.path("effective").asBoolean() || !gateway.hasNonNull("confirmedAt")
+                || !gateway.hasNonNull("validUntil")) return "FAILED";
+        return java.time.Instant.now().isBefore(java.time.Instant.parse(gateway.path("validUntil").asText()))
+                ? "EFFECTIVE" : "EXPIRED";
+    }
 }

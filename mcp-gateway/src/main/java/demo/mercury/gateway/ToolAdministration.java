@@ -96,7 +96,7 @@ class ToolAdministration implements ApplicationRunner {
                 published, exposed, registered, available && exposed, inSync, snapshot.version(),
                 lastFailure.getOrDefault(tool, inSync ? "IN_SYNC" : "PENDING"), catalog.asset(tool),
                 state.definition().getInputSchema(), state.outputSchema(), state.server().getProtocol(),
-                state.instances(), state.healthy(), state.revision());
+                state.instances(), state.healthy(), state.routable(), state.revision());
     }
 
     private ToolCatalog.ToolRef resolve(String name) {
@@ -114,6 +114,6 @@ class ToolAdministration implements ApplicationRunner {
                       boolean published, boolean exposed, boolean gatewayRegistered, boolean callable, boolean inSync,
                       long policyVersion, String lastSyncResult, ToolAsset asset,
                       Map<String, Object> inputSchema, com.fasterxml.jackson.databind.JsonNode outputSchema,
-                      String protocol, List<ToolCatalog.Endpoint> instances, boolean healthy, String revision) {
+                      String protocol, List<ToolCatalog.Endpoint> instances, boolean healthy, boolean routable, String revision) {
     }
 }

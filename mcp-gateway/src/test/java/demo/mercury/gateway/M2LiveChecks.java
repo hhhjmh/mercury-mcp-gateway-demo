@@ -83,12 +83,23 @@ public final class M2LiveChecks {
     }
 
     private static void put(String url, String token, boolean enabled) throws Exception {
+        long r = manage(ADMIN + "/policy/draft", token, "GET", "").path("revision").asLong();
+        long next = manage(url + "?expectedRevision=" + r, token, "PUT", "{\"enabled\":" + enabled + "}")
+                .path("revision").asLong();
+        String query = "?draftRevision=" + next;
+        manage(ADMIN + "/policy/submit" + query, token, "POST", "");
+        manage(ADMIN + "/policy/review" + query, token, "POST", "{\"approved\":true,\"note\":\"fixture\"}");
+        check(manage(ADMIN + "/policy/publish" + query, token, "POST", "").path("version").asLong() > 0,
+                "publish failed");
+    }
+
+    private static JsonNode manage(String url, String token, String method, String body) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
                 .header("Authorization", "Bearer " + token).header("Content-Type", "application/json")
-                .PUT(HttpRequest.BodyPublishers.ofString("{\"enabled\":" + enabled + "}")).build();
+                .method(method, HttpRequest.BodyPublishers.ofString(body)).build();
         var response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-        check(response.statusCode() == 200 && JSON.readTree(response.body()).path("version").asLong() > 0,
-                "publish failed " + response.statusCode());
+        check(response.statusCode() == 200, "management failed " + response.statusCode());
+        return JSON.readTree(response.body());
     }
 
     private static Evidence readNacos(NamingService naming) throws Exception {

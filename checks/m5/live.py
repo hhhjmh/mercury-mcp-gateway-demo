@@ -269,6 +269,8 @@ async def run():
         "DEMO-2",
         '"status":"SHIPPED"',
     ]
+    catalog = secrets.token_urlsafe(32)
+    private.append(catalog)
     common = dict(MERCURY_INTERNAL_KEY=internal)
     evidence, summaries = {}, []
     with tempfile.TemporaryDirectory(dir=work) as secure, ExitStack() as stack:
@@ -314,6 +316,7 @@ async def run():
                             jar("admin-server"),
                             dict(
                                 common,
+                                MERCURY_CATALOG_KEY=catalog,
                                 MERCURY_ADMIN_TOKEN=admin,
                                 MERCURY_ADMIN_PULL_KEY=pull,
                                 MERCURY_ADMIN_DB_URL="jdbc:h2:file:./fresh;DB_CLOSE_ON_EXIT=FALSE",
@@ -335,7 +338,48 @@ async def run():
                     async with httpx.AsyncClient(
                         trust_env=False, headers={"Authorization": "Bearer " + admin}
                     ) as http:
-                        draft = (await http.put(ADMIN + "/draft", json=doc)).raise_for_status().json()
+                        root = ADMIN.removesuffix("/policy")
+                        if version == 1:
+                            (await http.post(root + "/sync")).raise_for_status()
+                            for server in (await http.get(root + "/servers")).raise_for_status().json():
+                                (
+                                    await http.put(
+                                        root + "/servers/" + server["name"] + "/owner",
+                                        json={"department": "research", "owner": "fixture"},
+                                    )
+                                ).raise_for_status()
+                            for tool in (await http.get(root + "/tools")).raise_for_status().json():
+                                asset = tool["asset"]
+                                (
+                                    await http.post(
+                                        root
+                                        + "/tools/"
+                                        + asset["serverId"]
+                                        + "/"
+                                        + tool["name"]
+                                        + "/review",
+                                        json={"approved": True},
+                                    )
+                                ).raise_for_status()
+                        revision = (
+                            (await http.get(ADMIN + "/draft")).raise_for_status().json()["revision"]
+                        )
+                        draft = (
+                            (
+                                await http.put(
+                                    ADMIN + "/draft", params={"expectedRevision": revision}, json=doc
+                                )
+                            )
+                            .raise_for_status()
+                            .json()
+                        )
+                        q = {"draftRevision": draft["revision"]}
+                        (await http.post(ADMIN + "/submit", params=q)).raise_for_status()
+                        (
+                            await http.post(
+                                ADMIN + "/review", params=q, json={"approved": True, "note": "fixture"}
+                            )
+                        ).raise_for_status()
                         result = (
                             (
                                 await http.post(
@@ -348,9 +392,11 @@ async def run():
                         assert result["version"] == version
                         assert result["assets"] == doc["assets"] and result["grants"] == doc["grants"]
 
-                await update("active")
+                if mode == "XINGYUN":
+                    await update("active")
                 params = dict(
                     common,
+                    MERCURY_CATALOG_KEY=catalog,
                     MERCURY_MCP_PERMISSION_MODE=mode,
                     MERCURY_GATEWAY_PRIVATE_KEY=str(pem),
                     MERCURY_PERMISSIONS_FILE=str(local),
@@ -367,6 +413,8 @@ async def run():
                         params,
                     )
                 )
+                if mode == "ADMIN":
+                    await update("active")
                 result, events = await matrix(key, update)
                 await faults(events, work, update)
                 summaries.append((result, [e[1:] for e in events]))

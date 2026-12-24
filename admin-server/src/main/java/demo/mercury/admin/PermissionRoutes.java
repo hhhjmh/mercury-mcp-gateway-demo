@@ -40,8 +40,7 @@ class PermissionRoutes {
 
     @GetMapping(ADMIN + "/current")
     PermissionConfig current(@RequestAttribute AdminActor actor) {
-        actor.require(AdminActor.Role.PLATFORM);
-        return store.current();
+        return store.read(actor, null);
     }
 
     @GetMapping(ADMIN + "/draft")
@@ -54,6 +53,12 @@ class PermissionRoutes {
                                HttpServletRequest request) throws IOException {
         actor.require(AdminActor.Role.PLATFORM);
         return store.save(actor, expectedRevision, PermissionConfigDocument.fromJson(request.getInputStream()));
+    }
+
+    @PutMapping(path = ADMIN + "/tool", consumes = "application/json")
+    PermissionStore.Draft patch(@RequestAttribute AdminActor actor, @RequestParam long expectedRevision,
+                                HttpServletRequest request) throws IOException {
+        return store.patch(actor, expectedRevision, PermissionConfigDocument.fromJson(request.getInputStream()));
     }
 
     @PostMapping(ADMIN + "/submit")
@@ -77,15 +82,11 @@ class PermissionRoutes {
 
     @GetMapping(ADMIN + "/versions")
     List<PermissionStore.Version> versions(@RequestAttribute AdminActor actor) {
-        actor.require(AdminActor.Role.PLATFORM);
-        store.draft(actor);
-        return store.versions();
+        return store.versions(actor);
     }
 
     @GetMapping(ADMIN + "/versions/{version}")
     PermissionConfig version(@RequestAttribute AdminActor actor, @PathVariable long version) {
-        actor.require(AdminActor.Role.PLATFORM);
-        store.draft(actor);
-        return store.version(version);
+        return store.read(actor, version);
     }
 }

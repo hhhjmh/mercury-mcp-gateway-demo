@@ -9,7 +9,7 @@ export interface Policy {
   schemaVersion: 2; version: number; publishedAt?: string; expiresAt?: string
   assets: Publication[]; grants: Grant[]
 }
-export interface Draft { revision: number; config: Policy }
+export interface Draft { workflow: string; revision: number; config: Policy }
 export interface Version { version: number; publishedAt: string }
 export interface Server { id: string; namespace: string; name: string; protocol: string; description: string; version: string }
 export interface GatewayTool { asset: Asset; published: boolean; healthy: boolean; policyVersion: number; gatewayRegistered: boolean; inSync: boolean }
@@ -44,6 +44,11 @@ export function api(token: string) {
     catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error }
   }
   return {
+    sync: () => request<{count:number}>('/sync', 'POST'),
+    submit: (revision:number) => request<Draft>('/policy/submit?draftRevision=' + revision, 'POST'),
+    review: (revision:number, approved:boolean, note:string) =>
+      request<Draft>('/policy/review?draftRevision=' + revision, 'POST', {approved,note}),
+    patch: (config:Policy, revision:number) => request<Draft>('/policy/tool?expectedRevision=' + revision, 'PUT', config),
     servers: () => request<Server[]>('/servers'),
     tools: (server: string) => request<Tool[]>('/servers/' + encodeURIComponent(server) + '/tools'),
     current: () => optional<Policy>('/policy/current'),

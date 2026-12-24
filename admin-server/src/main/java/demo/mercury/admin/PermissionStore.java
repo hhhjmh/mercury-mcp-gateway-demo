@@ -7,6 +7,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+import demo.mercury.permission.Grant;
 import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,16 +32,23 @@ class PermissionStore {
     private final JdbcClient jdbc;
     private final ObjectMapper json;
 
-    PermissionStore(JdbcClient jdbc, ObjectMapper json) {
+    private final AssetStore assets;
+    private final AssetScope target;
+    private final DirectoryClient directory;
+
+    PermissionStore(JdbcClient jdbc, ObjectMapper json, AssetStore assets, AssetScope target, DirectoryClient directory) {
+        this.assets = assets;
+        this.target = target;
+        this.directory = directory;
         this.jdbc = jdbc;
         this.json = json;
     }
 
     Draft draft(AdminActor actor) {
         State s = state(false);
-        boolean visible = actor.platform() || actor.sees(s.scope());
-        return new Draft(s.draftRevision(), visible && s.draftPayload() != null ? decode(s.draftPayload()) : null,
-                visible ? s.workflow() : "LOCKED", visible ? s.scope() : null, visible ? s.note() : null);
+        boolean visible = actor.sees(s.scope()) || !pending(s);
+        return new Draft(s.draftRevision(), project(actor, base(s), 0),
+                visible ? s.workflow() : "LOCKED", actor.sees(s.scope()) ? s.scope() : null, actor.sees(s.scope()) ? s.note() : null);
     }
 
     @Transactional
@@ -50,6 +60,8 @@ class PermissionStore {
     }
 
     private Draft write(AdminActor actor, State s, PermissionConfig config, String scope) {
+        directory.requireOnline();
+        validate(config);
         var next = new PermissionConfig(2, Math.incrementExact(s.publishedVersion()), null,
                 config.expiresAt(), config.assets(), config.grants());
         long revision = Math.incrementExact(s.draftRevision());
@@ -73,6 +85,8 @@ class PermissionStore {
         }
         if (!submit && (note == null || note.isBlank() || note.length() > 240
                 || !note.matches("[\\p{L}\\p{N} ，。！？、_-]+"))) throw new IllegalArgumentException("INVALID_NOTE");
+        directory.requireOnline();
+        if (!"REJECTED".equals(stage)) validate(base(s));
         jdbc.sql("UPDATE permission_state SET workflow=?, review_note=? WHERE id=1")
                 .param(stage).param(note).update();
         review(actor, s, stage, note);
@@ -91,10 +105,12 @@ class PermissionStore {
         state.check(revision);
         actor.check(state.scope());
         if ("PUBLISHED".equals(state.workflow()) && revision == state.publishedDraftRevision()) {
-            return version(state.publishedVersion());
+            return project(actor, version(state.publishedVersion()), state.publishedVersion());
         }
         if (!"APPROVED".equals(state.workflow())) throw conflict("APPROVAL_REQUIRED");
         var draft = decode(state.draftPayload());
+        directory.requireOnline();
+        validate(draft);
         var published = draft.publish(Math.incrementExact(state.publishedVersion()), Instant.now());
         jdbc.sql("INSERT INTO permission_versions (version, published_at, payload) VALUES (?, ?, ?)")
                 .param(published.version()).param(published.publishedAt().atOffset(ZoneOffset.UTC))
@@ -104,7 +120,8 @@ class PermissionStore {
                 WHERE id=1
                 """).param(published.version()).param(revision).update();
         review(actor, state, "PUBLISHED", null);
-        return published;
+        assets.freeze(published.version());
+        return project(actor, published, published.version());
     }
 
     static ResponseStatusException conflict(String reason) {
@@ -119,8 +136,134 @@ class PermissionStore {
                 .getBytes(StandardCharsets.UTF_8);
     }
 
-    PermissionConfig current() {
-        return version(state(false).publishedVersion());
+    PermissionConfig read(AdminActor actor, Long number) {
+        var state = state(false);
+        long value = number == null ? state.publishedVersion() : number;
+        return project(actor, version(value), value);
+    }
+
+    private boolean pending(State s) {
+        return s.draftRevision() != s.publishedDraftRevision();
+    }
+
+    private PermissionConfig base(State s) {
+        return s.draftPayload() == null ? new PermissionConfig(2, 1, null, null, List.of(), List.of())
+                : decode(s.draftPayload());
+    }
+
+    private PermissionConfig project(AdminActor actor, PermissionConfig config, long version) {
+        if (actor.platform()) return config;
+        var owned = assets.services(actor).stream().map(AssetStore.ServiceRow::name)
+                .collect(java.util.stream.Collectors.toSet());
+        if (version > 0) owned.retainAll(assets.owners(version, actor.department()));
+        return new PermissionConfig(2, config.version(), config.publishedAt(), config.expiresAt(),
+                config.assets().stream().filter(item -> owned.contains(item.asset().serverId())).toList(),
+                config.grants().stream().filter(item -> owned.contains(item.asset().serverId())).toList());
+    }
+
+    private void validate(PermissionConfig config) {
+        var approved = assets.allTools();
+        var granted = config.grants().stream().map(Grant::asset).collect(java.util.stream.Collectors.toSet());
+        for (var entry : config.assets()) {
+            var key = entry.asset();
+            target.check(key);
+            var tool = approved.get(key);
+            if (tool == null || tool.department() == null || (!"APPROVED".equals(tool.review())
+                    && (entry.published() || entry.exposure() || granted.contains(key)))) {
+                throw new IllegalArgumentException("REVIEW_REQUIRED");
+            }
+        }
+    }
+
+    @Transactional
+    public Draft patch(AdminActor actor, long expected, PermissionConfig patch) {
+        actor.require(AdminActor.Role.EDITOR);
+        if (patch.assets().size() != 1 || patch.expiresAt() != null || patch.publishedAt() != null) {
+            throw new IllegalArgumentException("SINGLE_ASSET_REQUIRED");
+        }
+        var s = state(true);
+        s.check(expected);
+        var publication = patch.assets().get(0);
+        return merge(actor, s, publication, patch.grants());
+    }
+
+    private Draft merge(AdminActor actor, State s, PermissionConfig.Publication publication, List<Grant> rules) {
+        var key = publication.asset();
+        var tool = assets.index(actor).get(key);
+        if (tool == null || tool.department() == null) throw AdminActor.denied();
+        if (pending(s)) actor.check(s.scope());
+        var scope = !pending(s) || tool.department().equals(s.scope()) ? tool.department() : "*";
+        var prior = base(s);
+        var entries = new java.util.ArrayList<>(prior.assets());
+        entries.removeIf(row -> row.asset().equals(key));
+        entries.add(publication);
+        var grants = new java.util.ArrayList<>(prior.grants());
+        grants.removeIf(row -> row.asset().equals(key));
+        grants.addAll(rules);
+        return write(actor, s, new PermissionConfig(2, 1, null, prior.expiresAt(), entries, grants), scope);
+    }
+
+    @Transactional
+    public Draft lifecycle(AdminActor actor, long expected, String id, String name, Boolean enabled) {
+        actor.require(AdminActor.Role.EDITOR);
+        if (enabled == null) throw new IllegalArgumentException();
+        var s = state(true);
+        s.check(expected);
+        var server = assets.services(actor).stream().filter(row -> row.id().equals(id)).toList();
+        if (server.size() != 1) throw AdminActor.denied();
+        var key = target.asset(server.get(0).name(), name);
+        var config = base(s);
+        var entry = config.assets().stream().filter(item -> key.equals(item.asset())).findFirst()
+                .orElseThrow(() -> missing("Unknown publication"));
+        return merge(actor, s, new PermissionConfig.Publication(key, enabled, entry.exposure()),
+                config.grants().stream().filter(rule -> rule.asset().equals(key)).toList());
+    }
+
+    private boolean governs(PermissionConfig policy, Predicate<ToolAsset> match) {
+        return policy.assets().stream().anyMatch(p -> match.test(p.asset()) && (p.published() || p.exposure()))
+                || policy.grants().stream().anyMatch(g -> match.test(g.asset()));
+    }
+
+    private void requireClosed(State s, Predicate<ToolAsset> match) {
+        if (governs(base(s), match) || s.publishedVersion() > 0 && governs(version(s.publishedVersion()), match)) {
+            throw conflict("REVOKE_HIDE_AND_UNPUBLISH_FIRST");
+        }
+    }
+
+    @Transactional
+    public void assign(AdminActor actor, String name, String department, String owner) {
+        actor.require(AdminActor.Role.PLATFORM);
+        State s = state(true);
+        var server = assets.service(actor, name);
+        if (!java.util.Objects.equals(server.department(), department)) {
+            if (server.department() != null && pending(s)) throw conflict("DRAFT_OPEN");
+            requireClosed(s, key -> key.serverId().equals(name));
+            assets.reset(name);
+        }
+        assets.assign(name, department, owner);
+    }
+
+    @Transactional
+    public void decide(AdminActor actor, String server, String name, Boolean approved) {
+        actor.require(AdminActor.Role.REVIEWER);
+        State s = state(true);
+        var key = target.asset(server, name);
+        var tool = assets.index(actor).get(key);
+        if (tool == null || tool.department() == null) throw AdminActor.denied();
+        if (approved == null || approved && !tool.discovered()) throw new IllegalArgumentException();
+        if (!approved) requireClosed(s, key::equals);
+        assets.review(key, approved ? "APPROVED" : "REJECTED");
+    }
+
+    record PublicationStatus(long version, Instant publishedAt, String tag) {}
+
+    PublicationStatus latest() {
+        var s = state(false);
+        if (s.publishedVersion() == 0) return new PublicationStatus(0, null, null);
+        String payload = jdbc.sql("SELECT payload FROM permission_versions WHERE version=?")
+                .param(s.publishedVersion()).query(String.class).single();
+        return new PublicationStatus(s.publishedVersion(), decode(payload).publishedAt(),
+                PermissionConfigDocument.entityTag(payload.getBytes(StandardCharsets.UTF_8)));
     }
 
     PermissionConfig version(long version) {
@@ -129,10 +272,11 @@ class PermissionStore {
         return decode(payload.orElseThrow(() -> missing("No published policy for this version")));
     }
 
-    List<Version> versions() {
+    List<Version> versions(AdminActor actor) {
+        state(false);
         return jdbc.sql("SELECT version, published_at FROM permission_versions ORDER BY version DESC")
                 .query((row, index) -> new Version(row.getLong(1), row.getObject(2, OffsetDateTime.class).toInstant()))
-                .list();
+                .list().stream().filter(v -> actor.platform() || !assets.owners(v.version(), actor.department()).isEmpty()).toList();
     }
 
     private State state(boolean lock) {

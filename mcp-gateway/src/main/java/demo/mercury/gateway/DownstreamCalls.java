@@ -93,9 +93,15 @@ final class DownstreamCalls {
     private McpClientTransport transport(ToolCatalog.Snapshot state) throws Exception {
         var config = state.server().getRemoteServerConfig();
         var endpoint = nacos.selectEndpoint(config.getServiceRef());
-        if (endpoint == null || !"127.0.0.1".equals(endpoint.getAddress()) || endpoint.getPort() < 1
-                || endpoint.getPort() > 65535) throw new IllegalStateException("NO_TRUSTED_ENDPOINT");
-        var base = URI.create("http://127.0.0.1:" + endpoint.getPort());
+        var eligible = state.instances().stream().filter(ToolCatalog.Endpoint::eligible).toList();
+        if (endpoint == null || eligible.isEmpty() || !state.routable()) {
+            throw new IllegalStateException("NO_TRUSTED_ENDPOINT");
+        }
+        // A mixed pool can return a remote endpoint. Select once within the trusted snapshot before dispatch.
+        int port = eligible.stream().filter(i -> i.ip().equals(endpoint.getAddress()) && i.port() == endpoint.getPort())
+                .findFirst().orElseGet(() -> eligible.get(java.util.concurrent.ThreadLocalRandom.current()
+                        .nextInt(eligible.size()))).port();
+        var base = URI.create("http://127.0.0.1:" + port);
         String path = config.getExportPath();
         McpSyncHttpClientRequestCustomizer sameOrigin = (builder, method, uri, body, context) -> {
             if (!base.getScheme().equals(uri.getScheme()) || !base.getAuthority().equals(uri.getAuthority())) {

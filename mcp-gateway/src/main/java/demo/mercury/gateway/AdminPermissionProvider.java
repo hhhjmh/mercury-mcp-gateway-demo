@@ -39,6 +39,9 @@ final class AdminPermissionProvider implements PermissionProvider {
     }
 
     @Override
+    public synchronized String validator() { return tag; }
+
+    @Override
     public synchronized PermissionConfig load() {
         try {
             return client.get().uri(endpoint).headers(headers -> {

@@ -54,6 +54,8 @@ public final class PhaseTwoChecks {
         }
         String url = "http://127.0.0.1:" + adminPort;
         String hidden = BASE.replace("\"queryResult\",\"exposure\":true", "\"queryResult\",\"exposure\":false");
+        var directory = fixture();
+        fixtureUrl = "http://127.0.0.1:" + directory.getAddress().getPort();
         Process adminProcess = null;
         Path adminLog = path.resolve("admin.log");
         try (var gateway = gateway("ADMIN", url)) {
@@ -69,7 +71,10 @@ public final class PhaseTwoChecks {
                 ready(url, adminProcess);
                 status(url, INTERNAL, "GET", TOKEN, null, 401);
                 status(url, ADMIN + "/draft", "GET", KEY, null, 401);
+                seed(url);
                 long first = draft(url, BASE);
+                status(url, ADMIN + "/draft?expectedRevision=0", "PUT", TOKEN, BASE, 409);
+                status(url, ADMIN + "/publish?draftRevision=" + first, "POST", TOKEN, null, 409);
                 status(url, INTERNAL, "GET", KEY, null, 404);
                 listed(admin, Set.of());
                 check(publish(url, first) == 1, "first server-owned version");
@@ -91,7 +96,7 @@ public final class PhaseTwoChecks {
                 listed(customer, Set.of(CUSTOMER));
                 listed(admin, Set.of(CUSTOMER));
                 denied(admin, RESEARCH, -32001);
-                status(url, ADMIN + "/draft", "PUT", TOKEN, BASE.replace("true", "\"true\""), 422);
+                status(url, ADMIN + "/draft?expectedRevision=" + second, "PUT", TOKEN, BASE.replace("true", "\"true\""), 422);
                 check(JSON.readTree(status(url, ADMIN + "/versions", "GET", TOKEN, null, 200)).size() == 2,
                         "published history");
                 status(url, ADMIN + "/versions/1", "GET", TOKEN, null, 200);
@@ -160,6 +165,7 @@ public final class PhaseTwoChecks {
             System.out.println("PHASE_2_CHECKS PASS");
         } finally {
             stop(adminProcess);
+            directory.stop(0);
             System.out.println("Local H2 and Admin logs: " + path);
         }
     }
@@ -175,6 +181,45 @@ public final class PhaseTwoChecks {
                 "--mercury.mcp.permission.mode=" + mode);
     }
 
+    private static String fixtureUrl;
+
+    private static HttpServer fixture() throws Exception {
+        var http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        http.createContext("/", exchange -> {
+            var uri = exchange.getRequestURI();
+            String name = uri.toString().contains("research") ? "mercury-research" : "mercury-customer";
+            String tool = name.endsWith("research") ? "queryResult" : "queryCustomer";
+            String body = uri.getPath().endsWith("permission-status")
+                    ? "{\"mode\":\"ADMIN\",\"environment\":\"local\",\"namespace\":\"public\"}"
+                    : uri.getPath().endsWith("list") ? """
+                    {"code":0,"data":{"pagesAvailable":1,"pageItems":[
+                    {"id":"research","name":"mercury-research"},{"id":"customer","name":"mercury-customer"}]}}
+                    """ : """
+                    {"code":0,"data":{"name":"%s","namespaceId":"public","toolSpec":{"tools":[
+                    {"name":"%s","inputSchema":{"type":"object"}}]}}}
+                    """.formatted(name, tool);
+            try (exchange) {
+                var bytes = body.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        http.start();
+        return http;
+    }
+
+    private static void seed(String url) throws Exception {
+        status(url, "/api/admin/sync", "POST", TOKEN, null, 200);
+        for (String dept : Set.of("customer", "research")) {
+            status(url, "/api/admin/servers/mercury-" + dept + "/owner", "PUT", TOKEN,
+                    "{\"department\":\"" + dept + "\",\"owner\":\"fixture\"}", 200);
+            String name = dept.equals("research") ? "queryResult" : "queryCustomer";
+            status(url, "/api/admin/tools/mercury-" + dept + "/" + name + "/review", "POST", TOKEN,
+                    "{\"approved\":true}", 200);
+        }
+    }
+
     private static Process admin(Path jar, Path folder, int port, Path log) throws Exception {
         var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         var process = new ProcessBuilder(java, "-XX:ActiveProcessorCount=2", "-jar", jar.toAbsolutePath().toString(),
@@ -182,6 +227,9 @@ public final class PhaseTwoChecks {
                         + folder.resolve("db").toAbsolutePath().toString().replace('\\', '/')
                         + ";DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0");
         process.environment().put("MERCURY_ADMIN_TOKEN", TOKEN);
+        process.environment().put("MERCURY_CATALOG_KEY", "fixture-catalog");
+        process.environment().put("MERCURY_ADMIN_NACOS_URL", fixtureUrl);
+        process.environment().put("MERCURY_ADMIN_GATEWAY_URL", fixtureUrl);
         process.environment().put("MERCURY_ADMIN_PULL_KEY", KEY);
         return process.redirectErrorStream(true).redirectOutput(log.toFile()).start();
     }
@@ -229,10 +277,17 @@ public final class PhaseTwoChecks {
     }
 
     private static long draft(String url, String body) throws Exception {
-        return JSON.readTree(status(url, ADMIN + "/draft", "PUT", TOKEN, body, 200)).path("revision").asLong();
+        var r = JSON.readTree(status(url, ADMIN + "/draft", "GET", TOKEN, null, 200)).path("revision").asLong();
+        return JSON.readTree(status(url, ADMIN + "/draft?expectedRevision=" + r, "PUT", TOKEN, body, 200)).path("revision").asLong();
     }
 
     private static long publish(String url, long revision) throws Exception {
+        var state = JSON.readTree(status(url, ADMIN + "/draft", "GET", TOKEN, null, 200));
+        if (!"PUBLISHED".equals(state.path("workflow").asText())) {
+            status(url, ADMIN + "/submit?draftRevision=" + revision, "POST", TOKEN, null, 200);
+            status(url, ADMIN + "/review?draftRevision=" + revision, "POST", TOKEN,
+                    "{\"approved\":true,\"note\":\"fixture\"}", 200);
+        }
         return JSON.readTree(status(url, ADMIN + "/publish?draftRevision=" + revision,
                 "POST", TOKEN, null, 200)).path("version").asLong();
     }

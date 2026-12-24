@@ -40,6 +40,12 @@ public final class M1Checks {
         var down = new ToolCatalog.Endpoint("127.0.0.1", 7001, false);
         var state = ToolCatalog.index(server, List.of(healthy, down)).get(ref);
         check(state.routable(), "one healthy");
+        for (var blocked : List.of(new ToolCatalog.Endpoint("192.0.2.1", 1234, true),
+                new ToolCatalog.Endpoint("127.0.0.1", 0, true), new ToolCatalog.Endpoint("127.0.0.1", 65536, true))) {
+            var remote = ToolCatalog.index(server, List.of(blocked)).get(ref);
+            check(remote.healthy() && !remote.routable(), "health cannot bypass address constraints");
+            check(ToolCatalog.index(server, List.of(blocked, healthy)).get(ref).routable(), "mixed pool");
+        }
         check(!ToolCatalog.index(server, List.of(down)).get(ref).routable(), "no healthy");
         check(state.revision().equals(ToolCatalog.index(server, List.of(healthy)).get(ref).revision()), "repeat");
         tool.setInputSchema(Map.of("type", "object", "required", List.of("id")));
