@@ -180,10 +180,22 @@ function Test-DemoRegistration([string]$Server, [string]$Tool, [int]$Port) {
         $entity.data.toolSpec.tools.name -contains $Tool -and $null -ne $endpoint
 }
 
+function Get-DemoCatalogKey {
+    $value = Get-DemoSetting 'MERCURY_CATALOG_KEY' ''
+    if ($value) { return $value }
+    $file = Join-Path $DemoData 'catalog.key'
+    if (-not [IO.File]::Exists($file)) {
+        $bytes = New-Object byte[] 32
+        $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $random.GetBytes($bytes) } finally { $random.Dispose() }
+        [IO.File]::WriteAllText($file, [Convert]::ToBase64String($bytes))
+    }
+    [IO.File]::ReadAllText($file)
+}
+
 function Get-GatewayStatus {
     $headers = @{
-        'X-Mercury-Key' = Get-DemoSetting 'MERCURY_INTERNAL_KEY' 'mercury-demo-internal-local'
-        'X-Mercury-Identity' = 'admin'
+        'X-Mercury-Catalog-Key' = Get-DemoCatalogKey
     }
     (Invoke-DemoHttp 'http://127.0.0.1:19000/admin/mcp/permission-status' $headers).Content | ConvertFrom-Json
 }
@@ -357,6 +369,7 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
                         }
                         'admin-server' {
                             $variables.MERCURY_INTERNAL_KEY = $internalKey
+                            $variables.MERCURY_CATALOG_KEY = Get-DemoCatalogKey
                             $variables.MERCURY_ADMIN_TOKEN = $adminToken
                             $variables.MERCURY_ADMIN_PULL_KEY = $pullKey
                             $variables.MERCURY_ADMIN_NACOS_URL = 'http://127.0.0.1:8848'
@@ -365,6 +378,7 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
                         }
                         'mcp-gateway' {
                             $variables.MERCURY_INTERNAL_KEY = $internalKey
+                            $variables.MERCURY_CATALOG_KEY = Get-DemoCatalogKey
                             $variables.MERCURY_MCP_PERMISSION_MODE = $Mode
                             if ($Mode -eq 'ADMIN') {
                                 $variables.MERCURY_ADMIN_URL = 'http://127.0.0.1:19090'

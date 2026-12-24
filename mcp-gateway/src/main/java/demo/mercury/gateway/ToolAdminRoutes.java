@@ -18,7 +18,13 @@ class ToolAdminRoutes {
     private static final String ROOT = "/admin/mcp/tools";
 
     @Bean
-    RouterFunction<ServerResponse> toolManagement(ToolAdministration admin, InternalIdentity identities, PermissionPolicy policy) {
+    RouterFunction<ServerResponse> toolManagement(ToolAdministration admin, PermissionPolicy policy,
+            @org.springframework.beans.factory.annotation.Value("${MERCURY_CATALOG_KEY:}") String key,
+            @org.springframework.beans.factory.annotation.Value("${mercury.internal-key}") String internal,
+            @org.springframework.beans.factory.annotation.Value("${MERCURY_ADMIN_PULL_KEY:}") String pull) {
+        if (!key.isBlank() && (key.equals(internal) || key.equals(pull))) {
+            throw new IllegalArgumentException("Independent catalog credential required");
+        }
         return RouterFunctions.route()
                 .GET("/admin/mcp/permission-status", request -> ServerResponse.ok().body(policy.status()))
                 .GET(ROOT, request -> ServerResponse.ok().body(admin.list()))
@@ -28,11 +34,12 @@ class ToolAdminRoutes {
                 .POST(ROOT + "/{toolName}/enable", request -> readOnly())
                 .build()
                 .filter((request, next) -> {
-                    String actor = identities.verified(request);
-                    if (!"admin".equals(actor)) {
+                    var keys = request.headers().header("X-Mercury-Catalog-Key");
+                    if (key.isBlank() || keys.size() != 1 || !java.security.MessageDigest.isEqual(
+                            key.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            keys.get(0).getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
                         log.info("mcp admin method={} outcome=denied", request.method());
-                        return ServerResponse.status(actor == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN)
-                                .build();
+                        return ServerResponse.status(HttpStatus.UNAUTHORIZED).build();
                     }
                     try {
                         return next.handle(request);

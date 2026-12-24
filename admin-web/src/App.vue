@@ -135,7 +135,7 @@ async function action(run: () => Promise<void>) {
 function edit(name: string) { selectedTool.value = name; selectPage('permissions') }
 function save() {
   void action(async () => {
-    const saved = await client().save(draft.value)
+    const saved = await client().save(draft.value, revision.value ?? 0)
     revision.value = saved.revision; draft.value = saved.config; dirty.value = false
     notice.value = '草稿已保存，发布后才会更新权限。'
   })

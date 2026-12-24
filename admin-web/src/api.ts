@@ -30,7 +30,7 @@ export function api(token: string) {
     if (!response.ok) {
       const data = await response.json().catch(() => null)
       const defaults: Record<number, string> = {
-        401: '管理令牌无效', 404: '未找到记录', 409: '当前状态有冲突，请刷新后重试',
+        401: '管理令牌无效', 403: '无操作权限', 404: '未找到记录', 409: '当前状态有冲突，请刷新后重试',
         422: '权限配置无效', 502: 'Nacos 目录不可用', 503: 'Gateway 不可用或未确认操作',
       }
       throw new ApiError(response.status, data?.error && response.status === 422
@@ -48,7 +48,7 @@ export function api(token: string) {
     tools: (server: string) => request<Tool[]>('/servers/' + encodeURIComponent(server) + '/tools'),
     current: () => optional<Policy>('/policy/current'),
     draft: () => optional<Draft>('/policy/draft'),
-    save: (config: Policy) => request<Draft>('/policy/draft', 'PUT', config),
+    save: (config: Policy, revision: number) => request<Draft>('/policy/draft?expectedRevision=' + revision, 'PUT', config),
     publish: (revision: number) => request<Policy>('/policy/publish?draftRevision=' + revision, 'POST'),
     versions: () => request<Version[]>('/policy/versions'),
     version: (version: number) => request<Policy>('/policy/versions/' + version),

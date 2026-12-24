@@ -19,7 +19,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 技术目录只读。快捷上下架由 Admin 在同一事务内生成新的业务策略版本。 */
+/** 技术目录只读。业务治理只能经由审核后的策略发布。 */
 @RestController
 class CatalogRoutes {
     private static final String ROOT = "/api/admin";
@@ -48,11 +48,12 @@ class CatalogRoutes {
         factory.setReadTimeout(3000);
         nacos = RestClient.builder().requestFactory(factory).baseUrl(nacosUrl).build();
         gateway = RestClient.builder().requestFactory(factory).baseUrl(gatewayUrl)
-                .defaultHeader("X-Mercury-Key", gatewayKey).defaultHeader("X-Mercury-Identity", "admin").build();
+                .defaultHeader("X-Mercury-Catalog-Key", gatewayKey).build();
     }
 
     @GetMapping(ROOT + "/servers")
-    List<Server> servers() {
+    List<Server> servers(@org.springframework.web.bind.annotation.RequestAttribute AdminActor actor) {
+        actor.require(AdminActor.Role.PLATFORM);
         List<Server> result = new ArrayList<>();
         int pages;
         int page = 1;
@@ -72,7 +73,8 @@ class CatalogRoutes {
     }
 
     @GetMapping(ROOT + "/servers/{serverId}/tools")
-    List<Tool> tools(@PathVariable String serverId) {
+    List<Tool> tools(@PathVariable String serverId, @org.springframework.web.bind.annotation.RequestAttribute AdminActor actor) {
+        actor.require(AdminActor.Role.PLATFORM);
         var server = server(serverId);
         var spec = server.path("toolSpec");
         JsonNode statuses = null;
@@ -101,21 +103,6 @@ class CatalogRoutes {
                     status == null ? item.get("outputSchema") : status.get("outputSchema")));
         }
         return result;
-    }
-
-    @PutMapping(ROOT + "/servers/{serverId}/tools/{toolName}/lifecycle")
-    PermissionConfig lifecycle(@PathVariable String serverId, @PathVariable String toolName, @RequestBody Lifecycle body) {
-        if (body.enabled() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled is required");
-        var target = status();
-        if (!"ADMIN".equals(target.path("mode").asText()) || !namespace.equals(target.path("namespace").asText())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Gateway does not use this Admin scope");
-        }
-        var server = server(serverId);
-        var key = new ToolAsset(target.path("environment").asText(), namespace, server.path("name").asText(), toolName);
-        for (var tool : server.path("toolSpec").path("tools")) {
-            if (toolName.equals(tool.path("name").asText())) return store.lifecycle(key, body.enabled());
-        }
-        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tool not found in Nacos");
     }
 
     @GetMapping(ROOT + "/gateway/status")

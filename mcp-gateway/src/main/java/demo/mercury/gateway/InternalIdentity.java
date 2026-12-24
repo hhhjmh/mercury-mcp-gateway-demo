@@ -27,16 +27,6 @@ final class InternalIdentity {
         return keys.size() == 1 && MessageDigest.isEqual(expected, keys.get(0).getBytes(StandardCharsets.UTF_8));
     }
 
-    String verified(ServerRequest request) {
-        List<String> identities = request.headers().header(McpIdentity.USER_HEADER);
-        if (!trusted(request) || identities.size() != 1 || !request.headers().header(McpIdentity.KIND_HEADER).isEmpty()
-                || !PermissionPolicy.IDENTITIES.contains(identities.get(0))) {
-            return null;
-        }
-        return identities.get(0);
-    }
-
-    /** MCP 请求必须带入口生成的完整主体，服务管理接口沿用原有身份校验。 */
     McpIdentity verifiedPrincipal(ServerRequest request) {
         if (!trusted(request)) return null;
         var users = request.headers().header(McpIdentity.USER_HEADER);

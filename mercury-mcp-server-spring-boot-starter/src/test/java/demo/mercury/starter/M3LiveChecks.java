@@ -120,8 +120,8 @@ public final class M3LiveChecks {
     }
 
     private static boolean discovered(boolean online) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:8080/admin/mcp/tools"))
-                .timeout(Duration.ofSeconds(5)).header("Authorization", "Bearer admin-token").build();
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:19000/admin/mcp/tools"))
+                .timeout(Duration.ofSeconds(5)).header("X-Mercury-Catalog-Key", System.getenv("MERCURY_CATALOG_KEY")).build();
         var response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
         check(response.statusCode() == 200, "catalog failed");
         var names = new HashSet<String>();

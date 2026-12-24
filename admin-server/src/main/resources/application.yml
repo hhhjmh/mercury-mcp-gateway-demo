@@ -5,7 +5,7 @@ spring:
   application:
     name: admin-server
   datasource:
-    url: ${MERCURY_ADMIN_DB_URL:jdbc:h2:file:./data/mercury-admin;DB_CLOSE_ON_EXIT=FALSE}
+    url: ${MERCURY_ADMIN_DB_URL:jdbc:h2:file:./data/mercury-admin-m6;DB_CLOSE_ON_EXIT=FALSE}
     username: sa
   sql:
     init:
@@ -19,7 +19,9 @@ mercury:
     nacos-url: ${MERCURY_ADMIN_NACOS_URL:http://127.0.0.1:8848}
     nacos-namespace: ${MERCURY_ADMIN_NACOS_NAMESPACE:public}
     gateway-url: ${MERCURY_ADMIN_GATEWAY_URL:http://127.0.0.1:19000}
-    gateway-key: ${MERCURY_INTERNAL_KEY:}
+    gateway-key: ${MERCURY_CATALOG_KEY:}
+    environment: ${MERCURY_MCP_ENVIRONMENT:local}
+    identity-source: MOCK
 
 # Keep Mercury lifecycle and audit logs. SDK exceptions may embed headers or payloads.
 logging:

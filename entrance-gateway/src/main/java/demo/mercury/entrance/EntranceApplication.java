@@ -28,7 +28,7 @@ public class EntranceApplication {
     @Bean
     RouteLocator mcpRoute(RouteLocatorBuilder builder, @Value("${mercury.internal-key}") String internalKey, IdentitySource source) {
         return builder.routes()
-                .route("mercury-mcp", route -> route.path("/mcp", "/admin/mcp/tools", "/admin/mcp/tools/**")
+                .route("mercury-mcp", route -> route.path("/mcp")
                         .filters(filters -> filters.filter(bearerAuthentication(internalKey, source)))
                         .uri("http://127.0.0.1:19000"))
                 .build();

@@ -2,7 +2,8 @@ package demo.mercury.admin;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import demo.mercury.permission.PermissionConfig;
 import demo.mercury.permission.PermissionConfigDocument;
@@ -28,6 +29,7 @@ class PermissionRoutes {
 
     @GetMapping(value = "/internal/permissions/current", produces = "application/json")
     org.springframework.http.ResponseEntity<byte[]> snapshot(HttpServletRequest request) {
+        if (request.getAttribute("actor") != null) throw AdminActor.denied();
         var bytes = store.publishedBytes();
         String tag = PermissionConfigDocument.entityTag(bytes);
         boolean unchanged = tag.equals(request.getHeader("If-None-Match"));
@@ -37,39 +39,53 @@ class PermissionRoutes {
     }
 
     @GetMapping(ADMIN + "/current")
-    PermissionConfig current() {
+    PermissionConfig current(@RequestAttribute AdminActor actor) {
+        actor.require(AdminActor.Role.PLATFORM);
         return store.current();
     }
 
     @GetMapping(ADMIN + "/draft")
-    PermissionStore.Draft draft() {
-        return store.draft();
+    PermissionStore.Draft draft(@RequestAttribute AdminActor actor) {
+        return store.draft(actor);
     }
 
     @PutMapping(path = ADMIN + "/draft", consumes = "application/json")
-    PermissionStore.Draft save(HttpServletRequest request) throws IOException {
-        return store.save(PermissionConfigDocument.fromJson(request.getInputStream()));
+    PermissionStore.Draft save(@RequestAttribute AdminActor actor, @RequestParam long expectedRevision,
+                               HttpServletRequest request) throws IOException {
+        actor.require(AdminActor.Role.PLATFORM);
+        return store.save(actor, expectedRevision, PermissionConfigDocument.fromJson(request.getInputStream()));
+    }
+
+    @PostMapping(ADMIN + "/submit")
+    PermissionStore.Draft submit(@RequestAttribute AdminActor actor, @RequestParam long draftRevision) {
+        return store.transition(actor, draftRevision, "PENDING_REVIEW", null);
+    }
+
+    record Decision(Boolean approved, String note) {}
+
+    @PostMapping(ADMIN + "/review")
+    PermissionStore.Draft review(@RequestAttribute AdminActor actor, @RequestParam long draftRevision,
+                                 @RequestBody Decision decision) {
+        if (decision.approved() == null) throw new IllegalArgumentException("DECISION_REQUIRED");
+        return store.transition(actor, draftRevision, decision.approved() ? "APPROVED" : "REJECTED", decision.note());
     }
 
     @PostMapping(ADMIN + "/publish")
-    PermissionConfig publish(@RequestParam long draftRevision) {
-        return store.publish(draftRevision);
+    PermissionConfig publish(@RequestAttribute AdminActor actor, @RequestParam long draftRevision) {
+        return store.publish(actor, draftRevision);
     }
 
     @GetMapping(ADMIN + "/versions")
-    List<PermissionStore.Version> versions() {
+    List<PermissionStore.Version> versions(@RequestAttribute AdminActor actor) {
+        actor.require(AdminActor.Role.PLATFORM);
+        store.draft(actor);
         return store.versions();
     }
 
     @GetMapping(ADMIN + "/versions/{version}")
-    PermissionConfig version(@PathVariable long version) {
+    PermissionConfig version(@RequestAttribute AdminActor actor, @PathVariable long version) {
+        actor.require(AdminActor.Role.PLATFORM);
+        store.draft(actor);
         return store.version(version);
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
-    Map<String, String> invalidPolicy(IllegalArgumentException error) {
-        return Map.of("error", error.getMessage() != null && error.getMessage().matches("[A-Z_]{1,64}")
-                ? error.getMessage() : "INVALID_POLICY");
     }
 }

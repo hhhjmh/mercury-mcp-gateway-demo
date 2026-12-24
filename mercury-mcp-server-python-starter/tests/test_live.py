@@ -29,6 +29,10 @@ GATEWAY = "http://127.0.0.1:8080"
 HEADERS = {"Authorization": "Bearer admin-token"}
 
 
+def catalog_headers():
+    return {"X-Mercury-Catalog-Key": os.environ["MERCURY_CATALOG_KEY"]}
+
+
 @asynccontextmanager
 async def client(port):
     headers = HEADERS if port == 8080 else {}
@@ -113,7 +117,7 @@ async def child(directory, port=18088, *args, fails=False):
 
 
 async def catalog(http, ports):
-    response = await http.get(GATEWAY + "/admin/mcp/tools", headers=HEADERS)
+    response = await http.get("http://127.0.0.1:19000/admin/mcp/tools", headers=catalog_headers())
     rows = [row for row in response.raise_for_status().json() if row["mcpServer"] == PY]
     if sorted(row["toolName"] for row in rows) != sorted(TOOLS):
         return False
@@ -285,7 +289,11 @@ def test_outage_and_recovery(tmp_path):
                     return False
                 except httpx.TransportError:
                     rows = (
-                        (await http.get(GATEWAY + "/admin/mcp/tools", headers=HEADERS))
+                        (
+                            await http.get(
+                                "http://127.0.0.1:19000/admin/mcp/tools", headers=catalog_headers()
+                            )
+                        )
                         .raise_for_status()
                         .json()
                     )
