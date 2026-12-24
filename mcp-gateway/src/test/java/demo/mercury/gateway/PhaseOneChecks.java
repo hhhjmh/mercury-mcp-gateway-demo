@@ -27,8 +27,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /** 定向离线检查，从真实 SDK 客户端调用现有 Gateway 拦截层。 */
 public final class PhaseOneChecks {
-    private static final String RESEARCH = ToolCatalog.RESEARCH.gatewayName();
-    private static final String CUSTOMER = ToolCatalog.CUSTOMER.gatewayName();
+    private static final String RESEARCH = DemoTools.RESEARCH.gatewayName();
+    private static final String CUSTOMER = DemoTools.CUSTOMER.gatewayName();
     private static final String UNKNOWN = "mercury-other_tools_queryOther";
     private static final String KEY = "phase-one-local-test";
     private static final AtomicInteger EXECUTED = new AtomicInteger();
@@ -139,10 +139,10 @@ public final class PhaseOneChecks {
 
                     Files.writeString(file, yaml.replace("version: 1", "version: 6"));
                     policy.refresh();
-                    context.getBean(ToolCatalog.class).allow(ToolCatalog.RESEARCH, false);
+                    context.getBean(ToolCatalog.class).allow(DemoTools.RESEARCH, false);
                     listed(admin, Set.of(CUSTOMER));
                     denied(admin, RESEARCH, -32002);
-                    context.getBean(ToolCatalog.class).allow(ToolCatalog.RESEARCH, true);
+                    context.getBean(ToolCatalog.class).allow(DemoTools.RESEARCH, true);
                     check(call(admin, RESEARCH, true).isError(), "failure preserved by transport");
                     Files.writeString(file, hidden.replace("version: 2", "version: 7"));
                     long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
@@ -241,8 +241,8 @@ public final class PhaseOneChecks {
 
         @Bean
         ToolCatalog catalog() {
-            var catalog = new ToolCatalog(null);
-            ToolCatalog.TOOLS.forEach(tool -> catalog.allow(tool, true));
+            var catalog = new ToolCatalog(null, "local", "public", null, null);
+            DemoTools.TOOLS.forEach(tool -> catalog.allow(tool, true));
             return catalog;
         }
 

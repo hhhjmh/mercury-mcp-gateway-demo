@@ -1,14 +1,23 @@
 # Mercury MCP Gateway 最小 Demo
 
-Java 17 本机演示。示例使用三个固定测试令牌和两套模拟数据。
+Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用三个固定测试令牌和合成业务数据。
 
 | 模块 | 端口 | 职责 |
 | --- | --- | --- |
 | `entrance-gateway` | 8080 | Spring Cloud Gateway 鉴别 Bearer Token、覆盖内部头、记录入口请求并转发 HTTP |
-| `mcp-gateway` | 19000 | 官方 Gateway 发现和聚合 Nacos 工具并调用下游，Mercury 检查身份及工具白名单 |
+| `mcp-gateway` | 19000 | 从 Nacos 动态同步目录，复用官方 Gateway 注册和调用，Mercury 校验身份及权限 |
 | `research-mcp-server` | 8081 | `queryResult(taskId)`，启动时通过官方 Registry 注册 |
 | `customer-mcp-server` | 8082 | `queryCustomer(customerId)`，启动时通过官方 Registry 注册 |
+| `python-mcp-server-poc` | 18084 | 可选 FastMCP 服务，含 queryOrder、queryResult |
 | `mcp-client-demo` | — | 官方 Java SDK 通过入口初始化会话、列工具并调用 |
+
+## V2.0 M1 动态目录
+
+按原方式启动 Java Demo 后，可按 [Python 接入步骤](python-mcp-server-poc/README.md) 新增第三个服务，无需重启 Gateway 或 Admin。授权后运行 `.\m1-checks.ps1 -Live`。只运行本地定向测试可去掉 `-Live`。依赖版本、实测链路和限制见 [M1 验收报告](docs/V2.0_M1_ACCEPTANCE.md)。
+
+每个 Gateway 对应一个环境和 Nacos 命名空间。资产键为环境、命名空间、稳定服务名和原工具名。环境由 `mercury.mcp.environment` 指定，默认 local。不同环境请隔离注册中心或命名空间和策略源。MCP 对外名称沿用 `<服务名>_tools_<原工具名>`。名称组件只接受字母、数字、点、下划线和连字符，保留分隔符及重叠歧义名称会被拒绝。示例客户端自动调用面向单字符串参数工具，四参数格式可测试不可见工具直调。
+
+Gateway 通过 Nacos Maintainer 分页发现，同步周期由 `mercury.mcp.catalog.refresh-ms` 配置，默认每次同步结束后 3000 ms。支持同命名空间的原生 MCP Streamable HTTP 和 SSE 服务引用。本轮实测 Streamable HTTP。没有健康实例、服务或工具停用、目录无法确认时，同步后停止新调用。策略独立生效，未授权工具不展示，直接调用返回 `-32001`。两种权限来源保持原有模式。
 
 ## 版本
 
@@ -138,17 +147,17 @@ npm run dev
 
 ## 工具上下架
 
-管理接口通过 `8080` 的 `/admin/mcp/tools` 暴露，使用 `Authorization: Bearer admin-token`。查询工具状态用 `GET /admin/mcp/tools/queryResult/status`，上下架用 `POST /admin/mcp/tools/queryResult/enable` 或 `POST /admin/mcp/tools/queryResult/disable`。工具下架后，使用旧名字调用返回 MCP 错误 `-32002`。接口示例、状态同步机制及实测证据见 [工具上下架验收报告](TOOL-LIFECYCLE-TEST.md)。
+管理接口通过 `8080` 的 `/admin/mcp/tools` 暴露，使用 `Authorization: Bearer admin-token`。查询工具状态用 `GET /admin/mcp/tools/mercury-research_tools_queryResult/status`，上下架将末段改为 `enable` 或 `disable` 并使用 POST。短名仅在唯一时可用，同名返回 HTTP 409。工具下架后，使用旧名字调用返回 MCP 错误 `-32002`。接口示例、状态同步机制及实测证据见 [工具上下架验收报告](TOOL-LIFECYCLE-TEST.md)。
 
 ## 调用链与源码阅读顺序
 
 1. `McpClientDemo.main` → SDK `initialize`、`listTools`、`callTool` → `EntranceApplication.bearerAuthentication`、`mcpRoute`。入口保留 MCP 会话头及响应流。
 2. `McpGatewayApplication.webMvcStreamableServerRouterFunction` 校验内部凭据、绑定会话归属并提取本次身份 → `PermissionTransport.AuthorizedSession.responseStream` 按白名单授权调用 → `ToolResponseTransport.applyPermissionAndAudit` 过滤 SDK 的类型化列表并记录结果。
-3. 官方 `NacosMcpRegister` 注册服务和工具。官方 `NacosMcpGatewayToolsInitializer.initializeTools` 载入工具，`NacosMcpGatewayToolsWatcher.handleChange` 更新共享目录，`NacosMcpGatewayToolCallback.handleMcpStreamProtocol` 创建下游 SDK 客户端、初始化、调用并关闭 → 目标 Server 的 `Tools.queryResult` 或 `Tools.queryCustomer`。
+3. 官方 `NacosMcpRegister` 注册服务和工具。`ToolAdministration.refresh` 经 `ToolCatalog.discover` 读取定义和实例，`GatewayToolRegistry` 通过官方 `NacosMcpSyncGatewayToolsProvider` 增删工具，`NacosMcpGatewayToolCallback.handleMcpStreamProtocol` 创建下游 SDK 客户端、初始化、调用并关闭 → 目标 Server 的 `Tools.queryResult` 或 `Tools.queryCustomer`。
 
 Alibaba Gateway 1.1.2.3 的 `McpGatewayToolManager` 用于操作共享目录，SDK 默认 `tools/list` 读取该目录。此版本缺少身份维度的列表与调用拦截接口。Demo 采用 SDK 的 `McpStreamableServerTransportProvider` 和会话工厂包装，对已解码的消息做授权并保留默认会话、工具注册和路由。升级 SDK 时需重新验证该包装。另一种方案是在协议边界加类型化代理，代价是多一层 MCP 会话。全局工具启停继续用于注册目录管理。
 
-## 本地验证
+## V1 历史验证（M1 改造前）
 
 在 Java 17.0.12 / Maven 3.9.16 下完成五模块打包。测试机无可用 Docker CLI，使用 Nacos 3.1.0 官方单机发行包完成联调，Docker Compose 启动路径尚未实测。
 
@@ -160,4 +169,4 @@ Alibaba Gateway 1.1.2.3 的 `McpGatewayToolManager` 用于操作共享目录，S
 | 拒绝 | 无效令牌及缺少有效内部凭据的直连返回 HTTP 401。手写跨部门调用返回 JSON-RPC `-32001`，伪造身份头无效，拿其他身份的会话 ID 返回 HTTP 404 |
 | 业务执行 | 两个业务进程均记录了 `id=demo-001` 的执行日志。客户服务无越权测试 ID 的执行记录 |
 
-停止研发模拟进程后，再次调用研发工具返回官方 Gateway 的无可用实例错误文本，Mercury 记录了 `outcome=failed`。该版本可能给错误文本附带 `isError=false`，Demo 保留原响应并在审计中标记失败。当前白名单只覆盖两个示例工具。
+停止研发模拟进程后，再次调用研发工具返回官方 Gateway 的无可用实例错误文本，Mercury 记录了 `outcome=failed`。该版本可能给错误文本附带 `isError=false`，Demo 保留原响应并在审计中标记失败。当时白名单只覆盖两个示例工具。

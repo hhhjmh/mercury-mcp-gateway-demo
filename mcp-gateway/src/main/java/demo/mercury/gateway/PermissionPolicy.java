@@ -78,7 +78,10 @@ final class PermissionPolicy {
         for (var server : config.servers()) {
             if (namespace.equals(server.namespace())) {
                 for (var tool : server.tools()) {
-                    index.put(new ToolCatalog.ToolRef(server.name(), tool.name()).gatewayName(), tool);
+                    var ref = new ToolCatalog.ToolRef(server.name(), tool.name());
+                    if (!ref.unambiguous() || index.putIfAbsent(ref.gatewayName(), tool) != null) {
+                        throw new IllegalArgumentException("AMBIGUOUS_GATEWAY_NAME");
+                    }
                 }
             }
         }

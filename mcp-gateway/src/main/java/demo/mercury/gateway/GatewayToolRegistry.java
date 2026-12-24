@@ -1,10 +1,13 @@
 package demo.mercury.gateway;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import com.alibaba.cloud.ai.mcp.gateway.core.McpGatewayToolDefinition;
 import com.alibaba.cloud.ai.mcp.gateway.core.McpGatewayToolManager;
 import com.alibaba.cloud.ai.mcp.gateway.nacos.definition.NacosMcpGatewayToolDefinition;
 import com.alibaba.cloud.ai.mcp.gateway.nacos.provider.NacosMcpSyncGatewayToolsProvider;
-import com.alibaba.nacos.api.exception.NacosException;
+
 import io.modelcontextprotocol.server.McpSyncServer;
 import org.springframework.stereotype.Component;
 
@@ -21,24 +24,23 @@ class GatewayToolRegistry implements McpGatewayToolManager {
         this.delegate = new NacosMcpSyncGatewayToolsProvider(server);
     }
 
+    private final Map<ToolCatalog.ToolRef, String> installed = new HashMap<>();
+
+    // 官方 watcher 只关注配置的服务名。若收到回调，仅触发重新读取，避免安装过期定义。
+    private Runnable reconcile;
+
+    synchronized void onChange(Runnable reconcile) {
+        this.reconcile = reconcile;
+    }
+
     @Override
     public synchronized void addTool(McpGatewayToolDefinition definition) {
-        var managed = managedTool(definition.name());
-        if (managed == null) {
-            delegate.addTool(definition);
-        } else {
-            applyLatest(managed);
-        }
+        if (reconcile != null) reconcile.run();
     }
 
     @Override
     public synchronized void removeTool(String name) {
-        var managed = managedTool(name);
-        if (managed == null) {
-            delegate.removeTool(name);
-        } else {
-            applyLatest(managed);
-        }
+        if (reconcile != null) reconcile.run();
     }
 
     boolean contains(ToolCatalog.ToolRef tool) {
@@ -46,39 +48,34 @@ class GatewayToolRegistry implements McpGatewayToolManager {
     }
 
     synchronized void apply(ToolCatalog.ToolRef tool, ToolCatalog.Snapshot state) {
-        boolean enabled = state.enabled();
+        boolean enabled = state != null && state.routable();
+        boolean present = contains(tool);
+        if (!enabled && !present) {
+            installed.remove(tool);
+            catalog.allow(tool, false);
+            return;
+        }
+        if (enabled && present && state.revision().equals(installed.get(tool))) {
+            if (!catalog.allows(tool.gatewayName())) catalog.allow(tool, true);
+            return;
+        }
         catalog.allow(tool, false);
-        if (contains(tool) != enabled) {
-            if (enabled) {
-                delegate.addTool(NacosMcpGatewayToolDefinition.builder()
-                        .name(tool.gatewayName())
-                        .description(state.definition().getDescription())
-                        .inputSchema(state.definition().getInputSchema())
-                        .protocol(state.server().getProtocol())
-                        .remoteServerConfig(state.server().getRemoteServerConfig())
-                        .toolsMeta(state.meta())
-                        .build());
-            } else {
-                delegate.removeTool(tool.gatewayName());
-            }
+        if (present) delegate.removeTool(tool.gatewayName());
+        installed.remove(tool);
+        if (enabled) {
+            delegate.addTool(NacosMcpGatewayToolDefinition.builder()
+                    .name(tool.gatewayName())
+                    .description(state.definition().getDescription())
+                    .inputSchema(state.definition().getInputSchema())
+                    .protocol(state.server().getProtocol())
+                    .remoteServerConfig(state.server().getRemoteServerConfig())
+                    .toolsMeta(state.meta())
+                    .build());
         }
-        if (contains(tool) != enabled) {
-            throw new IllegalStateException("Gateway registry did not converge");
+        if (contains(tool) != enabled) throw new IllegalStateException("Gateway registry did not converge");
+        if (enabled) {
+            installed.put(tool, state.revision());
+            catalog.allow(tool, true);
         }
-        catalog.allow(tool, enabled);
-    }
-
-    private void applyLatest(ToolCatalog.ToolRef tool) {
-        try {
-            // 轮询可能早于管理事务读取旧值，持锁后重读 Nacos，避免旧值覆盖新状态。
-            apply(tool, catalog.read(tool));
-        } catch (NacosException exception) {
-            throw new IllegalStateException("Cannot reconcile Gateway registry from Nacos", exception);
-        }
-    }
-
-    private ToolCatalog.ToolRef managedTool(String gatewayName) {
-        return ToolCatalog.TOOLS.stream().filter(tool -> tool.gatewayName().equals(gatewayName))
-                .findFirst().orElse(null);
     }
 }

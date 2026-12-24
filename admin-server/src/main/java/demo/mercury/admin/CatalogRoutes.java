@@ -94,7 +94,8 @@ class CatalogRoutes {
             }
             boolean enabled = server.path("enabled").asBoolean(true)
                     && spec.path("toolsMeta").path(name).path("enabled").asBoolean(true);
-            result.add(new Tool(name, item.path("description").asText(), enabled, status));
+            result.add(new Tool(name, item.path("description").asText(), enabled, status, item.path("inputSchema"),
+                    status == null ? item.get("outputSchema") : status.get("outputSchema")));
         }
         return result;
     }
@@ -166,6 +167,7 @@ class CatalogRoutes {
     }
 
     record Server(String id, String namespace, String name, String protocol, String description, String version) {}
-    record Tool(String name, String description, boolean enabled, JsonNode gateway) {}
+    record Tool(String name, String description, boolean enabled, JsonNode gateway,
+                JsonNode inputSchema, JsonNode outputSchema) {}
     record Lifecycle(Boolean enabled) {}
 }

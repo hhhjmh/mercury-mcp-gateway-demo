@@ -2,6 +2,10 @@ server:
   address: 127.0.0.1
   port: 19000
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 2
   application:
     name: mcp-gateway
   ai:
@@ -18,10 +22,6 @@ spring:
         gateway:
           enabled: true
           registry: nacos
-          nacos:
-            service-names:
-              - mercury-research
-              - mercury-customer
         nacos:
           server-addr: 127.0.0.1:8848
           namespace: public

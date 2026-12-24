@@ -62,22 +62,40 @@ final class LocalPermissionProvider implements PermissionProvider {
         fields(root, Set.of("version", "publishedAt", "applicationGrants", "grants"));
         var grants = map(root.get("grants"));
         fields(grants, PermissionPolicy.IDENTITIES);
-        var app = legacyTools(root.get("applicationGrants"));
+        // 旧版短名只绑定随包示例配置，禁止把历史授权扩散到后来发现的同名工具。
+        var mapping = legacyMapping();
+        var names = mapping.stream().flatMap(server -> server.tools().stream())
+                .map(ToolPermissionConfig::name).toList();
+        if (names.stream().distinct().count() != names.size()) {
+            throw new IllegalArgumentException("AMBIGUOUS_LEGACY_TOOL");
+        }
+        var app = legacyTools(root.get("applicationGrants"), names);
         var users = PermissionPolicy.IDENTITIES.stream().collect(java.util.stream.Collectors.toMap(
-                identity -> identity, identity -> legacyTools(grants.get(identity))));
-        var servers = ToolCatalog.TOOLS.stream().map(ref -> {
-            var allowed = users.keySet().stream().filter(user -> users.get(user).contains(ref.name())).toList();
-            var rule = new ToolPermission(app.contains(ref.name()) ? List.of("mercury-demo") : List.of(),
-                    List.of(), List.of(), allowed);
-            return new ServerPermissionConfig(namespace, ref.server(), List.of(new ToolPermissionConfig(ref.name(), true, rule)));
+                identity -> identity, identity -> legacyTools(grants.get(identity), names)));
+        var servers = mapping.stream().map(server -> {
+            var tools = server.tools().stream().map(ref -> {
+                var allowed = users.keySet().stream().filter(user -> users.get(user).contains(ref.name())).toList();
+                var rule = new ToolPermission(app.contains(ref.name()) ? List.of("mercury-demo") : List.of(),
+                        List.of(), List.of(), allowed);
+                return new ToolPermissionConfig(ref.name(), true, rule);
+            }).toList();
+            return new ServerPermissionConfig(namespace, server.name(), tools);
         }).toList();
         return new PermissionConfig(1, version(root.get("version")), timestamp(root), servers);
     }
 
-    private List<String> legacyTools(Object input) {
+    private List<ServerPermissionConfig> legacyMapping() {
+        try (var input = new ClassPathResource("mercury-permissions.yml").getInputStream()) {
+            var root = map(new Yaml(new SafeConstructor(new LoaderOptions())).load(input));
+            return PermissionConfigDocument.parse(root).servers();
+        } catch (IOException e) {
+            throw new IllegalArgumentException("SOURCE_UNAVAILABLE");
+        }
+    }
+
+    private List<String> legacyTools(Object input, List<String> known) {
         var names = strings(input);
-        if (names.stream().distinct().count() != names.size() || names.stream().anyMatch(name ->
-                ToolCatalog.TOOLS.stream().noneMatch(ref -> ref.name().equals(name)))) {
+        if (names.stream().distinct().count() != names.size() || !known.containsAll(names)) {
             throw new IllegalArgumentException("INVALID_LEGACY_TOOL");
         }
         return names;

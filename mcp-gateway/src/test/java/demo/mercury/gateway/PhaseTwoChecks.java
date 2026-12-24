@@ -25,8 +25,8 @@ import org.springframework.boot.web.servlet.context.ServletWebServerApplicationC
 
 /** 真实本地 Admin HTTP 和文件 H2，MCP 工具由 Phase 1 夹具提供。 */
 public final class PhaseTwoChecks {
-    private static final String RESEARCH = ToolCatalog.RESEARCH.gatewayName();
-    private static final String CUSTOMER = ToolCatalog.CUSTOMER.gatewayName();
+    private static final String RESEARCH = DemoTools.RESEARCH.gatewayName();
+    private static final String CUSTOMER = DemoTools.CUSTOMER.gatewayName();
     private static final String TOKEN = "phase-two-test-admin";
     private static final String KEY = "phase-two-test-pull";
     private static final String ADMIN = "/api/admin/policy";

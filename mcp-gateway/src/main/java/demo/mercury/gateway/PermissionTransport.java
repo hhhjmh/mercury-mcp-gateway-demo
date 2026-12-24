@@ -166,8 +166,9 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
         private McpSchema.JSONRPCMessage applyPermissionAndAudit(McpSchema.JSONRPCMessage message) {
             if (message instanceof McpSchema.JSONRPCResponse response) {
                 if (tool == null && response.result() instanceof McpSchema.ListToolsResult result) {
+                    var available = catalog.available();
                     var visible = result.tools().stream()
-                            .filter(entry -> snapshot.allows(identity, entry.name()) && catalog.allows(entry.name())).toList();
+                            .filter(entry -> snapshot.allows(identity, entry.name()) && available.contains(entry.name())).toList();
                     log.info("mcp audit identity={} operation=tools/list outcome=success count={} policyVersion={}",
                             auditUser(identity), visible.size(), snapshot.version());
                     return new McpSchema.JSONRPCResponse(response.jsonrpc(), response.id(),

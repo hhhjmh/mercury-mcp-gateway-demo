@@ -1,6 +1,7 @@
 package demo.mercury.gateway;
 
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -10,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -27,28 +29,45 @@ class ToolAdministration implements ApplicationRunner {
         this.registry = registry;
     }
 
+    private Map<ToolCatalog.ToolRef, ToolCatalog.Snapshot> states = new HashMap<>();
+
     @Override
     public void run(ApplicationArguments args) {
+        registry.onChange(this::refresh);
+        refresh();
+    }
+
+    /** 单写者。全局发现失败时关闭调用入口，按下一次成功的目录重新装载。 */
+    @Scheduled(fixedDelayString = "${mercury.mcp.catalog.refresh-ms:3000}")
+    void refresh() {
         synchronized (registry) {
-            for (var tool : ToolCatalog.TOOLS) {
+            Map<ToolCatalog.ToolRef, ToolCatalog.Snapshot> next;
+            try {
+                next = catalog.discover();
+            } catch (NacosException | RuntimeException e) {
+                log.warn("MCP discovery unavailable, closing routes error={}", e.getClass().getSimpleName());
+                next = new HashMap<>();
+            }
+            var keys = new LinkedHashSet<>(states.keySet());
+            keys.addAll(next.keySet());
+            for (var tool : keys) {
                 try {
-                    var state = catalog.read(tool);
-                    if (state.meta() == null) {
-                        persist(tool, state, true);
-                    }
-                    registry.apply(tool, catalog.read(tool));
-                } catch (NacosException | RuntimeException exception) {
+                    registry.apply(tool, next.get(tool));
+                    lastFailure.remove(tool);
+                } catch (RuntimeException e) {
                     catalog.allow(tool, false);
-                    log.warn("mcp admin bootstrap tool={} outcome=failed error={}", tool.name(),
-                            exception.getClass().getSimpleName());
+                    lastFailure.put(tool, "GATEWAY_REGISTRY_FAILED");
+                    if (!next.containsKey(tool)) next.put(tool, states.get(tool));
+                    log.warn("Failed to sync tool={} error={}", tool.gatewayName(), e.getClass().getSimpleName());
                 }
             }
+            states = next;
         }
     }
 
     List<ToolStatus> list() {
         synchronized (registry) {
-            return ToolCatalog.TOOLS.stream().map(this::readStatus).toList();
+            return states.keySet().stream().map(this::readStatus).toList();
         }
     }
 
@@ -59,8 +78,8 @@ class ToolAdministration implements ApplicationRunner {
     }
 
     ToolStatus change(String name, boolean enabled, String actor) {
-        var tool = resolve(name);
         synchronized (registry) {
+            var tool = resolve(name);
             ToolCatalog.Snapshot state;
             try {
                 state = catalog.read(tool);
@@ -79,6 +98,7 @@ class ToolAdministration implements ApplicationRunner {
                 }
             }
 
+            states.put(tool, state);
             try {
                 registry.apply(tool, state);
             } catch (RuntimeException exception) {
@@ -87,7 +107,7 @@ class ToolAdministration implements ApplicationRunner {
             }
             lastFailure.remove(tool);
             log.info("mcp admin actor={} tool={} enabled={} changed={} outcome=success",
-                    actor, tool.name(), enabled, changed);
+                    actor, tool.gatewayName(), enabled, changed);
             return view(tool, state);
         }
     }
@@ -104,44 +124,52 @@ class ToolAdministration implements ApplicationRunner {
 
     private void recoverGate(ToolCatalog.ToolRef tool) {
         try {
-            registry.apply(tool, catalog.read(tool));
+            var latest = catalog.read(tool);
+            states.put(tool, latest);
+            registry.apply(tool, latest);
         } catch (NacosException | RuntimeException exception) {
             catalog.allow(tool, false);
         }
     }
 
     private ToolStatus readStatus(ToolCatalog.ToolRef tool) {
-        try {
-            return view(tool, catalog.read(tool));
-        } catch (NacosException | RuntimeException exception) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "NACOS_READ_FAILED");
-        }
+        return view(tool, states.get(tool));
     }
 
     private ToolStatus view(ToolCatalog.ToolRef tool, ToolCatalog.Snapshot state) {
         boolean registered = registry.contains(tool);
         boolean callable = registered && catalog.allows(tool.gatewayName());
-        boolean inSync = state.meta() != null && state.enabled() == registered && state.enabled() == callable;
+        boolean inSync = state.routable() == registered && state.routable() == callable && !lastFailure.containsKey(tool);
         return new ToolStatus(tool.name(), tool.gatewayName(), tool.server(), state.definition().getDescription(),
                 state.enabled(), registered, callable, inSync, state.changedAt(),
-                lastFailure.getOrDefault(tool, inSync ? "IN_SYNC" : "PENDING"));
+                lastFailure.getOrDefault(tool, inSync ? "IN_SYNC" : "PENDING"), catalog.asset(tool),
+                state.definition().getInputSchema(), state.outputSchema(), state.server().getProtocol(),
+                state.instances(), state.healthy(), state.revision());
     }
 
     private ResponseStatusException failed(ToolCatalog.ToolRef tool, boolean enabled, String actor, String reason,
             Exception cause) {
         lastFailure.put(tool, reason);
         log.warn("mcp admin actor={} tool={} enabled={} outcome=failed reason={} error={}",
-                actor, tool.name(), enabled, reason, cause.getClass().getSimpleName());
+                actor, tool.gatewayName(), enabled, reason, cause.getClass().getSimpleName());
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, reason);
     }
 
     private ToolCatalog.ToolRef resolve(String name) {
-        return ToolCatalog.TOOLS.stream().filter(tool -> tool.name().equals(name) || tool.gatewayName().equals(name))
-                .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "UNKNOWN_TOOL"));
+        var matches = states.keySet().stream()
+                .filter(tool -> tool.name().equals(name) || tool.gatewayName().equals(name)).toList();
+        if (matches.size() > 1) {
+            log.warn("Ambiguous tool name={}", name);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "AMBIGUOUS_TOOL");
+        }
+        if (matches.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "UNKNOWN_TOOL");
+        return matches.get(0);
     }
 
     record ToolStatus(String toolName, String gatewayToolName, String mcpServer, String description,
                       boolean nacosEnabled, boolean gatewayRegistered, boolean callable, boolean inSync,
-                      String lastChangedAt, String lastSyncResult) {
+                      String lastChangedAt, String lastSyncResult, ToolCatalog.Asset asset,
+                      Map<String, Object> inputSchema, com.fasterxml.jackson.databind.JsonNode outputSchema,
+                      String protocol, List<ToolCatalog.Endpoint> instances, boolean healthy, String revision) {
     }
 }

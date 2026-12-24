@@ -23,16 +23,16 @@ public final class FaultInjectionGateway {
     static class Faults {
         @Bean
         @Primary
-        ToolCatalog faultCatalog(NacosMcpOperationService nacos,
-                @Value("${mercury.test-fault-dir}") Path flags) {
+        ToolCatalog faultCatalog(NacosMcpOperationService nacos, com.alibaba.cloud.ai.mcp.nacos.NacosMcpProperties properties,
+                @Value("${mercury.test-fault-dir}") Path flags) throws NacosException {
             Objects.requireNonNull(flags, "mercury.test-fault-dir");
             if (!Files.isDirectory(flags)) {
                 throw new IllegalStateException("mercury.test-fault-dir is not a directory: " + flags);
             }
-            return new ToolCatalog(nacos) {
+            return new ToolCatalog(nacos, properties, "local") {
                 @Override
                 void write(ToolRef tool, Snapshot snapshot, boolean enabled) throws NacosException {
-                    if (RESEARCH.equals(tool) && Files.exists(flags.resolve("nacos-write"))) {
+                    if (DemoTools.RESEARCH.equals(tool) && Files.exists(flags.resolve("nacos-write"))) {
                         throw new NacosException(500, "Simulated Nacos write failure");
                     }
                     super.write(tool, snapshot, enabled);
@@ -47,7 +47,7 @@ public final class FaultInjectionGateway {
             return new GatewayToolRegistry(server, catalog) {
                 @Override
                 synchronized void apply(ToolCatalog.ToolRef tool, ToolCatalog.Snapshot state) {
-                    if (ToolCatalog.RESEARCH.equals(tool) && Files.exists(flags.resolve("registry-write"))) {
+                    if (DemoTools.RESEARCH.equals(tool) && Files.exists(flags.resolve("registry-write"))) {
                         throw new IllegalStateException("Simulated Gateway registry failure");
                     }
                     super.apply(tool, state);
