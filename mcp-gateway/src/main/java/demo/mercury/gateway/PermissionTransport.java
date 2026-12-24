@@ -78,9 +78,9 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
             return Mono.deferContextual(context -> {
                 var identityContext = context.getOrDefault(McpTransportContext.KEY, McpTransportContext.EMPTY);
                 McpIdentity identity = identityContext.get(IDENTITY) instanceof McpIdentity principal ? principal : null;
-                var snapshot = policy.current();
+                var snapshot = policy.access(catalog);
                 if (McpSchema.METHOD_TOOLS_LIST.equals(request.method())) {
-                    return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, null, catalog));
+                    return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, null));
                 }
                 if (!McpSchema.METHOD_TOOLS_CALL.equals(request.method())) {
                     return session.responseStream(request, transport);
@@ -93,20 +93,23 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
                 } catch (IllegalArgumentException exception) {
                     tool = null;
                 }
-                if (!snapshot.allows(identity, tool)) {
-                    log.info("mcp audit identity={} operation=tools/call tool={} outcome=denied policyVersion={}", auditUser(identity), tool, snapshot.version());
+                var decision = snapshot.decide(identity, tool);
+                if (decision == PermissionPolicy.Decision.DENIED) {
+                    log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome=denied policyVersion={}", auditUser(identity), auditApp(identity), tool, snapshot.version());
                     var error = new McpSchema.JSONRPCResponse.JSONRPCError(-32001, "Tool access denied", null);
                     return transport.sendMessage(new McpSchema.JSONRPCResponse(request.jsonrpc(), request.id(),
                             null, error)).then(transport.closeGracefully());
                 }
-                if (!catalog.allows(tool)) {
-                    log.info("mcp audit identity={} operation=tools/call tool={} outcome=denied reason=TOOL_OFFLINE policyVersion={}",
-                            auditUser(identity), tool, snapshot.version());
+                if (decision == PermissionPolicy.Decision.OFFLINE) {
+                    log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome=denied reason=TOOL_OFFLINE policyVersion={}",
+                            auditUser(identity), auditApp(identity), tool, snapshot.version());
                     var error = new McpSchema.JSONRPCResponse.JSONRPCError(-32002, "Tool is offline", null);
                     return transport.sendMessage(new McpSchema.JSONRPCResponse(request.jsonrpc(), request.id(),
                             null, error)).then(transport.closeGracefully());
                 }
-                return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, tool, catalog));
+                log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome=admitted policyVersion={}",
+                        auditUser(identity), identity.application(), tool, snapshot.version());
+                return session.responseStream(request, new ToolResponseTransport(transport, identity, snapshot, tool));
             });
         }
 
@@ -146,13 +149,16 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
         }
     }
 
+    private static String auditApp(McpIdentity identity) {
+        return identity == null ? null : identity.application();
+    }
+
     private static String auditUser(McpIdentity identity) {
-        return identity == null ? null : identity.userId();
+        return identity == null ? null : identity.userId() == null ? "application/" + identity.application() : identity.userId();
     }
 
     private record ToolResponseTransport(McpStreamableServerTransport delegate, McpIdentity identity,
-                                         PermissionPolicy.Snapshot snapshot,
-                                         String tool, ToolCatalog catalog) implements McpStreamableServerTransport {
+                                         PermissionPolicy.Access snapshot, String tool) implements McpStreamableServerTransport {
         @Override
         public Mono<Void> sendMessage(McpSchema.JSONRPCMessage message) {
             return delegate.sendMessage(applyPermissionAndAudit(message));
@@ -166,16 +172,15 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
         private McpSchema.JSONRPCMessage applyPermissionAndAudit(McpSchema.JSONRPCMessage message) {
             if (message instanceof McpSchema.JSONRPCResponse response) {
                 if (tool == null && response.result() instanceof McpSchema.ListToolsResult result) {
-                    var available = catalog.available();
                     var visible = result.tools().stream()
-                            .filter(entry -> snapshot.allows(identity, entry.name()) && available.contains(entry.name())).toList();
-                    log.info("mcp audit identity={} operation=tools/list outcome=success count={} policyVersion={}",
-                            auditUser(identity), visible.size(), snapshot.version());
+                            .filter(entry -> snapshot.allows(identity, entry.name())).toList();
+                    log.info("mcp audit identity={} application={} operation=tools/list outcome=success count={} policyVersion={}",
+                            auditUser(identity), auditApp(identity), visible.size(), snapshot.version());
                     return new McpSchema.JSONRPCResponse(response.jsonrpc(), response.id(),
                             new McpSchema.ListToolsResult(visible, result.nextCursor()), null);
                 }
                 if (tool == null) {
-                    log.info("mcp audit identity={} operation=tools/list outcome=failed policyVersion={}", auditUser(identity), snapshot.version());
+                    log.info("mcp audit identity={} application={} operation=tools/list outcome=failed policyVersion={}", auditUser(identity), auditApp(identity), snapshot.version());
                 } else {
                     boolean failed = !(response.result() instanceof McpSchema.CallToolResult);
                     if (response.result() instanceof McpSchema.CallToolResult result) {
@@ -184,8 +189,8 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
                                 entry -> entry instanceof McpSchema.TextContent text
                                         && (text.text().startsWith("Error:") || text.text().startsWith("\"Error:")));
                     }
-                    log.info("mcp audit identity={} operation=tools/call tool={} outcome={} policyVersion={}",
-                            auditUser(identity), tool, failed ? "failed" : "success", snapshot.version());
+                    log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome={} policyVersion={}",
+                            auditUser(identity), auditApp(identity), tool, failed ? "failed" : "success", snapshot.version());
                 }
             }
             return message;

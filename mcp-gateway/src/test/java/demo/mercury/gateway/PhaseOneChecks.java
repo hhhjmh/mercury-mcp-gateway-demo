@@ -38,10 +38,10 @@ public final class PhaseOneChecks {
         var file = directory.resolve("permissions.yml");
         var source = new LocalPermissionProvider(file.toString(), "public");
         var config = new LocalPermissionProvider("", "public").load();
-        check(config.servers().size() == 2 && config.servers().get(0).namespace().equals("public")
-                && config.servers().get(0).tools().get(0).name().equals("queryResult"), "bundled hierarchy");
+        check(config.assets().size() == 2 && config.assets().get(0).asset().namespace().equals("public")
+                && config.assets().get(0).asset().originalToolName().equals("queryResult"), "bundled hierarchy");
         String yaml;
-        try (var input = PhaseOneChecks.class.getResourceAsStream("/mercury-permissions.yml")) {
+        try (var input = PhaseOneChecks.class.getResourceAsStream("/permissions-v1.yml")) {
             yaml = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
         try {
@@ -62,19 +62,22 @@ public final class PhaseOneChecks {
                 }
                 return source.load();
             }, "public", "XINGYUN");
-            check(legacyPolicy.current().allows(identity("research"), RESEARCH)
-                    && !legacyPolicy.current().allows(identity("research"), CUSTOMER)
-                    && legacyPolicy.current().allows(identity("customer"), CUSTOMER)
-                    && legacyPolicy.current().allows(identity("admin"), RESEARCH)
-                    && legacyPolicy.current().allows(identity("admin"), CUSTOMER), "legacy grants");
+            var legacyAccess = legacyPolicy.access(new MockGateway().catalog());
+            check(legacyAccess.allows(identity("research"), RESEARCH)
+                    && !legacyAccess.allows(identity("research"), CUSTOMER)
+                    && legacyAccess.allows(identity("customer"), CUSTOMER)
+                    && legacyAccess.allows(identity("admin"), RESEARCH)
+                    && legacyAccess.allows(identity("admin"), CUSTOMER), "legacy grants");
             String researchSection = yaml.substring(yaml.indexOf("  - namespace"), yaml.indexOf("  - namespace", yaml.indexOf("  - namespace") + 1));
             String toolSection = researchSection.substring(researchSection.indexOf("      - name"));
             invalid(file, source, yaml + researchSection, "DUPLICATE_SERVER");
             invalid(file, source, yaml.replace(researchSection, researchSection + toolSection), "DUPLICATE_TOOL");
-            invalid(file, source, yaml.replace("schemaVersion: 1", "schemaVersion: 2"), "UNSUPPORTED_SCHEMA");
+            invalid(file, source, yaml.replace("schemaVersion: 1", "schemaVersion: 99"), "UNSUPPORTED_SCHEMA");
             invalid(file, source, yaml.replace("exposure: true", "exposure: \"true\""), "INVALID_EXPOSURE");
             invalid(file, source, yaml.replace("applications: [mercury-demo]", "applications: [mercury-demo, mercury-demo]"),
                     "DUPLICATE_SELECTOR");
+            invalid(file, source, yaml.replace("applications: [mercury-demo]", "applications: [app-a, app-b]"),
+                    "AMBIGUOUS_LEGACY_APPLICATIONS");
             Files.writeString(file, yaml);
 
             var application = new SpringApplication(MockGateway.class);

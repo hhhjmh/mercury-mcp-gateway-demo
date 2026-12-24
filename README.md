@@ -1,6 +1,6 @@
 # Mercury MCP Gateway 最小 Demo
 
-Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用三个固定测试令牌和合成业务数据。
+Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用四个固定测试令牌和合成业务数据。
 
 | 模块 | 端口 | 职责 |
 | --- | --- | --- |
@@ -11,13 +11,17 @@ Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用三�
 | `python-mcp-server-poc` | 18084 | 可选 FastMCP 服务，含 queryOrder、queryResult |
 | `mcp-client-demo` | — | 官方 Java SDK 通过入口初始化会话、列工具并调用 |
 
+## V2.0 M2 业务发布与授权
+
+M2 开发完成，功能验证均为 NOT_RUN，统一留到 [M7](docs/V2.0_ROADMAP.md)。当前策略示例和迁移规则见下方“本地权限配置”。M1 的实测只对应历史基线。
+
 ## V2.0 M1 动态目录
 
 按原方式启动 Java Demo 后，可按 [Python 接入步骤](python-mcp-server-poc/README.md) 新增第三个服务，无需重启 Gateway 或 Admin。授权后运行 `.\m1-checks.ps1 -Live`。只运行本地定向测试可去掉 `-Live`。依赖版本、实测链路和限制见 [M1 验收报告](docs/V2.0_M1_ACCEPTANCE.md)。
 
 每个 Gateway 对应一个环境和 Nacos 命名空间。资产键为环境、命名空间、稳定服务名和原工具名。环境由 `mercury.mcp.environment` 指定，默认 local。不同环境请隔离注册中心或命名空间和策略源。MCP 对外名称沿用 `<服务名>_tools_<原工具名>`。名称组件只接受字母、数字、点、下划线和连字符，保留分隔符及重叠歧义名称会被拒绝。示例客户端自动调用面向单字符串参数工具，四参数格式可测试不可见工具直调。
 
-Gateway 通过 Nacos Maintainer 分页发现，同步周期由 `mercury.mcp.catalog.refresh-ms` 配置，默认每次同步结束后 3000 ms。支持同命名空间的原生 MCP Streamable HTTP 和 SSE 服务引用。本轮实测 Streamable HTTP。没有健康实例、服务或工具停用、目录无法确认时，同步后停止新调用。策略独立生效，未授权工具不展示，直接调用返回 `-32001`。两种权限来源保持原有模式。
+Gateway 通过 Nacos Maintainer 分页发现，同步周期由 `mercury.mcp.catalog.refresh-ms` 配置，默认每次同步结束后 3000 ms。支持同命名空间的原生 MCP Streamable HTTP 和 SSE 服务引用。本轮实测 Streamable HTTP。没有健康实例、技术服务停用、目录无法确认时，同步后停止新调用。策略独立生效，未授权工具不展示，直接调用返回 `-32001`。两种权限来源保持原有模式。
 
 ## 版本
 
@@ -93,21 +97,35 @@ java -jar $client research-token mercury-customer_tools_queryCustomer denied-dem
 
 各阶段的定向测试和本机端到端结果见 [Phase 1–3 验收记录](docs/PHASE_01_02_03_VALIDATION.md)。
 
-Gateway 通过 `mercury.mcp.permission.mode` 启动时选择权限来源，默认值为 `XINGYUN`，本节说明本地模式。通过 `MERCURY_PERMISSIONS_FILE` 指定外部 YAML，或使用随包的 [默认策略](mcp-gateway/src/main/resources/mercury-permissions.yml)。外部配置更新请写入同目录临时文件，再原子替换目标文件。初次加载失败会阻止启动，运行时加载失败会保留最后有效版本。
+Gateway 通过 `mercury.mcp.permission.mode` 启动时选择权限来源，默认值为 `XINGYUN`，本节说明本地模式。通过 `MERCURY_PERMISSIONS_FILE` 指定外部 YAML，或使用随包的 [默认策略](mcp-gateway/src/main/resources/mercury-permissions.yml)。外部配置更新请写入同目录临时文件，再原子替换目标文件。初次加载无有效版本时默认拒绝，后续轮询继续尝试，运行中加载失败只在有效期内保留最后有效版本。
 
-新策略用 `schemaVersion: 1`、递增的 `version` 和 `servers → tools → permission`。每个工具必须显式设置 `exposure`，且应用规则与用户、角色、部门之一同时命中才能使用。无规则、隐藏和未配置工具在列表中不可见，直接调用返回 `-32001`。上下架仍由 Nacos 与 Gateway 生命周期接口管理。旧版 `applicationGrants` 和 `grants` YAML 仍可读。迁移文件时请使用更高的策略版本。
+### v2 策略契约
+
+- ADMIN 的 JSON 和 XINGYUN 的 YAML 都使用 `schemaVersion: 2`、正整数 `version`、`assets`、`grants`，可选 `publishedAt` 和 `expiresAt`。时间写成带引号的 ISO 8601 UTC 字符串，省略可选字段时不传 null。输入上限统一为 1 MiB（UTF-8 字节），覆盖原 16 KiB 限制，Admin 发布时也校验实际序列化大小。
+- 每个资产声明包含 `asset`、`published`（业务上架）、`exposure`（允许曝光）。资产键由 `environment`、`namespace`、`serverId`、`originalToolName` 组成。两项开关均为 true、存在可用实例且授权有效才可见、可调用。未声明和新发现的工具默认关闭。
+- 每条授权必须完整引用同批声明的资产并绑定一个 `application`、`subjectType`、`subjectId` 和 `enabled`。支持 USER、DEPARTMENT、ROLE、APPLICATION。仅无用户的可信纯应用请求可匹配 APPLICATION，主体 ID 必须等于应用标识。可选 `validFrom` 含起点，`validUntil` 不含终点。省略端点表示该侧无限制。
+- 策略可以预声明暂未注册的资产。未注册、技术异常或不在本部署环境和命名空间的资产不会获得路由。授权引用未声明资产、重复资产、无效时间区间、重复键、未知字段或非法枚举会导致整批拒绝。
+- 快照只接受递增版本或同版本同内容。重复版本仅刷新来源确认时间，旧版、同版异内容和无效更新不延长有效期。按最后一次成功确认加 `MERCURY_POLICY_MAX_STALE_MS`（默认 300000 毫秒）和 `expiresAt` 的较早时间失效。来源恢复后可用相同内容重新确认，绝对过期后须发布有效新版本。版本比较和缓存限当前进程，重启后重新向指定来源取数。
+- 通过 Admin 的 `GET /api/admin/gateway/status` 查看模式、作用域、加载版本、发布时间、加载及确认时间、有效截止时间、是否生效和同步错误。每次请求固定一份策略、技术目录和判断时间，原会话的下一次请求重新判断。在途调用按准入版本记录 admitted 和最终结果。
+
+### 旧配置迁移
+
+1. 迁移前核对 M1 在 Nacos 中下架的工具。M2 不再读取工具元数据的 enabled 作为业务状态，须先将这些工具写为 `published: false`，避免旧曝光配置重新放行。
+2. v1 的单应用规则按原服务器、原工具和 namespace 映射到 local 环境。exposure 同时初始化 published 和 exposure，用户、角色、部门逐条展开。多应用数组无法还原配对，拒绝加载，须人工拆为独立规则。无 schema 的 applicationGrants / grants 仅按随包示例短名迁移到 mercury-demo，不扩散到同名服务。其他环境显式改写四维键。
+3. 参照[默认 v2 YAML](mcp-gateway/src/main/resources/mercury-permissions.yml)合并资产及授权，递增版本。ADMIN 通过草稿和发布生成新版本，XINGYUN 在同目录原子替换。旧 H2 记录在读取时转换，不批量重写历史数据。迁移前备份旧配置和 H2。
 
 ## 双模式身份 Mock（Phase 4）
 
-两种模式都由入口将三个固定测试令牌映射为 Mock 身份。客户端只提交 Bearer Token。入口覆盖内部身份头，MCP Gateway 验证内部共享密钥，并把每个会话绑定到用户和应用。
+两种模式都由入口将四个固定测试令牌映射为 Mock 身份。客户端只提交 Bearer Token。入口覆盖内部身份头，MCP Gateway 验证内部共享密钥，并把每个会话绑定到用户和应用。
 
 | 测试令牌 | 用户 | 部门 | 角色 | 应用 |
 | --- | --- | --- | --- | --- |
 | `research-token` | `research` | `research` | — | `mercury-demo` |
 | `customer-token` | `customer` | `customer` | — | `mercury-demo` |
 | `admin-token` | `admin` | `administration` | `mcp-admin` | `mercury-demo` |
+| `application-token` | — | — | — | `mercury-job` |
 
-XINGYUN 模式可以在 Admin 停止时启动。ADMIN 模式运行中拉取失败时继续使用进程内最后有效快照。验证结果见 [Phase 4 联合验收](docs/PHASE_04_DUAL_MODE.md)。
+XINGYUN 模式可以在 Admin 停止时启动。ADMIN 模式运行中拉取失败时仅在有效期内使用进程内最后有效快照。历史验证结果见 [Phase 4 联合验收](docs/PHASE_04_DUAL_MODE.md)。
 
 ## Admin 权限发布（Phase 2）
 
@@ -118,11 +136,11 @@ mvn -pl admin-server,mcp-gateway -am package
 java -jar admin-server/target/admin-server-0.1.0-SNAPSHOT.jar
 ```
 
-启动 Gateway 前设置 `MERCURY_MCP_PERMISSION_MODE=ADMIN`，给它提供同一个 `MERCURY_ADMIN_PULL_KEY` 及原有内部密钥。默认 Admin 地址为 `http://127.0.0.1:19090`，可以用 `MERCURY_ADMIN_URL` 覆盖。模式只在启动时选择。ADMIN 冷启动未加载策略时，列表为空且工具调用被拒绝。拉取失败时保留进程内最后有效快照，重新连通后继续同步。XINGYUN 继续读取本地 YAML。
+启动 Gateway 前设置 `MERCURY_MCP_PERMISSION_MODE=ADMIN`，给它提供同一个 `MERCURY_ADMIN_PULL_KEY` 及原有内部密钥。默认 Admin 地址为 `http://127.0.0.1:19090`，可以用 `MERCURY_ADMIN_URL` 覆盖。模式只在启动时选择。ADMIN 冷启动未加载策略时，列表为空且工具调用被拒绝。拉取失败时仅在有效期内保留进程内最后有效快照，重新连通后继续同步。XINGYUN 继续读取本地 YAML。
 
 | API | 用途 |
 | --- | --- |
-| `PUT /api/admin/policy/draft` | 保存 JSON 草稿，结构与 Phase 1 YAML 相同。提交的 `version` 只需为正整数，发布版本由服务端分配。响应包含草稿 `revision` |
+| `PUT /api/admin/policy/draft` | 保存 JSON 草稿，结构与 v2 YAML 相同。提交的 `version` 只需为正整数，发布版本由服务端分配。响应包含草稿 `revision` |
 | `GET /api/admin/policy/draft` | 读取最近保存的草稿和修订号 |
 | `POST /api/admin/policy/publish?draftRevision=<revision>` | 发布指定的当前草稿。草稿过期返回 409，重复发布同一个修订返回原版本 |
 | `GET /api/admin/policy/current` | 读取当前已发布配置，无发布版本时返回 404 |
@@ -143,16 +161,22 @@ npm run dev
 
 打开 `http://127.0.0.1:5173/`，输入 Admin Backend 的管理令牌。Vite 将 `/api/admin` 转发至本机 `19090`，可用 `MERCURY_ADMIN_WEB_PROXY` 修改目标。`npm run build` 检查 TypeScript 并生成前端产物。
 
-工具目录实时读取 Nacos。Gateway 可管理的工具提供上下架操作，其他工具仍可查看目录和编辑权限草稿。暴露状态与权限需保存草稿并发布后才会被 ADMIN 模式加载。系统设置中的模式只用于导出下次启动配置。
+工具目录读取 Nacos，业务发布状态、曝光和授权由当前草稿维护。确认应用与主体逐条配对后保存、发布，ADMIN Gateway 后台同步。查看 Gateway 当前状态和加载版本确认生效。XINGYUN 直接维护本地文件。
 
 ## 工具上下架
 
-管理接口通过 `8080` 的 `/admin/mcp/tools` 暴露，使用 `Authorization: Bearer admin-token`。查询工具状态用 `GET /admin/mcp/tools/mercury-research_tools_queryResult/status`，上下架将末段改为 `enable` 或 `disable` 并使用 POST。短名仅在唯一时可用，同名返回 HTTP 409。工具下架后，使用旧名字调用返回 MCP 错误 `-32002`。接口示例、状态同步机制及实测证据见 [工具上下架验收报告](TOOL-LIFECYCLE-TEST.md)。
+入口 `GET /admin/mcp/tools` 及 `GET /admin/mcp/tools/{完整名}/status` 使用 admin-token。技术注册和健康状态独立展示，callable 仅表示发布、曝光和技术状态满足条件，具体请求仍须授权。短名歧义返回 409。旧 Gateway enable/disable 写接口返回 405。已授权且曝光的下架或离线工具直调返回 -32002，隐藏、未授权或策略失效返回 -32001。
+
+ADMIN 支持快捷接口 `PUT /api/admin/servers/{Nacos记录ID}/tools/{原工具名}/lifecycle`，请求体为 `{"enabled":false}` 或 `{"enabled":true}`。该接口仅对已有发布声明的资产生成新的策略版本，保留其他规则。存在未发布草稿时返回 409。操作后等待 Gateway 同步。XINGYUN 改本地 published 并递增版本。两种方式均不改 Nacos。
+
+## M7 待执行的 M2 用例
+
+本阶段只编译用例。M7 先打包后执行 `.\m1-checks.ps1 -M2`，通过隔离 SDK 会话和可控时钟检查 M2-01 至 M2-03。真实 Nacos 补测使用 `.\m1-checks.ps1 -M2Live`，会先执行上述本地用例，再访问独立 ADMIN 环境。须设置该环境的 MERCURY_ADMIN_TOKEN，保证 public 下研发工具已对管理员发布、曝光并授权，无未发布草稿。脚本下架并恢复研发工具，保留两次版本记录，独立回读原始定义和健康实例。不得指向共享业务环境。
 
 ## 调用链与源码阅读顺序
 
 1. `McpClientDemo.main` → SDK `initialize`、`listTools`、`callTool` → `EntranceApplication.bearerAuthentication`、`mcpRoute`。入口保留 MCP 会话头及响应流。
-2. `McpGatewayApplication.webMvcStreamableServerRouterFunction` 校验内部凭据、绑定会话归属并提取本次身份 → `PermissionTransport.AuthorizedSession.responseStream` 按白名单授权调用 → `ToolResponseTransport.applyPermissionAndAudit` 过滤 SDK 的类型化列表并记录结果。
+2. `McpGatewayApplication.webMvcStreamableServerRouterFunction` 校验内部凭据、绑定会话归属并提取本次身份 → `PermissionTransport.AuthorizedSession.responseStream` 按四维资产、发布状态、健康实例和独立授权规则检查调用 → `ToolResponseTransport.applyPermissionAndAudit` 过滤 SDK 的类型化列表并记录结果。
 3. 官方 `NacosMcpRegister` 注册服务和工具。`ToolAdministration.refresh` 经 `ToolCatalog.discover` 读取定义和实例，`GatewayToolRegistry` 通过官方 `NacosMcpSyncGatewayToolsProvider` 增删工具，`NacosMcpGatewayToolCallback.handleMcpStreamProtocol` 创建下游 SDK 客户端、初始化、调用并关闭 → 目标 Server 的 `Tools.queryResult` 或 `Tools.queryCustomer`。
 
 Alibaba Gateway 1.1.2.3 的 `McpGatewayToolManager` 用于操作共享目录，SDK 默认 `tools/list` 读取该目录。此版本缺少身份维度的列表与调用拦截接口。Demo 采用 SDK 的 `McpStreamableServerTransportProvider` 和会话工厂包装，对已解码的消息做授权并保留默认会话、工具注册和路由。升级 SDK 时需重新验证该包装。另一种方案是在协议边界加类型化代理，代价是多一层 MCP 会话。全局工具启停继续用于注册目录管理。

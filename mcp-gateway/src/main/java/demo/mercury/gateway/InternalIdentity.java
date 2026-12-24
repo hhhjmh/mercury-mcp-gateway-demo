@@ -22,11 +22,14 @@ final class InternalIdentity {
         expected = key.getBytes(StandardCharsets.UTF_8);
     }
 
+    private boolean trusted(ServerRequest request) {
+        var keys = request.headers().header("X-Mercury-Key");
+        return keys.size() == 1 && MessageDigest.isEqual(expected, keys.get(0).getBytes(StandardCharsets.UTF_8));
+    }
+
     String verified(ServerRequest request) {
-        List<String> keys = request.headers().header("X-Mercury-Key");
         List<String> identities = request.headers().header(McpIdentity.USER_HEADER);
-        if (keys.size() != 1 || identities.size() != 1
-                || !MessageDigest.isEqual(expected, keys.get(0).getBytes(StandardCharsets.UTF_8))
+        if (!trusted(request) || identities.size() != 1 || !request.headers().header(McpIdentity.KIND_HEADER).isEmpty()
                 || !PermissionPolicy.IDENTITIES.contains(identities.get(0))) {
             return null;
         }
@@ -39,10 +42,15 @@ final class InternalIdentity {
         List<String> departments = request.headers().header(McpIdentity.DEPARTMENT_HEADER);
         List<String> applications = request.headers().header(McpIdentity.APPLICATION_HEADER);
         List<String> roles = request.headers().header(McpIdentity.ROLES_HEADER);
-        if (user == null || departments.size() != 1 || applications.size() != 1 || roles.size() > 1) {
-            return null;
-        }
+        if (applications.size() != 1) return null;
         try {
+            // 入口必须显式声明纯应用。缺失或残缺的用户头不能降级为应用权限。
+            if (request.headers().header(McpIdentity.KIND_HEADER).equals(List.of("APPLICATION"))) {
+                if (!trusted(request) || !request.headers().header(McpIdentity.USER_HEADER).isEmpty()
+                        || !departments.isEmpty() || !roles.isEmpty()) return null;
+                return McpIdentity.applicationOnly(applications.get(0));
+            }
+            if (user == null || departments.size() != 1 || roles.size() > 1) return null;
             return new McpIdentity(user, departments.get(0),
                     roles.isEmpty() ? Set.of() : Set.of(roles.get(0).split(",", -1)), applications.get(0));
         } catch (IllegalArgumentException exception) {

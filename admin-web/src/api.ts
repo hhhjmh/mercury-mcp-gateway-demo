@@ -1,15 +1,20 @@
-export const subjects = ['applications', 'departments', 'roles', 'users'] as const
-export type Subject = typeof subjects[number]
-export type Rules = Record<Subject, string[]>
-export interface ToolRule { name: string; exposure: boolean; permission: Rules }
-export interface ServerRule { namespace: string; name: string; tools: ToolRule[] }
-export interface Policy { schemaVersion: 1; version: number; publishedAt?: string; servers: ServerRule[] }
+export type SubjectType = 'USER' | 'ROLE' | 'DEPARTMENT' | 'APPLICATION'
+export interface Asset { environment: string; namespace: string; serverId: string; originalToolName: string }
+export interface Publication { asset: Asset; published: boolean; exposure: boolean }
+export interface Grant {
+  asset: Asset; application: string; subjectType: SubjectType; subjectId: string
+  enabled: boolean; validFrom?: string; validUntil?: string
+}
+export interface Policy {
+  schemaVersion: 2; version: number; publishedAt?: string; expiresAt?: string
+  assets: Publication[]; grants: Grant[]
+}
 export interface Draft { revision: number; config: Policy }
 export interface Version { version: number; publishedAt: string }
 export interface Server { id: string; namespace: string; name: string; protocol: string; description: string; version: string }
-export interface GatewayTool { nacosEnabled: boolean; gatewayRegistered: boolean; inSync: boolean }
+export interface GatewayTool { asset: Asset; published: boolean; healthy: boolean; policyVersion: number; gatewayRegistered: boolean; inSync: boolean }
 export interface Tool { name: string; description: string; enabled: boolean; gateway?: GatewayTool }
-export interface GatewayStatus { mode: 'ADMIN' | 'XINGYUN'; loadedVersion: number; syncResult: string }
+export interface GatewayStatus { mode: 'ADMIN' | 'XINGYUN'; environment: string; namespace: string; loadedVersion: number; syncResult: string }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
@@ -41,9 +46,6 @@ export function api(token: string) {
   return {
     servers: () => request<Server[]>('/servers'),
     tools: (server: string) => request<Tool[]>('/servers/' + encodeURIComponent(server) + '/tools'),
-    lifecycle: (server: string, tool: string, enabled: boolean) =>
-      request<GatewayTool>('/servers/' + encodeURIComponent(server) + '/tools/' + encodeURIComponent(tool) + '/lifecycle',
-        'PUT', { enabled }),
     current: () => optional<Policy>('/policy/current'),
     draft: () => optional<Draft>('/policy/draft'),
     save: (config: Policy) => request<Draft>('/policy/draft', 'PUT', config),

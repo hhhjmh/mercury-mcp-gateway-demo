@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import demo.mercury.permission.PermissionConfig;
+import demo.mercury.permission.ToolAsset;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -17,7 +19,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 目录来自 Nacos，生命周期写入始终由 Gateway 执行。 */
+/** 技术目录只读。快捷上下架由 Admin 在同一事务内生成新的业务策略版本。 */
 @RestController
 class CatalogRoutes {
     private static final String ROOT = "/api/admin";
@@ -26,11 +28,13 @@ class CatalogRoutes {
     private final RestClient nacos;
     private final RestClient gateway;
     private final String namespace;
+    private final PermissionStore store;
 
     CatalogRoutes(@Value("${mercury.admin.nacos-url}") String nacosUrl,
             @Value("${mercury.admin.nacos-namespace}") String namespace,
             @Value("${mercury.admin.gateway-url}") String gatewayUrl,
-            @Value("${mercury.admin.gateway-key}") String gatewayKey) {
+            @Value("${mercury.admin.gateway-key}") String gatewayKey, PermissionStore store) {
+        this.store = store;
         this.namespace = namespace;
         var factory = new SimpleClientHttpRequestFactory() {
             @Override
@@ -92,8 +96,7 @@ class CatalogRoutes {
                     }
                 }
             }
-            boolean enabled = server.path("enabled").asBoolean(true)
-                    && spec.path("toolsMeta").path(name).path("enabled").asBoolean(true);
+            boolean enabled = status != null && status.path("published").asBoolean(false);
             result.add(new Tool(name, item.path("description").asText(), enabled, status, item.path("inputSchema"),
                     status == null ? item.get("outputSchema") : status.get("outputSchema")));
         }
@@ -101,20 +104,16 @@ class CatalogRoutes {
     }
 
     @PutMapping(ROOT + "/servers/{serverId}/tools/{toolName}/lifecycle")
-    JsonNode lifecycle(@PathVariable String serverId, @PathVariable String toolName, @RequestBody Lifecycle body) {
-        if (body.enabled() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled is required");
+    PermissionConfig lifecycle(@PathVariable String serverId, @PathVariable String toolName, @RequestBody Lifecycle body) {
+        if (body.enabled() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled is required");
+        var target = status();
+        if (!"ADMIN".equals(target.path("mode").asText()) || !namespace.equals(target.path("namespace").asText())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Gateway does not use this Admin scope");
         }
         var server = server(serverId);
-        if (!matchesGatewayNamespace()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nacos namespace differs from Gateway");
-        }
+        var key = new ToolAsset(target.path("environment").asText(), namespace, server.path("name").asText(), toolName);
         for (var tool : server.path("toolSpec").path("tools")) {
-            if (toolName.equals(tool.path("name").asText())) {
-                String fullName = server.path("name").asText() + "_tools_" + toolName;
-                return gatewayBody(gateway.post().uri(GATEWAY_TOOLS + "/{tool}/{action}",
-                        fullName, body.enabled() ? "enable" : "disable"));
-            }
+            if (toolName.equals(tool.path("name").asText())) return store.lifecycle(key, body.enabled());
         }
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tool not found in Nacos");
     }

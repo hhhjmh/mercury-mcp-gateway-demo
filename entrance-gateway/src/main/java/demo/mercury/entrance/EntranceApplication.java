@@ -55,8 +55,12 @@ public class EntranceApplication {
                         || List.of("x-user", "x-role", "x-department", "x-user-id", "x-user-role", "x-roles", "x-application", "x-app-id")
                         .contains(name.toLowerCase(Locale.ROOT))).forEach(headers::remove);
                 headers.remove(HttpHeaders.AUTHORIZATION);
-                headers.set(McpIdentity.USER_HEADER, identity.userId());
-                headers.set(McpIdentity.DEPARTMENT_HEADER, identity.department());
+                if (identity.userId() == null) {
+                    headers.set(McpIdentity.KIND_HEADER, "APPLICATION");
+                } else {
+                    headers.set(McpIdentity.USER_HEADER, identity.userId());
+                    headers.set(McpIdentity.DEPARTMENT_HEADER, identity.department());
+                }
                 headers.set(McpIdentity.APPLICATION_HEADER, identity.application());
                 if (!identity.roles().isEmpty()) {
                     headers.set(McpIdentity.ROLES_HEADER, String.join(",", identity.roles()));

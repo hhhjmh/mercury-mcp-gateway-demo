@@ -1,23 +1,31 @@
-schemaVersion: 1
+# XINGYUN 示例。ADMIN 接受相同结构的 JSON 草稿。
+schemaVersion: 2
 version: 1
-servers:
-  - namespace: public
-    name: mercury-research
-    tools:
-      - name: queryResult
-        exposure: true
-        permission:
-          applications: [mercury-demo]
-          departments: [research]
-          roles: [mcp-admin]
-          users: []
-  - namespace: public
-    name: mercury-customer
-    tools:
-      - name: queryCustomer
-        exposure: true
-        permission:
-          applications: [mercury-demo]
-          departments: [customer]
-          roles: [mcp-admin]
-          users: []
+assets:
+  - asset: {environment: local, namespace: public, serverId: mercury-research, originalToolName: queryResult}
+    published: true
+    exposure: true
+  - asset: {environment: local, namespace: public, serverId: mercury-customer, originalToolName: queryCustomer}
+    published: true
+    exposure: true
+grants:
+  - asset: {environment: local, namespace: public, serverId: mercury-research, originalToolName: queryResult}
+    application: mercury-demo
+    subjectType: DEPARTMENT
+    subjectId: research
+    enabled: true
+  - asset: {environment: local, namespace: public, serverId: mercury-research, originalToolName: queryResult}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true
+  - asset: {environment: local, namespace: public, serverId: mercury-customer, originalToolName: queryCustomer}
+    application: mercury-demo
+    subjectType: DEPARTMENT
+    subjectId: customer
+    enabled: true
+  - asset: {environment: local, namespace: public, serverId: mercury-customer, originalToolName: queryCustomer}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true

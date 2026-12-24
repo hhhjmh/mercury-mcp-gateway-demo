@@ -146,10 +146,10 @@ public final class PhaseTwoChecks {
                     listed(research, Set.of(RESEARCH));
                     listed(customer, Set.of(CUSTOMER));
                     listed(admin, Set.of(RESEARCH, CUSTOMER));
-                    var localSnapshot = local.getBean(PermissionPolicy.class).current();
+                    var localSnapshot = local.getBean(PermissionPolicy.class).access(local.getBean(ToolCatalog.class));
                     for (String identity : PermissionPolicy.IDENTITIES) {
                         for (String tool : Set.of(RESEARCH, CUSTOMER)) {
-                            check(localSnapshot.allows(PhaseOneChecks.identity(identity), tool) == policy.current().allows(PhaseOneChecks.identity(identity), tool),
+                            check(localSnapshot.allows(PhaseOneChecks.identity(identity), tool) == policy.access(gateway.getBean(ToolCatalog.class)).allows(PhaseOneChecks.identity(identity), tool),
                                     "provider parity " + identity + " " + tool);
                         }
                     }

@@ -1,4 +1,4 @@
-param([switch]$Live)
+param([switch]$Live, [switch]$M2, [switch]$M2Live)
 $ErrorActionPreference='Stop'
 $DemoRoot=$PSScriptRoot
 . (Join-Path $DemoRoot 'demo-tools.ps1')
@@ -23,8 +23,11 @@ try {
         }
     }finally{ $zip.Dispose() }
     $cp='mcp-gateway/target/test-classes;mcp-gateway/target/classes;'+($paths -join ';')
-    foreach($check in @('PhaseOneChecks','PhaseTwoChecks','M1Checks')){
-        $extra=@()
+    $checks=@('PhaseOneChecks','PhaseTwoChecks','M1Checks')
+    if($M2 -or $M2Live){ $checks=@('M2Checks') }
+    if($M2Live){ $checks+='M2LiveChecks' }
+    foreach($check in $checks){
+        if($check -eq 'M2LiveChecks'){ $extra=@('isolated-admin') }else{ $extra=@() }
         if($check -eq 'PhaseTwoChecks'){ $extra=@($admin) }
         if($check -eq 'M1Checks' -and $Live){ $extra=@('live') }
         & $jdk.executable '-XX:ActiveProcessorCount=2' '-Dfile.encoding=UTF-8' -cp $cp "demo.mercury.gateway.$check" @extra

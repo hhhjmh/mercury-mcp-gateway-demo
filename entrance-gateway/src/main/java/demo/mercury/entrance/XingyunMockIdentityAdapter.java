@@ -9,6 +9,7 @@ import demo.mercury.permission.McpIdentity;
 final class XingyunMockIdentityAdapter {
     private static final String APPLICATION = "mercury-demo";
     private static final Map<String, McpIdentity> IDENTITIES = Map.of(
+            "application-token", McpIdentity.applicationOnly("mercury-job"),
             "research-token", new McpIdentity("research", "research", Set.of(), APPLICATION),
             "customer-token", new McpIdentity("customer", "customer", Set.of(), APPLICATION),
             "admin-token", new McpIdentity("admin", "administration", Set.of("mcp-admin"), APPLICATION));

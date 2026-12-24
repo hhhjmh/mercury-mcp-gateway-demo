@@ -1,6 +1,5 @@
 package demo.mercury.gateway;
 
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -11,7 +10,6 @@ import java.util.Set;
 import com.alibaba.cloud.ai.mcp.nacos.NacosMcpProperties;
 import com.alibaba.cloud.ai.mcp.nacos.service.NacosMcpOperationService;
 import com.alibaba.nacos.api.NacosFactory;
-import com.alibaba.nacos.api.ai.model.mcp.McpEndpointSpec;
 import com.alibaba.nacos.api.ai.model.mcp.McpServerDetailInfo;
 import com.alibaba.nacos.api.ai.model.mcp.McpTool;
 import com.alibaba.nacos.api.ai.model.mcp.McpToolMeta;
@@ -20,6 +18,7 @@ import com.alibaba.nacos.api.naming.NamingService;
 import com.alibaba.nacos.maintainer.client.ai.AiMaintainerFactory;
 import com.alibaba.nacos.maintainer.client.ai.AiMaintainerService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import demo.mercury.permission.ToolAsset;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +29,6 @@ import org.springframework.stereotype.Component;
 /** 按命名空间枚举 MCP 定义。只有通过校验且已装入 SDK 的完整名称才允许调用。 */
 @Component
 class ToolCatalog {
-    private static final String CHANGED_AT = "mercury.stateChangedAt";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Logger log = LoggerFactory.getLogger(ToolCatalog.class);
     private final NacosMcpOperationService nacos;
@@ -38,7 +36,7 @@ class ToolCatalog {
     private final String namespace;
     private final AiMaintainerService directory;
     private final NamingService naming;
-    private volatile Set<String> available = Set.of();
+    private volatile Map<String, ToolAsset> available = Map.of();
 
     @Autowired
     ToolCatalog(NacosMcpOperationService nacos, NacosMcpProperties properties,
@@ -63,23 +61,23 @@ class ToolCatalog {
     }
 
     boolean allows(String name) {
-        return name != null && available.contains(name);
+        return name != null && available.containsKey(name);
     }
 
-    Set<String> available() {
+    Map<String, ToolAsset> available() {
         return available;
     }
 
     synchronized void allow(ToolRef tool, boolean allow) {
-        if (available.contains(tool.gatewayName()) == allow) return;
-        var next = new HashSet<>(available);
-        if (allow) next.add(tool.gatewayName());
+        if (available.containsKey(tool.gatewayName()) == allow) return;
+        var next = new HashMap<>(available);
+        if (allow) next.put(tool.gatewayName(), asset(tool));
         else next.remove(tool.gatewayName());
-        available = Set.copyOf(next);
+        available = Map.copyOf(next);
     }
 
-    Asset asset(ToolRef tool) {
-        return new Asset(environment, namespace, tool.server(), tool.name());
+    ToolAsset asset(ToolRef tool) {
+        return new ToolAsset(environment, namespace, tool.server(), tool.name());
     }
 
     Map<ToolRef, Snapshot> discover() throws NacosException {
@@ -112,12 +110,6 @@ class ToolCatalog {
         }
         result.keySet().removeIf(tool -> conflicts.contains(tool.server()));
         return result;
-    }
-
-    Snapshot read(ToolRef tool) throws NacosException {
-        var state = readServer(tool.server()).get(tool);
-        if (state == null) throw new IllegalStateException("Unknown or conflicting tool");
-        return state;
     }
 
     private Map<ToolRef, Snapshot> readServer(String name) throws NacosException {
@@ -165,36 +157,6 @@ class ToolCatalog {
         return result;
     }
 
-    void write(ToolRef tool, Snapshot snapshot, boolean enabled) throws NacosException {
-        var server = snapshot.server();
-        var spec = server.getToolSpec();
-        var metadata = spec.getToolsMeta() == null ? new HashMap<String, McpToolMeta>()
-                : new HashMap<>(spec.getToolsMeta());
-        var oldMeta = snapshot.meta();
-        var newMeta = new McpToolMeta();
-        var context = oldMeta == null || oldMeta.getInvokeContext() == null ? new HashMap<String, String>()
-                : new HashMap<>(oldMeta.getInvokeContext());
-        if (snapshot.enabled() != enabled) {
-            context.put(CHANGED_AT, Instant.now().toString());
-        }
-        newMeta.setInvokeContext(context);
-        newMeta.setTemplates(oldMeta == null ? null : oldMeta.getTemplates());
-        newMeta.setEnabled(enabled);
-        metadata.put(tool.name(), newMeta);
-        spec.setToolsMeta(metadata);
-
-        var serviceRef = server.getRemoteServerConfig().getServiceRef();
-        var endpoint = new McpEndpointSpec();
-        endpoint.setType("REF");
-        endpoint.setData(new HashMap<>(Map.of(
-                "namespaceId", serviceRef.getNamespaceId(),
-                "groupName", serviceRef.getGroupName(),
-                "serviceName", serviceRef.getServiceName())));
-        if (!nacos.updateMcpServer(tool.server(), server, spec, endpoint)) {
-            throw new IllegalStateException("Nacos did not confirm update");
-        }
-    }
-
     record ToolRef(String server, String name) {
         boolean unambiguous() {
             String full = gatewayName();
@@ -206,7 +168,6 @@ class ToolCatalog {
         }
     }
 
-    record Asset(String environment, String namespace, String serverId, String originalToolName) {}
     record Endpoint(String ip, int port, boolean healthy) {}
 
     record Snapshot(McpServerDetailInfo server, McpTool definition, McpToolMeta meta,
@@ -216,7 +177,7 @@ class ToolCatalog {
         }
 
         boolean routable() {
-            return server.isEnabled() && enabled() && healthy();
+            return server.isEnabled() && healthy();
         }
 
         com.fasterxml.jackson.databind.JsonNode outputSchema() {
@@ -227,15 +188,6 @@ class ToolCatalog {
             } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
                 return null;
             }
-        }
-
-        boolean enabled() {
-            return meta == null || meta.isEnabled();
-        }
-
-        String changedAt() {
-            var context = meta == null ? null : meta.getInvokeContext();
-            return context == null ? null : context.get(CHANGED_AT);
         }
     }
 }

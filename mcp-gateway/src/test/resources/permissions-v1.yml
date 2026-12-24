@@ -1,0 +1,23 @@
+schemaVersion: 1
+version: 1
+servers:
+  - namespace: public
+    name: mercury-research
+    tools:
+      - name: queryResult
+        exposure: true
+        permission:
+          applications: [mercury-demo]
+          departments: [research]
+          roles: [mcp-admin]
+          users: []
+  - namespace: public
+    name: mercury-customer
+    tools:
+      - name: queryCustomer
+        exposure: true
+        permission:
+          applications: [mercury-demo]
+          departments: [customer]
+          roles: [mcp-admin]
+          users: []

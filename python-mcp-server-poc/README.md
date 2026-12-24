@@ -16,19 +16,28 @@ $python = '.\.demo-runtime\venv\Scripts\python.exe'
 ## 接入和调用
 
 1. FastMCP 在回环地址的 `/mcp` 提供无状态 Streamable HTTP。启动后读取 `list_tools()`，把输入定义、描述和输出 Schema 写入 Nacos MCP 定义。Nacos Naming SDK 通过 gRPC 登记临时实例，正常关闭时单独注销。多实例使用同一份定义，请保持代码一致。
-2. 在 Admin 的服务和工具目录刷新，确认 `mercury-python-demo` 下有两个工具。ADMIN 模式需要保存草稿并发布。为两个工具打开曝光，应用填 `mercury-demo`，角色填 `mcp-admin`，保留两个 Java 示例的原有规则。XINGYUN 模式可把下方条目加到外部 YAML 的 `servers` 并递增版本。未授权前不应看到 Python 工具。
+2. 在 Admin 的服务和工具目录刷新，确认 `mercury-python-demo` 下有两个工具。ADMIN 模式需要保存草稿并发布。将两个工具上架并打开曝光，分别增加应用为 `mercury-demo`、主体类型为 ROLE、主体标识为 `mcp-admin` 的启用规则，保留两个 Java 示例的原有规则。XINGYUN 模式可把下方条目分别合并到外部 v2 YAML 的 `assets` 和 `grants` 数组并递增版本。未授权前不应看到 Python 工具。
 3. 用 `java -jar mcp-client-demo/target/mcp-client-demo-0.1.0-SNAPSHOT.jar admin-token` 经入口调用四个工具。只调用一个可追加 `mercury-python-demo_tools_queryOrder sample-01 orderId`。查看 Python 日志的 `business service=` 行。用 `.\m1-checks.ps1 -Live` 验证三个服务、四个工具的路由，要求管理员仅对这四个工具有权限。
 
 ```yaml
-  - namespace: public
-    name: mercury-python-demo
-    tools:
-      - name: queryOrder
-        exposure: true
-        permission: {applications: [mercury-demo], departments: [], roles: [mcp-admin], users: []}
-      - name: queryResult
-        exposure: true
-        permission: {applications: [mercury-demo], departments: [], roles: [mcp-admin], users: []}
+assets:
+  - asset: {environment: local, namespace: public, serverId: mercury-python-demo, originalToolName: queryOrder}
+    published: true
+    exposure: true
+  - asset: {environment: local, namespace: public, serverId: mercury-python-demo, originalToolName: queryResult}
+    published: true
+    exposure: true
+grants:
+  - asset: {environment: local, namespace: public, serverId: mercury-python-demo, originalToolName: queryOrder}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true
+  - asset: {environment: local, namespace: public, serverId: mercury-python-demo, originalToolName: queryResult}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true
 ```
 
 | 工具 | 必填字符串 | 返回字段 |

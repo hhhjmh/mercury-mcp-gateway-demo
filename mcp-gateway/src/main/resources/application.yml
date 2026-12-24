@@ -28,7 +28,9 @@ spring:
 mercury:
   internal-key: ${MERCURY_INTERNAL_KEY}
   mcp:
+    environment: ${MERCURY_MCP_ENVIRONMENT:local}
     permission:
+      max-stale-ms: ${MERCURY_POLICY_MAX_STALE_MS:300000}
       mode: ${MERCURY_MCP_PERMISSION_MODE:XINGYUN}
       admin-url: ${MERCURY_ADMIN_URL:http://127.0.0.1:19090}
       admin-pull-key: ${MERCURY_ADMIN_PULL_KEY:}

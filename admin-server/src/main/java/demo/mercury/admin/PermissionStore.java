@@ -12,6 +12,7 @@ import java.util.Optional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import demo.mercury.permission.PermissionConfig;
 import demo.mercury.permission.PermissionConfigDocument;
+import demo.mercury.permission.ToolAsset;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -63,14 +64,30 @@ class PermissionStore {
             return version(state.publishedVersion());
         }
         var draft = decode(state.draftPayload());
-        var published = new PermissionConfig(draft.schemaVersion(), state.publishedVersion() + 1,
-                Instant.now(), draft.servers());
+        var published = draft.publish(Math.incrementExact(state.publishedVersion()), Instant.now());
         jdbc.sql("INSERT INTO permission_versions (version, published_at, payload) VALUES (?, ?, ?)")
                 .param(published.version()).param(published.publishedAt().atOffset(ZoneOffset.UTC))
                 .param(encode(published)).update();
         jdbc.sql("UPDATE permission_state SET published_version = ?, published_draft_revision = ? WHERE id = 1")
                 .param(published.version()).param(revision).update();
         return published;
+    }
+
+    /** 快捷上下架只修改当前发布版本，存在独立草稿时禁止代为发布。 */
+    @Transactional
+    public PermissionConfig lifecycle(ToolAsset asset, boolean enabled) {
+        var state = state(true);
+        if (state.draftRevision() != state.publishedDraftRevision()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Publish or revise the outstanding draft first");
+        }
+        var current = version(state.publishedVersion());
+        var entries = new java.util.ArrayList<>(current.assets());
+        var existing = entries.stream().filter(item -> item.asset().equals(asset)).findFirst()
+                .orElseThrow(() -> missing("Declare the asset in a policy draft first"));
+        if (existing.published() == enabled) return current;
+        entries.set(entries.indexOf(existing), new PermissionConfig.Publication(asset, enabled, existing.exposure()));
+        var next = new PermissionConfig(2, current.version(), null, current.expiresAt(), entries, current.grants());
+        return publish(save(next).revision());
     }
 
     PermissionConfig current() {

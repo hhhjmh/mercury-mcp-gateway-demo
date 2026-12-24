@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** ADMIN JSON 与本地 YAML 共享相同的文档结构和校验。 */
 public final class PermissionConfigDocument {
-    private static final int MAX_BYTES = 16 * 1024;
+    public static final int MAX_BYTES = 1024 * 1024;
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -38,15 +38,56 @@ public final class PermissionConfigDocument {
 
     public static PermissionConfig parse(Object input) {
         var root = map(input);
-        if (!root.keySet().equals(Set.of("schemaVersion", "version", "servers"))
-                && !root.keySet().equals(Set.of("schemaVersion", "version", "publishedAt", "servers"))) {
-            throw new IllegalArgumentException("INVALID_POLICY_FIELDS");
-        }
-        if (!(root.get("schemaVersion") instanceof Integer schema)) {
+        if (!(root.get("schemaVersion") instanceof Integer schema) || (schema != 1 && schema != 2)) {
             throw new IllegalArgumentException("UNSUPPORTED_SCHEMA");
         }
-        var servers = list(root.get("servers")).stream().map(item -> server(map(item))).toList();
-        return new PermissionConfig(schema, version(root.get("version")), timestamp(root), servers);
+        if (schema == 1) {
+            optionalFields(root, Set.of("schemaVersion", "version", "servers"), Set.of("publishedAt"));
+            var servers = list(root.get("servers")).stream().map(item -> server(map(item))).toList();
+            return PermissionConfig.migrate(version(root.get("version")), timestamp(root, "publishedAt"), servers);
+        }
+        optionalFields(root, Set.of("schemaVersion", "version", "assets", "grants"), Set.of("publishedAt", "expiresAt"));
+        return new PermissionConfig(schema, version(root.get("version")), timestamp(root, "publishedAt"),
+                timestamp(root, "expiresAt"), list(root.get("assets")).stream().map(item -> publication(map(item))).toList(),
+                list(root.get("grants")).stream().map(item -> grant(map(item))).toList());
+    }
+
+    private static PermissionConfig.Publication publication(Map<?, ?> entry) {
+        fields(entry, Set.of("asset", "published", "exposure"));
+        return new PermissionConfig.Publication(asset(map(entry.get("asset"))),
+                bool(entry.get("published")), bool(entry.get("exposure")));
+    }
+
+    private static ToolAsset asset(Map<?, ?> item) {
+        fields(item, Set.of("environment", "namespace", "serverId", "originalToolName"));
+        return new ToolAsset(string(item.get("environment")), string(item.get("namespace")),
+                string(item.get("serverId")), string(item.get("originalToolName")));
+    }
+
+    private static Grant grant(Map<?, ?> entry) {
+        optionalFields(entry, Set.of("asset", "application", "subjectType", "subjectId", "enabled"),
+                Set.of("validFrom", "validUntil"));
+        Grant.SubjectType type;
+        try {
+            type = Grant.SubjectType.valueOf(string(entry.get("subjectType")));
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException("INVALID_SUBJECT_TYPE");
+        }
+        return new Grant(asset(map(entry.get("asset"))), string(entry.get("application")), type,
+                string(entry.get("subjectId")), timestamp(entry, "validFrom"), timestamp(entry, "validUntil"),
+                bool(entry.get("enabled")));
+    }
+
+    private static boolean bool(Object input) {
+        if (input instanceof Boolean value) return value;
+        throw new IllegalArgumentException("INVALID_BOOLEAN");
+    }
+
+    private static void optionalFields(Map<?, ?> value, Set<String> required, Set<String> optional) {
+        if (!value.keySet().containsAll(required)
+                || value.keySet().stream().anyMatch(key -> !required.contains(key) && !optional.contains(key))) {
+            throw new IllegalArgumentException("INVALID_POLICY_FIELDS");
+        }
     }
 
     private static ServerPermissionConfig server(Map<?, ?> server) {
@@ -74,11 +115,11 @@ public final class PermissionConfigDocument {
         throw new IllegalArgumentException("INVALID_VERSION");
     }
 
-    private static Instant timestamp(Map<?, ?> root) {
+    private static Instant timestamp(Map<?, ?> root, String key) {
         try {
-            return root.containsKey("publishedAt") ? Instant.parse(string(root.get("publishedAt"))) : null;
+            return root.containsKey(key) ? Instant.parse(string(root.get(key))) : null;
         } catch (DateTimeParseException exception) {
-            throw new IllegalArgumentException("INVALID_PUBLISHED_AT");
+            throw new IllegalArgumentException("INVALID_TIMESTAMP");
         }
     }
 

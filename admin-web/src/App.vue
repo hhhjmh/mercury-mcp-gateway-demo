@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { api, subjects, type GatewayStatus, type Policy, type Rules, type Server, type Subject, type Tool, type ToolRule, type Version } from './api'
+import { api, type Asset, type GatewayStatus, type Grant, type Policy, type Server, type Tool, type Version } from './api'
 
 const pages = [
-  { id: 'catalog', label: 'Server / Tool 管理', mark: '▤', description: '查看 Nacos 服务目录与工具运行状态，管理工具上下架和暴露范围。' },
+  { id: 'catalog', label: 'Server / Tool 管理', mark: '▤', description: '上下架和曝光修改写入草稿，保存并发布后由 ADMIN 模式加载。' },
   { id: 'permissions', label: 'Tool 权限管理', mark: '◇', description: '按服务配置工具授权，保存草稿并发布到 Gateway。' },
   { id: 'settings', label: '系统设置', mark: '⚙', description: '核对 Gateway 运行模式、已发布版本和配置同步状态。' },
 ] as const
@@ -24,10 +24,8 @@ const servers = ref<Server[]>([])
 const server = ref<Server | null>(null)
 const tools = ref<Tool[]>([])
 const selectedTool = ref('')
-const editorText = ref<Record<string, string>>({})
-const editorField = (field: Subject) => [server.value?.id, selectedTool.value, field].join('/')
 const current = ref<Policy | null>(null)
-const draft = ref<Policy>({ schemaVersion: 1, version: 1, servers: [] })
+const draft = ref<Policy>({ schemaVersion: 2, version: 1, assets: [], grants: [] })
 const revision = ref<number | null>(null)
 const dirty = ref(false)
 const versions = ref<Version[]>([])
@@ -36,31 +34,44 @@ const health = ref<GatewayStatus | null>(null)
 const targetMode = ref<'ADMIN' | 'XINGYUN'>('ADMIN')
 const resetMode = () => { if (health.value) targetMode.value = health.value.mode }
 const actionsDisabled = computed(() => working.value || busy.value)
-const editorTools = computed(() => {
-  const selected = server.value
-  if (!selected) return []
-  const configured = draft.value.servers.find(rule => rule.name === selected.name && rule.namespace === selected.namespace)
-  return [...new Set([...tools.value.map(tool => tool.name), ...(configured?.tools.map(tool => tool.name) ?? [])])]
-})
-const editor = computed(() => server.value ? findRule(draft.value, server.value, selectedTool.value) : undefined)
-const fields: Record<Subject, string> = { applications: '应用', departments: '部门', roles: '角色', users: '用户' }
+const editorTools = computed(() => tools.value.map(tool => tool.name))
+const activeAsset = computed(() => tools.value.find(tool => tool.name === selectedTool.value)?.gateway?.asset)
+const grants = computed(() => draft.value.grants.filter(rule => sameAsset(rule.asset, activeAsset.value)))
 const configText = computed(() => 'mercury:\n  mcp:\n    permission:\n      mode: ' + targetMode.value + '\n')
 const versionLabel = (version?: number) => version ? 'v' + version : '—'
 const formatTime = (time: string) => new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(time))
 const message = (error: unknown) => error instanceof Error ? error.message : '操作失败'
-const newRules = (): Rules => ({ applications: [], departments: [], roles: [], users: [] })
 let selection = 0
 
-function findRule(policy: Policy | null, active: Server, name: string) {
-  return policy?.servers.find(entry => entry.name === active.name && entry.namespace === active.namespace)
-    ?.tools.find(tool => tool.name === name)
+function sameAsset(a: Asset, b?: Asset) {
+  return b && a.environment === b.environment && a.namespace === b.namespace &&
+    a.serverId === b.serverId && a.originalToolName === b.originalToolName
 }
-function getRule(active: Server, name: string): ToolRule {
-  let entry = draft.value.servers.find(rule => rule.name === active.name && rule.namespace === active.namespace)
-  if (!entry) { entry = { namespace: active.namespace, name: active.name, tools: [] }; draft.value.servers.push(entry) }
-  let tool = entry.tools.find(rule => rule.name === name)
-  if (!tool) { tool = { name, exposure: false, permission: newRules() }; entry.tools.push(tool) }
-  return tool
+function publication(asset?: Asset) {
+  return draft.value.assets.find(entry => sameAsset(entry.asset, asset))
+}
+function declare(asset: Asset) {
+  if (!publication(asset)) draft.value.assets.push({ asset, published: false, exposure: false })
+  dirty.value = true
+  return publication(asset)!
+}
+function toggle(asset: Asset, field: 'published' | 'exposure') {
+  const entry = declare(asset)
+  entry[field] = !entry[field]
+}
+function addGrant() {
+  const asset = activeAsset.value
+  if (!asset) return
+  declare(asset)
+  draft.value.grants.push({ asset, application: '', subjectType: 'USER', subjectId: '', enabled: true })
+}
+function removeGrant(grant: Grant) {
+  draft.value.grants = draft.value.grants.filter(rule => rule !== grant)
+  dirty.value = true
+}
+function changeTime(grant: Grant, field: 'validFrom' | 'validUntil', event: Event) {
+  grant[field] = (event.target as HTMLInputElement).value.trim() || undefined
+  dirty.value = true
 }
 function selectPage(page: Page) {
   selectedPage.value = page
@@ -96,9 +107,8 @@ async function loadPolicy() {
   current.value = published
   versions.value = history
   revision.value = saved?.revision ?? null
-  draft.value = saved?.config ?? (published ? structuredClone(JSON.parse(JSON.stringify(published))) : { schemaVersion: 1, version: 1, servers: [] })
+  draft.value = saved?.config ?? (published ? structuredClone(JSON.parse(JSON.stringify(published))) : { schemaVersion: 2, version: 1, assets: [], grants: [] })
   dirty.value = false
-  editorText.value = {}
 }
 async function connect() {
   const token = tokenInput.value.trim()
@@ -122,24 +132,11 @@ async function action(run: () => Promise<void>) {
   working.value = true; notice.value = ''; alert.value = ''
   try { await run() } catch (error) { alert.value = message(error) } finally { working.value = false }
 }
-function exposure(name: string) {
-  if (!server.value) return
-  const tool = getRule(server.value, name)
-  tool.exposure = !tool.exposure
-  dirty.value = true
-}
 function edit(name: string) { selectedTool.value = name; selectPage('permissions') }
-function setSubjects(field: Subject, event: Event) {
-  if (!server.value || !selectedTool.value) return
-  const text = (event.target as HTMLTextAreaElement).value
-  editorText.value[editorField(field)] = text
-  getRule(server.value, selectedTool.value).permission[field] = [...new Set(text.split(/[\s,，]+/).filter(Boolean))]
-  dirty.value = true
-}
 function save() {
   void action(async () => {
     const saved = await client().save(draft.value)
-    revision.value = saved.revision; draft.value = saved.config; dirty.value = false; editorText.value = {}
+    revision.value = saved.revision; draft.value = saved.config; dirty.value = false
     notice.value = '草稿已保存，发布后才会更新权限。'
   })
 }
@@ -150,17 +147,7 @@ function publish() {
     const published = await client().publish(candidate)
     current.value = published
     notice.value = '已发布 ' + versionLabel(published.version) + '，等待 Gateway 同步。'
-    await Promise.all([client().versions().then(result => { versions.value = result }), loadHealth()])
-  })
-}
-function lifecycle(tool: Tool) {
-  const active = server.value
-  if (!active || !tool.gateway) return
-  const enabled = !tool.gateway.nacosEnabled
-  void action(async () => {
-    await client().lifecycle(active.id, tool.name, enabled)
-    notice.value = tool.name + (enabled ? ' 已上架。' : ' 已下架。')
-    if (server.value?.id === active.id) await selectServer(active)
+    await Promise.all([client().versions().then(result => { versions.value = result }), loadHealth(), selectServer(server.value)])
   })
 }
 function showVersion(version: number) { void action(async () => { history.value = await client().version(version) }) }
@@ -233,31 +220,35 @@ const syncText = computed(() => {
                 </div>
                 <p v-if="catalogError" class="banner error inline" role="alert">{{ catalogError }}</p>
                 <div v-if="selectedPage === 'catalog' && tools.length" class="table-wrap">
-                  <table><thead><tr><th>工具</th><th>生命周期</th><th>已发布暴露</th><th>草稿暴露</th><th>操作</th></tr></thead>
+                  <table><thead><tr><th>工具</th><th>Gateway 当前状态</th><th>草稿发布</th><th>草稿曝光</th><th>操作</th></tr></thead>
                     <tbody><tr v-for="tool in tools" :key="tool.name">
                       <td><strong class="code">{{ tool.name }}</strong><small v-if="tool.description">{{ tool.description }}</small></td>
-                      <td><span class="chip" :class="(tool.gateway?.nacosEnabled ?? tool.enabled) ? 'green' : 'grey'">{{ (tool.gateway?.nacosEnabled ?? tool.enabled) ? '已上架' : '已下架' }}</span>
-                        <small v-if="tool.gateway && !tool.gateway.inSync">待 Gateway 同步</small>
-                        <small v-if="!tool.gateway">Gateway 状态未确认</small></td>
-                      <td><span class="chip" :class="server && findRule(current, server, tool.name)?.exposure ? 'blue' : 'grey'">{{ server && findRule(current, server, tool.name)?.exposure ? '暴露' : '隐藏' }}</span></td>
-                      <td>{{ server && findRule(draft, server, tool.name)?.exposure ? '暴露' : '隐藏' }}</td>
-                      <td><div class="row-actions"><button class="quiet" :disabled="actionsDisabled || !tool.gateway" @click="lifecycle(tool)">{{ (tool.gateway?.nacosEnabled ?? tool.enabled) ? '下架' : '上架' }}</button>
-                        <button class="quiet" :disabled="actionsDisabled" @click="exposure(tool.name)">{{ server && findRule(draft, server, tool.name)?.exposure ? '隐藏' : '暴露' }}</button>
+                      <td v-if="tool.gateway">{{ tool.gateway.published ? '已上架' : '未上架' }}
+                        <small>{{ tool.gateway.healthy ? '有健康实例' : '无健康实例' }} · v{{ tool.gateway.policyVersion }}</small></td>
+                      <td v-else>未确认</td>
+                      <td>{{ publication(tool.gateway?.asset)?.published ? '上架' : '下架' }}</td>
+                      <td>{{ publication(tool.gateway?.asset)?.exposure ? '暴露' : '隐藏' }}</td>
+                      <td><div v-if="tool.gateway" class="row-actions">
+                        <button class="quiet" :disabled="actionsDisabled" @click="toggle(tool.gateway.asset, 'published')">{{ publication(tool.gateway.asset)?.published ? '下架' : '上架' }}</button>
+                        <button class="quiet" :disabled="actionsDisabled" @click="toggle(tool.gateway.asset, 'exposure')">{{ publication(tool.gateway.asset)?.exposure ? '隐藏' : '暴露' }}</button>
                         <button class="quiet" :disabled="actionsDisabled" @click="edit(tool.name)">编辑权限</button></div></td>
-                    </tr></tbody>
-                  </table>
+                    </tr></tbody></table>
                 </div>
                 <p v-else-if="selectedPage === 'catalog'" class="empty">{{ server ? '暂无工具' : '选择一个 MCP Server 查看工具。' }}</p>
 
                 <div v-if="selectedPage === 'permissions' && editorTools.length" class="editor">
                   <label>Tool<select v-model="selectedTool" :disabled="actionsDisabled"><option v-for="item in editorTools" :key="item">{{ item }}</option></select></label>
-                  <div class="form-grid">
-                    <label v-for="field in subjects" :key="field">{{ fields[field] }} <span class="field-key">{{ field }}</span>
-                      <textarea :key="selectedTool + field" :value="editorText[editorField(field)] ?? editor?.permission[field].join(', ') ?? ''" rows="2"
-                        :disabled="actionsDisabled" @input="setSubjects(field, $event)"></textarea>
-                    </label>
-                  </div>
-                  <p class="help">每项可用逗号或空格分隔。配置内容仅用于本地 Demo。</p>
+                  <p class="help">每行独立绑定一个应用和一个主体。纯应用规则的主体标识须与应用相同。时间使用 UTC，例如 2027-01-01T00:00:00Z，留空表示不限制。</p>
+                  <fieldset v-for="(grant, index) in grants" :key="index" :disabled="actionsDisabled" class="form-grid" @input="dirty = true" @change="dirty = true">
+                    <label>应用<input v-model.trim="grant.application"></label>
+                    <label>主体类型<select v-model="grant.subjectType"><option value="USER">用户</option><option value="DEPARTMENT">部门</option><option value="ROLE">角色</option><option value="APPLICATION">纯应用</option></select></label>
+                    <label>主体标识<input v-model.trim="grant.subjectId"></label>
+                    <label>生效时间<input :value="grant.validFrom" @input="changeTime(grant, 'validFrom', $event)"></label>
+                    <label>到期时间<input :value="grant.validUntil" @input="changeTime(grant, 'validUntil', $event)"></label>
+                    <label><input type="checkbox" v-model="grant.enabled">启用</label>
+                    <button class="quiet" @click="removeGrant(grant)">删除规则</button>
+                  </fieldset>
+                  <button :disabled="actionsDisabled || !activeAsset" @click="addGrant">增加授权</button>
                 </div>
                 <p v-else-if="selectedPage === 'permissions'" class="empty">选择一个服务及其工具编辑权限。</p>
                 <div class="panel-foot"><span>已发布 {{ versionLabel(current?.version) }}</span><div class="row-actions">

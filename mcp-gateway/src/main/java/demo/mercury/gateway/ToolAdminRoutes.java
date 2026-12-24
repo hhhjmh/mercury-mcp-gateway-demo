@@ -24,10 +24,8 @@ class ToolAdminRoutes {
                 .GET(ROOT, request -> ServerResponse.ok().body(admin.list()))
                 .GET(ROOT + "/{toolName}/status",
                         request -> ServerResponse.ok().body(admin.status(request.pathVariable("toolName"))))
-                .POST(ROOT + "/{toolName}/disable",
-                        request -> ServerResponse.ok().body(admin.change(request.pathVariable("toolName"), false, "admin")))
-                .POST(ROOT + "/{toolName}/enable",
-                        request -> ServerResponse.ok().body(admin.change(request.pathVariable("toolName"), true, "admin")))
+                .POST(ROOT + "/{toolName}/disable", request -> readOnly())
+                .POST(ROOT + "/{toolName}/enable", request -> readOnly())
                 .build()
                 .filter((request, next) -> {
                     String actor = identities.verified(request);
@@ -43,5 +41,10 @@ class ToolAdminRoutes {
                         return ServerResponse.status(exception.getStatusCode()).body(Map.of("error", exception.getReason()));
                     }
                 });
+    }
+
+    private ServerResponse readOnly() {
+        return ServerResponse.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(Map.of("error", "USE_ADMIN_OR_LOCAL_POLICY"));
     }
 }
