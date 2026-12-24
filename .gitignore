@@ -16,5 +16,14 @@ nacos-server-3.1.0.zip
 __pycache__/
 .pytest_cache/
 *.egg-info/
+.venv/
+.ruff_cache/
+.venv-install/
+/mercury-mcp-server-python-starter/build/
+/examples/order-mcp-server-python/build/
+/python-mcp-server-poc/build/
+/mercury-mcp-server-python-starter/dist/
+/examples/order-mcp-server-python/dist/
+/python-mcp-server-poc/dist/
 *.mv.db
 *.trace.db

@@ -1,0 +1,141 @@
+"""M4-03 isolated adapter fixtures, no Nacos process. NOT_RUN until M7."""
+
+import asyncio
+import copy
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import httpx
+import pytest
+from order_server import create_server
+
+from mercury_mcp import registry
+
+
+def test_create_race_and_read_only_reuse():
+    async def run():
+        server = create_server()
+        cfg = server.config
+        tools = await server.list_tools()
+        record = dict(
+            name=cfg.name,
+            namespaceId=cfg.namespace,
+            versionDetail={"version": cfg.version},
+            protocol="mcp-streamable",
+            frontProtocol="mcp-streamable",
+            remoteServerConfig={
+                "exportPath": cfg.endpoint,
+                "serviceRef": {
+                    "namespaceId": cfg.namespace,
+                    "groupName": cfg.group,
+                    "serviceName": cfg.service,
+                },
+            },
+            toolSpec=registry.specification(tools),
+        )
+        entry = record["toolSpec"]["toolsMeta"]["queryOrder"]
+        entry.update(enabled=False)
+        entry["invokeContext"]["stamp"] = "v1"
+        original = copy.deepcopy(record)
+        requests = []
+
+        def handle(req):
+            requests.append(req.method)
+            if len(requests) == 1:
+                return httpx.Response(404)
+            if req.method == "POST":
+                return httpx.Response(409)
+            assert req.method == "GET"
+            return httpx.Response(200, json={"code": 0, "data": record})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            await registry.publish(client, cfg, tools)
+            assert requests == ["GET", "POST", "GET"]
+            await registry.publish(client, cfg, list(reversed(tools)))
+            assert requests[-1] == "GET" and record == original
+            for key in ("input", "output", "reference", "version", "duplicate"):
+                record = copy.deepcopy(original)
+                if key == "input":
+                    record["toolSpec"]["tools"][0]["inputSchema"]["required"] = []
+                elif key == "output":
+                    record["toolSpec"]["toolsMeta"]["queryOrder"]["invokeContext"][registry.OUTPUT] = (
+                        json.dumps({})
+                    )
+                elif key == "version":
+                    record["versionDetail"]["version"] = "2.0.0"
+                elif key == "reference":
+                    record["remoteServerConfig"]["serviceRef"]["namespaceId"] = "foreign"
+                else:
+                    record["toolSpec"]["tools"].append(record["toolSpec"]["tools"][0])
+                with pytest.raises(ValueError):
+                    await registry.publish(client, cfg, tools)
+            assert requests.count("POST") == 1 and set(requests) == {"GET", "POST"}
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("failure", ["publish", "start", "register", "deregister", None])
+def test_cleanup_and_idempotency(monkeypatch, failure):
+    async def run():
+        app = create_server()
+        tools = await app.list_tools()
+        reg = registry.Registration(app.config)
+        publish = AsyncMock()
+        proxy = SimpleNamespace(
+            start=AsyncMock(),
+            close_client=AsyncMock(),
+            rpc_client=object(),
+            redo_service=SimpleNamespace(
+                on_disconnect=AsyncMock(), start_redo_task=AsyncMock(), close_client=AsyncMock()
+            ),
+        )
+        naming = SimpleNamespace(
+            grpc_client_proxy=proxy,
+            service_info_updater=Mock(),
+            register_instance=AsyncMock(return_value=True),
+            deregister_instance=AsyncMock(return_value=True),
+        )
+        factory = Mock(return_value=naming)
+        monkeypatch.setattr(registry, "publish", publish)
+        monkeypatch.setattr(registry, "_naming", factory)
+        if failure:
+            operation = {
+                "publish": publish,
+                "start": proxy.start,
+                "register": naming.register_instance,
+                "deregister": naming.deregister_instance,
+            }[failure]
+            operation.side_effect = RuntimeError("unavailable")
+        if failure in ("publish", "start", "register"):
+            with pytest.raises(RuntimeError):
+                await reg.start(tools)
+            naming.deregister_instance.assert_not_called()
+        else:
+            await asyncio.gather(reg.start(tools), reg.start(tools))
+            naming.register_instance.assert_awaited_once()
+            if failure:
+                with pytest.raises(RuntimeError):
+                    await reg.close()
+            else:
+                await reg.close()
+            naming.deregister_instance.assert_awaited_once()
+            for operation in (naming.register_instance, naming.deregister_instance):
+                item = operation.await_args.args[0]
+                assert (item.service_name, item.group_name, item.ip, item.port) == (
+                    app.config.service,
+                    app.config.group,
+                    app.config.ip,
+                    app.config.port,
+                )
+        await reg.close()
+        publish.assert_awaited_once()
+        if failure == "publish":
+            factory.assert_not_called()
+        else:
+            proxy.close_client.assert_awaited_once()
+            proxy.redo_service.close_client.assert_awaited_once()
+            naming.service_info_updater.stop.assert_called_once()
+        assert not [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
+
+    asyncio.run(run())

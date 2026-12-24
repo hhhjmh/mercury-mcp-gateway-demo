@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools==75.8.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "example-order-mcp-server"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = ["mercury-mcp-server==0.1.0", "pydantic==2.14.4"]
+
+[project.scripts]
+mercury-orders-python = "order_server:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["order_server"]

@@ -8,8 +8,29 @@ Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用四�
 | `mcp-gateway` | 19000 | 从 Nacos 动态同步目录，复用官方 Gateway 注册和调用，Mercury 校验身份及权限 |
 | `research-mcp-server` | 8081 | `queryResult(taskId)`，启动时通过官方 Registry 注册 |
 | `customer-mcp-server` | 8082 | `queryCustomer(customerId)`，启动时通过官方 Registry 注册 |
-| `python-mcp-server-poc` | 18084 | 可选 FastMCP 服务，含 queryOrder、queryResult |
+| `python-mcp-server-poc` | 18084 | Python Starter 消费方，含 queryOrder、queryResult |
 | `mcp-client-demo` | — | 官方 Java SDK 通过入口初始化会话、列工具并调用 |
+
+## M4
+
+[Python Starter](mercury-mcp-server-python-starter/README.md) 以 Wheel 交付。业务团队可复制[独立订单工程](examples/order-mcp-server-python/README.md)，使用 Python 3.10.9，配置名称、监听端口和 Nacos 地址，通过装饰器声明工具。服务 mercury-orders-python 使用 18088，第二实例 18089。原 [Python POC](python-mcp-server-poc/README.md) 保留 18084/18085 和原工具名。两个示例的安装步骤均使用已构建的 Wheel。
+
+M4 开发完成待评审，所有功能用例均为 **NOT_RUN**。仅执行构建、依赖、安装、导入及静态检查。Java 和 Python 使用相同的[公共契约](docs/V2.0_SERVER_CONTRACT.md)。受保护工具默认拒绝。M5 将处理可信身份传递、错误状态转发和日志脱敏。接入真实数据前须解决 [M3-P1-02](docs/V2.0_ISSUES.md)。
+
+### M7 执行 M4 用例
+
+1. 组件及模拟层使用 `.\m4-checks.ps1`。脚本在 `.demo-runtime/m4-<随机标识>` 创建干净的构建和安装环境，打包三个 Wheel，安装制品并检查依赖。pytest 从独立目录加载 Starter、订单示例及 POC，不使用 editable 安装。未选择的真实层会跳过。
+2. 真实层须使用隔离全新 Nacos 3.1.0、默认 public、127.0.0.1:8848。按下方手动启动说明配置同一内部密钥，启动 XINGYUN Gateway 及入口。在 Gateway 进程设置 `$env:MERCURY_PERMISSIONS_FILE=(Resolve-Path mercury-mcp-server-python-starter/tests/m4-permissions.yml).Path`。该专用策略只用于隔离验收，不要合并到历史策略。代理环境加入本机 gRPC 例外。
+3. 按 Java 示例说明构建订单 JAR，一个终端正常启动，另一个终端本机模拟。以下各行分别在独立终端执行。保留 18088、18089 给测试子进程。
+
+```powershell
+java -jar examples/order-mcp-server/target/order-mcp-server-1.0.0.jar
+java -jar examples/order-mcp-server/target/order-mcp-server-1.0.0.jar --server.port=18090 --spring.profiles.active=local-simulation --spring.ai.alibaba.mcp.nacos.register.enabled=false
+.\m4-checks.ps1 -Live
+```
+
+4. `-Live` 在示例目录外的独立临时目录内启动已安装的订单模块，核对 Java/Python 同名路由、直连与转发、真实注册与重启、多实例、异常终止和退出。M3-P1-01 用例独立断言 isError，保留失败证据，不得按文本或已知风险豁免。核对 Gateway 的最终审计及各进程脱敏日志。完整故障轮使用 `.\m4-checks.ps1 -Live -Outage`，在控制台分别提示时由环境负责人停止、恢复同一隔离 Nacos，两个观察窗口各 180 秒。脚本不会终止外部 Nacos、Java 或网关进程。未执行故障轮则该项仍为 NOT_RUN。验收后正常关闭专用服务，保存日志与退出码。
+5. M4-01 检查独立安装和服务接入，M4-02 检查工具语义、标志、上下文、业务执行数和日志，M4-03 检查注册冲突、清理、恢复及唯一性。详见[路线图](docs/V2.0_ROADMAP.md)。
 
 ## V2.0 M3 Java 业务服务接入
 
@@ -20,7 +41,7 @@ mvn -pl mercury-mcp-server-spring-boot-starter -am -DskipTests install
 mvn -f examples/order-mcp-server/pom.xml -DskipTests package
 ```
 
-工具注册只创建技术定义和实例。业务发布、曝光、主体授权仍由 ADMIN 或 XINGYUN 管理。带真实业务数据的工具还需实现可信来源和数据权限两个 Bean。两个历史 Java 工具仅演示合成数据，显式使用 `@PublicTool`，请限制业务端口的网络访问。参照 [Java/Python 契约](docs/V2.0_SERVER_CONTRACT.md)和 [M7 检查步骤](mercury-mcp-server-spring-boot-starter/README.md#m7)。M3 待架构评审，测试均为 NOT_RUN。
+工具注册只创建技术定义和实例。业务发布、曝光、主体授权仍由 ADMIN 或 XINGYUN 管理。带真实业务数据的工具还需实现可信来源和数据权限两个 Bean。两个历史 Java 工具仅演示合成数据，显式使用 `@PublicTool`，请限制业务端口的网络访问。参照 [Java/Python 契约](docs/V2.0_SERVER_CONTRACT.md)和 [M7 检查步骤](mercury-mcp-server-spring-boot-starter/README.md#m7)。M3 架构有条件通过，测试均为 NOT_RUN。
 
 ## V2.0 M2 业务发布与授权
 

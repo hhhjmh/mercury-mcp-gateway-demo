@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools==75.8.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mercury-mcp-server"
+version = "0.1.0"
+description = "Mercury MCP Server Starter for Python"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp==1.30.0",
+    "pydantic==2.14.4",
+    "jsonschema==4.26.0",
+    "uvicorn==0.54.0",
+    "starlette==1.7.0",
+    "httpx==0.29.0",
+    "nacos-sdk-python==3.0.4",
+    "grpcio==1.86.1",
+    "a2a-sdk==0.3.25",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0"]
+dev = ["build==1.2.2.post1", "ruff==0.11.12"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 104
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: isolated M7 integration fixture required"]

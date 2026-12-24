@@ -1,0 +1,37 @@
+# M7 isolated XINGYUN fixture only
+schemaVersion: 2
+version: 1
+assets:
+  - asset: {environment: local, namespace: public, serverId: mercury-orders, originalToolName: describeStatus}
+    published: true
+    exposure: true
+  - asset: {environment: local, namespace: public, serverId: mercury-orders, originalToolName: queryOrder}
+    published: true
+    exposure: true
+  - asset: {environment: local, namespace: public, serverId: mercury-orders-python, originalToolName: describeStatus}
+    published: true
+    exposure: true
+  - asset: {environment: local, namespace: public, serverId: mercury-orders-python, originalToolName: queryOrder}
+    published: true
+    exposure: true
+grants:
+  - asset: {environment: local, namespace: public, serverId: mercury-orders, originalToolName: describeStatus}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true
+  - asset: {environment: local, namespace: public, serverId: mercury-orders, originalToolName: queryOrder}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true
+  - asset: {environment: local, namespace: public, serverId: mercury-orders-python, originalToolName: describeStatus}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true
+  - asset: {environment: local, namespace: public, serverId: mercury-orders-python, originalToolName: queryOrder}
+    application: mercury-demo
+    subjectType: ROLE
+    subjectId: mcp-admin
+    enabled: true
