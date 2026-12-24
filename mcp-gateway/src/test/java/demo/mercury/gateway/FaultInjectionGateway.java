@@ -20,9 +20,9 @@ public final class FaultInjectionGateway {
     static class Faults {
         @Bean
         @Primary
-        GatewayToolRegistry faultRegistry(McpSyncServer server, ToolCatalog catalog,
+        GatewayToolRegistry faultRegistry(McpSyncServer server, ToolCatalog catalog, DownstreamCalls calls,
                 @Value("${mercury.test-fault-dir}") Path flags) {
-            return new GatewayToolRegistry(server, catalog) {
+            return new GatewayToolRegistry(server, catalog, calls) {
                 @Override
                 synchronized void apply(ToolCatalog.ToolRef tool, ToolCatalog.Snapshot state) {
                     if (DemoTools.RESEARCH.equals(tool) && Files.exists(flags.resolve("registry-write"))) {

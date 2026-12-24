@@ -5,8 +5,7 @@ import java.util.Map;
 
 import com.alibaba.cloud.ai.mcp.gateway.core.McpGatewayToolDefinition;
 import com.alibaba.cloud.ai.mcp.gateway.core.McpGatewayToolManager;
-import com.alibaba.cloud.ai.mcp.gateway.nacos.definition.NacosMcpGatewayToolDefinition;
-import com.alibaba.cloud.ai.mcp.gateway.nacos.provider.NacosMcpSyncGatewayToolsProvider;
+import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 
 import io.modelcontextprotocol.server.McpSyncServer;
 import org.springframework.stereotype.Component;
@@ -16,12 +15,12 @@ import org.springframework.stereotype.Component;
 class GatewayToolRegistry implements McpGatewayToolManager {
     private final McpSyncServer server;
     private final ToolCatalog catalog;
-    private final NacosMcpSyncGatewayToolsProvider delegate;
+    private final DownstreamCalls calls;
 
-    GatewayToolRegistry(McpSyncServer server, ToolCatalog catalog) {
+    GatewayToolRegistry(McpSyncServer server, ToolCatalog catalog, DownstreamCalls calls) {
         this.server = server;
         this.catalog = catalog;
-        this.delegate = new NacosMcpSyncGatewayToolsProvider(server);
+        this.calls = calls;
     }
 
     private final Map<ToolCatalog.ToolRef, String> installed = new HashMap<>();
@@ -60,17 +59,13 @@ class GatewayToolRegistry implements McpGatewayToolManager {
             return;
         }
         catalog.allow(tool, false);
-        if (present) delegate.removeTool(tool.gatewayName());
+        if (present) server.removeTool(tool.gatewayName());
         installed.remove(tool);
         if (enabled) {
-            delegate.addTool(NacosMcpGatewayToolDefinition.builder()
-                    .name(tool.gatewayName())
-                    .description(state.definition().getDescription())
-                    .inputSchema(state.definition().getInputSchema())
-                    .protocol(state.server().getProtocol())
-                    .remoteServerConfig(state.server().getRemoteServerConfig())
-                    .toolsMeta(state.meta())
-                    .build());
+            var definition = GatewayResults.definition(tool, state);
+            server.addTool(SyncToolSpecification.builder().tool(definition)
+                    .callHandler((exchange, request) -> calls.invoke(state, catalog.asset(tool),
+                            definition.outputSchema(), exchange, request)).build());
         }
         if (contains(tool) != enabled) throw new IllegalStateException("Gateway registry did not converge");
         if (enabled) {

@@ -184,7 +184,9 @@ class ToolCatalog {
             var context = meta == null ? null : meta.getInvokeContext();
             if (context == null || !context.containsKey("mercury.outputSchema")) return null;
             try {
-                return JSON.readTree(context.get("mercury.outputSchema"));
+                return JSON.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                        .with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                        .readTree(context.get("mercury.outputSchema"));
             } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
                 return null;
             }

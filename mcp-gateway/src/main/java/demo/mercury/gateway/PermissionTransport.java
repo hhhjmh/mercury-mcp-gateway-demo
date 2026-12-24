@@ -182,15 +182,10 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
                 if (tool == null) {
                     log.info("mcp audit identity={} application={} operation=tools/list outcome=failed policyVersion={}", auditUser(identity), auditApp(identity), snapshot.version());
                 } else {
-                    boolean failed = !(response.result() instanceof McpSchema.CallToolResult);
-                    if (response.result() instanceof McpSchema.CallToolResult result) {
-                        // Alibaba 1.1.2.3 会将部分下游异常转换为普通文本。
-                        failed |= Boolean.TRUE.equals(result.isError()) || result.content().stream().anyMatch(
-                                entry -> entry instanceof McpSchema.TextContent text
-                                        && (text.text().startsWith("Error:") || text.text().startsWith("\"Error:")));
-                    }
+                    var outcome = response.result() instanceof McpSchema.CallToolResult result
+                            ? GatewayResults.outcome(result) : GatewayResults.Outcome.PROTOCOL_ERROR;
                     log.info("mcp audit identity={} application={} operation=tools/call tool={} outcome={} policyVersion={}",
-                            auditUser(identity), auditApp(identity), tool, failed ? "failed" : "success", snapshot.version());
+                            auditUser(identity), auditApp(identity), tool, outcome, snapshot.version());
                 }
             }
             return message;
