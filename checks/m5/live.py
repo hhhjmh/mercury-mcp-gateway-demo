@@ -18,6 +18,7 @@ from uuid import uuid4
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 import httpx
+import identity_matrix as im
 
 from identity_matrix import CANARY, TOOLS, check_error, check_public, denied, matrix, session, wait_list
 
@@ -71,6 +72,7 @@ def child(work, label, port, command, env):
         )
     }
     clean.update(env, no_grpc_proxy="127.0.0.1,localhost", PYTHONUTF8="1")
+    clean["USERPROFILE"] = str(work)
     with (work / f"{label}.log").open("wb") as log:
         proc = subprocess.Popen(
             command, cwd=work, env=clean, stdout=log, stderr=subprocess.STDOUT, creationflags=HIDDEN
@@ -80,6 +82,9 @@ def child(work, label, port, command, env):
             while time.monotonic() < end and proc.poll() is None and not occupied(port):
                 time.sleep(0.25)
             assert proc.poll() is None and occupied(port), f"{label} unavailable"
+            im.OBS.append(
+                dict(event="listen", label=label, pid=proc.pid, port=port, observed=time.time())
+            )
             yield proc
         finally:
             if proc.poll() is None:
@@ -205,6 +210,20 @@ def verify_logs(work, evidence, private):
         if re.search(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", text):
             raise AssertionError(f"JWT in {log.name}")
         app[log.name] = text.splitlines()
+    direct = [
+        fields(line)
+        for f in ("direct-java.log", "direct-python.log")
+        for line in app[f]
+        if "mcp requestId=" in line
+    ]
+    observed = [r for r in im.OBS if r["event"] == "direct"]
+    assert len(direct) == len(observed)
+    for row in observed:
+        (record,) = [r for r in direct if r["requestId"] == row["requestId"]]
+        assert record["result"] == ("OK" if row["code"] == "SUCCESS" else row["code"])
+        count = int(record["dispatched"].lower() == "true")
+        assert count == int(row["code"] == "SUCCESS")
+        row.update(server=record["server"], downstreamExecutionCount=count, phase=record["phase"])
     for mode, events in evidence.items():
         for trace, name, expected, dispatched in events:
             lines = [
@@ -230,10 +249,30 @@ def verify_logs(work, evidence, private):
                 for f in ("python.log", "java.log", "probe.log")
                 for line in app[f]
                 if "mcp requestId=" in line
-                and (
-                    f"traceId={trace} " in line or f"requestId={final['downstreamRequestId']} " in line
-                )
+                and (f"traceId={trace} " in line or f"requestId={final['downstreamRequestId']} " in line)
             ]
+            (client,) = [r for r in im.OBS if r["event"] == "session" and trace in r["traces"]]
+            im.OBS.append(
+                dict(
+                    event="verified",
+                    mode=mode,
+                    sessionRef=client["sessionRef"],
+                    traceId=trace,
+                    name=name,
+                    expectedResult=expected,
+                    actualResult=final["outcome"],
+                    policyVersion=int(final["policyVersion"]),
+                    stages=stages,
+                    requestId=final["requestId"],
+                    parentRequestId=final["parentRequestId"],
+                    downstream=final["downstreamRequestId"],
+                    dispatched=dispatched,
+                    executed={"true": True, "false": False}.get(final["executed"], "UNKNOWN"),
+                    downstreamExecutionCount=count
+                    if name == PROBE
+                    else sum(r["dispatched"].lower() == "true" for r in rows),
+                )
+            )
             if not dispatched:
                 assert not rows and final["outcome"] == expected
                 assert final["executed"] == "null"
@@ -301,6 +340,41 @@ async def run():
                 serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
             )
         )
+        del key
+        fixture = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        testpub = Path(secure) / "fixture.pem"
+        testpub.write_bytes(
+            fixture.public_key().public_bytes(
+                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+            )
+        )
+        fixture_env = dict(MERCURY_GATEWAY_PUBLIC_KEY=str(testpub))
+        baselines = {}
+        with ExitStack() as direct:
+            direct.enter_context(
+                child(
+                    work,
+                    "direct-java",
+                    18086,
+                    [
+                        *jar("examples/order-mcp-server"),
+                        "--spring.ai.alibaba.mcp.nacos.register.enabled=false",
+                    ],
+                    fixture_env,
+                )
+            )
+            direct.enter_context(
+                child(
+                    work,
+                    "direct-python",
+                    18088,
+                    [sys.executable, "-I", "-m", "order_server", "--no-nacos", "--stop-file"],
+                    fixture_env,
+                )
+            )
+            for name, port in im.SERVICES.items():
+                baselines[name] = await im.direct(name, port, fixture)
+        del fixture
         server_env = dict(MERCURY_GATEWAY_PUBLIC_KEY=str(pub))
         stack.enter_context(child(work, "java", 18086, jar("examples/order-mcp-server"), server_env))
         stack.enter_context(
@@ -436,7 +510,8 @@ async def run():
                 )
                 if mode == "ADMIN":
                     await update("active")
-                result, events = await matrix(key, update)
+                im.MODE = mode
+                result, events = await matrix(baselines, update)
                 await faults(events, work, update)
                 summaries.append((result, [e[1:] for e in events]))
                 if mode == "ADMIN":
@@ -457,6 +532,7 @@ async def run():
                 evidence[mode] = events
     assert summaries[0] == summaries[1]
     verify_logs(work, evidence, private)
+    (work / "observations.json").write_text(json.dumps(im.OBS), encoding="utf8")
     (work / "evidence.json").write_text(json.dumps(evidence, indent=2), encoding="utf8")
 
 

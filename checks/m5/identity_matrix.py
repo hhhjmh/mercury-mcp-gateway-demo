@@ -3,6 +3,17 @@
 import asyncio
 from contextlib import asynccontextmanager
 import json
+import hashlib
+from importlib.metadata import version
+
+OBS = []
+MODE = "fixture"
+
+
+def ref(value):
+    return hashlib.sha256(value.encode()).hexdigest()[:16]
+
+
 import time
 from uuid import uuid4
 
@@ -29,10 +40,17 @@ def headers(token):
 
 @asynccontextmanager
 async def session(token=None, port=8080):
-    traces = []
+    traces, wire = [], []
 
     async def capture(response):
-        if response.request.method == "POST":
+        method = response.request.method
+        wire.append(
+            (
+                json.loads(response.request.content)["method"] if method == "POST" else method,
+                response.status_code,
+            )
+        )
+        if method == "POST":
             traces.append(response.headers.get("X-Mercury-Trace-Id"))
 
     async with httpx.AsyncClient(
@@ -47,8 +65,34 @@ async def session(token=None, port=8080):
             session_id,
         ):
             async with ClientSession(rx, tx) as sdk:
-                await sdk.initialize()  # includes notifications/initialized
-                yield sdk, session_id(), traces
+                init = await sdk.initialize()
+                sid = session_id()
+                assert sid or port == 18088
+                yield sdk, sid, traces
+                assert sid == session_id()
+    assert ("initialize", 200) in wire and any(
+        k == "notifications/initialized" and 200 <= s < 300 for k, s in wire
+    )
+    close = [s for k, s in wire if k == "DELETE"]
+    if port == 8080:
+        assert len(close) == 1 and 200 <= close[0] < 300, close
+        async with httpx.AsyncClient(trust_env=False) as client:
+            await probe(client, sid, token, 404, call=True)
+    OBS.append(
+        dict(
+            event="session",
+            mode=MODE,
+            port=port,
+            sdk=version("mcp"),
+            protocol=init.protocolVersion,
+            sessionRef=ref(sid) if sid else "NOT_APPLICABLE",
+            clientExit="normal",
+            deleteStatus=close or "UNKNOWN",
+            oldCall=404 if port == 8080 else "NOT_APPLICABLE",
+            wire=wire,
+            traces=[v for v in traces if v],
+        )
+    )
 
 
 async def listed(sdk):
@@ -83,7 +127,9 @@ async def denied(sdk, name, traces, code, evidence):
             name, ORDER, meta={"applicationId": "order-demo", "mercury/identity": CANARY}
         )
     except McpError as error:
-        assert error.error.code == code
+        assert error.error.code == code and error.error.data["traceId"] == traces[-1]
+        assert set(error.error.data) == {"traceId", "requestId"}
+        assert error.error.message == {-32001: "Tool access denied", -32002: "Tool is offline"}[code]
         reason = {-32001: "NOT_AUTHORIZED", -32002: "TOOL_OFFLINE"}[code]
         evidence.append((traces[-1], name, reason, False))
         return
@@ -112,6 +158,10 @@ def check_error(result, code):
     error = json.loads(result.content[0].text)
     assert error["code"] == code
     assert "mercury/executed" not in error
+    if MODE == "fixture":
+        OBS.append(
+            dict(event="direct", requestId=result.meta["requestId"], code=code, meta=sorted(result.meta))
+        )
     if code == "UNAUTHENTICATED":
         assert set(result.meta) == {"requestId", "traceId"}
         assert result.meta["requestId"] == result.meta["traceId"] != CANARY
@@ -168,9 +218,7 @@ async def direct(name, port, key):
             result = await sdk.call_tool(
                 "queryOrder",
                 ORDER,
-                meta={
-                    "mercury/identity": signed(key, name, traceId=trace, requestId=parent, **changes)
-                },
+                meta={"mercury/identity": signed(key, name, traceId=trace, requestId=parent, **changes)},
             )
             check_error(result, "UNAUTHENTICATED")
             assert result.meta["traceId"] not in (trace, parent)
@@ -196,6 +244,9 @@ async def direct(name, port, key):
         raw = await sdk.call_tool("queryOrder", ORDER, meta={"mercury/identity": good})
         assert not raw.isError and raw.meta["parentRequestId"]
         check_internal(raw, True, trace, parent)
+        OBS.append(
+            dict(event="direct", requestId=raw.meta["requestId"], code="SUCCESS", meta=sorted(raw.meta))
+        )
         assert json.loads(raw.content[0].text) == raw.structuredContent
         failures = []
         for args, code in (
@@ -232,10 +283,10 @@ async def direct(name, port, key):
             )
             check_error(app_error, code)
             check_internal(app_error, False, trace, parent)
-        return raw.structuredContent, iter(failures)
+        return raw.structuredContent, failures
 
 
-async def probe(http, sid, token, expected):
+async def probe(http, sid, token, expected, call=False):
     # Replay a tools/list HTTP request on an existing, closed or foreign session.
     response = await http.post(
         "http://127.0.0.1:8080/mcp",
@@ -244,12 +295,17 @@ async def probe(http, sid, token, expected):
             "Mcp-Session-Id": sid,
             "Accept": "application/json, text/event-stream",
         },
-        json={"jsonrpc": "2.0", "id": 50, "method": "tools/list", "params": {}},
+        json={
+            "jsonrpc": "2.0",
+            "id": 50,
+            "method": "tools/call" if call else "tools/list",
+            "params": {"name": sorted(TOOLS)[0], "arguments": ORDER} if call else {},
+        },
     )
     assert response.status_code == expected
 
 
-async def matrix(key, update):
+async def matrix(baselines, update):
     evidence, seen, results = [], set(), []
     async with httpx.AsyncClient(trust_env=False) as http:
         async with session("order-user-token") as (sdk, sid, traces):
@@ -260,7 +316,8 @@ async def matrix(key, update):
                 await probe(http, sid, token, 404)
             for name, port in SERVICES.items():
                 tool = name + "_tools_queryOrder"
-                raw, failures = await direct(name, port, key)
+                raw, errors = baselines[name]
+                failures = iter(errors)
                 # ID-01,02,07,13. Caller-supplied meta cannot override the authenticated identity.
                 for args, code in (
                     (ORDER, "SUCCESS"),

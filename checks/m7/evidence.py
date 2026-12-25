@@ -19,8 +19,8 @@ def export(base, out):
         for row in rows:
             if row["event"] == "call":
                 assert row["auditOutcome"] == row["expectedResult"]
-                row.setdefault("sdk", {"Python": "1.30.0", "Java": "0.17.0"}[row["clientLanguage"]])
-                row.setdefault("sessionClosed", True)
+                row.setdefault("sdk", "UNKNOWN")
+                row.setdefault("sessionClosed", "UNKNOWN")
                 row["deploymentScenario"] = row["group"]
             if row["event"] == "script" and row["script"] == 1 and "M1exit" not in row["marks"]:
                 row["marks"].pop("initialize ", None)  # old observer also saw component tests

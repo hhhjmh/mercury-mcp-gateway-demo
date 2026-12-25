@@ -42,7 +42,11 @@ async def session(who="order-user", port=8080):
     async with httpx.AsyncClient(
         trust_env=False, headers=headers, event_hooks={"response": [capture]}, timeout=35
     ) as http:
-        async with streamable_http_client(f"http://127.0.0.1:{port}/mcp", http_client=http) as (rx, tx, _):
+        async with streamable_http_client(f"http://127.0.0.1:{port}/mcp", http_client=http) as (
+            rx,
+            tx,
+            _,
+        ):
             async with ClientSession(rx, tx) as sdk:
                 init = await sdk.initialize()
                 yield sdk, traces, init.protocolVersion
@@ -82,7 +86,13 @@ async def members(lab, name, version="1.0.0"):
     data = r.raise_for_status().json()["data"]
     return sorted(
         [
-            dict(ip=i["ip"], port=i["port"], enabled=i["enabled"], healthy=i["healthy"], weight=i["weight"])
+            dict(
+                ip=i["ip"],
+                port=i["port"],
+                enabled=i["enabled"],
+                healthy=i["healthy"],
+                weight=i["weight"],
+            )
             for i in data
         ],
         key=lambda i: (i["port"], i["ip"]),
@@ -121,7 +131,9 @@ async def state(lab, name, ports, version="1.0.0", tool=Q):
 async def synced(lab):
     async def ready():
         info = (
-            (await lab.http.get(G + "/permission-status", headers=lab.gheaders)).raise_for_status().json()
+            (await lab.http.get(G + "/permission-status", headers=lab.gheaders))
+            .raise_for_status()
+            .json()
         )
         return info["loadedVersion"] == lab.version and info["effective"]
 
@@ -201,7 +213,9 @@ async def record(lab, name, tool, trace, expected, info, lang="Python", version=
     assert len(b) == int(sent), (len(b), expected)
     if sent:
         assert (
-            b[0]["server"] == name and b[0]["tool"] == tool and b[0]["parentRequestId"] == last["requestId"]
+            b[0]["server"] == name
+            and b[0]["tool"] == tool
+            and b[0]["parentRequestId"] == last["requestId"]
         )
         if expected != "RESULT_UNKNOWN":
             assert b[0]["requestId"] == info["meta"]["requestId"] == last["downstreamRequestId"]
@@ -213,10 +227,15 @@ async def record(lab, name, tool, trace, expected, info, lang="Python", version=
     assert count == int(expected in ("SUCCESS", "BUSINESS_ERROR", "INTERNAL_ERROR", "RESULT_UNKNOWN"))
     lab.event(
         "call",
-        sdk="0.17.0"
+        sdk=next(
+            (p.stem.removeprefix("mcp-core-") for p in (lab.dir / "lib").glob("mcp-core-*.jar")),
+            "UNKNOWN",
+        )
         if lang == "Java"
         else __import__("importlib.metadata", fromlist=["version"]).version("mcp"),
-        sessionClosed=True,
+        sessionClosed="UNKNOWN",
+        dispatched=last["dispatched"] == "true",
+        executed={"true": True, "false": False}.get(last["executed"], "UNKNOWN"),
         caseId=lab.name + "-" + trace[:8],
         clientLanguage=lang,
         serverLanguage="Java" if name in (J, R, C) or name.startswith("b-java") else "Python",
@@ -256,7 +275,12 @@ async def call(lab, name, expected="SUCCESS", tool=Q, args=None, who="order-user
             info.update(errorCode=e.error.code, actualResult=expected)
         else:
             assert expected not in fail
-            assert r.isError == (expected != "SUCCESS"), (key, expected, r.isError, r.content[0].text[:100])
+            assert r.isError == (expected != "SUCCESS"), (
+                key,
+                expected,
+                r.isError,
+                r.content[0].text[:100],
+            )
             assert r.meta["traceId"] == traces[-1]
             info.update(meta=r.meta, isError=r.isError, structuredContent=r.structuredContent)
             if r.isError:
