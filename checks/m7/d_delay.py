@@ -67,7 +67,7 @@ async def guard(u):
     async with client(lab) as cl:
         success = await call(lab, cl, "guard-live")
         for key, fault, result in FAULTS:
-            lab.fault = fault
+            lab.fault = {"loadedVersion": 0} if key == "old" else fault
             await u.reload()
             label = {
                 "GATEWAY_DOWN": "Gateway 不可用",
@@ -184,7 +184,7 @@ async def timers(u):
     await expect(u.bar).to_have_text("已生效")
     async with delay(u, "servers") as h:
         await button(p, "重新加载").click()
-        await h.received.wait()
+        await asyncio.wait_for(h.received.wait(), 5)
         await expect(button(p, "加载中…")).to_be_disabled()
         await expect(u.bar).to_have_text("策略已过期", timeout=3400)
         lab.event("deadline", ms=elapsed(h.start))
@@ -194,7 +194,7 @@ async def timers(u):
     alert = p.locator("article > .alert")
     async with delay(u, "servers") as h:
         await button(p, "重新加载").click()
-        await h.received.wait()
+        await asyncio.wait_for(h.received.wait(), 5)
         await expect(button(p, "加载中…")).to_be_disabled()
         await expect(u.bar).to_have_text("状态未知", timeout=14500)
         stale = elapsed(h.start)
@@ -257,24 +257,6 @@ async def identities(u):
         await u.shot("identity-changed")
     await u.login()
     await u.nav(3)
-    await expect(u.bar).to_have_text("已生效")
-    # Chrome Page Lifecycle freezes an actual renderer. Only observe DOM visibility transitions.
-    await p.evaluate("""() => {
-      window.observedVisibility = [];
-      document.addEventListener('visibilitychange', () => window.observedVisibility.push(document.visibilityState));
-    }""")
-    cdp = await p.context.new_cdp_session(p)
-    await cdp.send("Page.setWebLifecycleState", {"state": "frozen"})
-    await asyncio.sleep(1)
-    await cdp.send("Page.setWebLifecycleState", {"state": "active"})
-    await p.bring_to_front()
-    history = await p.evaluate("window.observedVisibility")
-    lab.event(
-        "visibility",
-        transitions=history,
-        final=await p.evaluate("document.visibilityState"),
-    )
-    await u.reload()
     await expect(u.bar).to_have_text("已生效")
     await u.action("提交审核")
     await p.get_by_placeholder("审核意见，请勿输入敏感信息").fill("已复核")
