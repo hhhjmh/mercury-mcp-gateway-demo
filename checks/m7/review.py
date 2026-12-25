@@ -161,6 +161,61 @@ def check(name, rows):
         raise ValueError(name)
 
 
+def m5_evidence(file, rows):
+    """Join already observed events with component output and final audit lines by trace."""
+    (group,) = [r for r in rows if r["event"] == "m5"]
+    marks = [
+        line
+        for line in file.with_name("m5.log").read_text("utf8", errors="replace").splitlines()
+        if re.fullmatch(r"M7C [A-Za-z0-9_ =,\[)]+", line)
+    ]
+    assert {
+        "M7C HTTP bytes=1048576 result=IN_SYNC",
+        "M7C HTTP bytes=1048577 result=POLICY_TOO_LARGE",
+        "M7C HTTP rejected=INVALID_JSON",
+        "M7C HTTP rejected=UNKNOWN_ASSET",
+        "M7C HTTP rejected=INVALID_SUBJECT_TYPE",
+        "M7C HTTP rejected=POLICY_EXPIRED",
+    } <= set(marks)
+    assert all(
+        "M7C interval=" + k + " [from,until)" in marks
+        for k in ("USER", "ROLE", "DEPARTMENT", "APPLICATION")
+    )
+    group["componentObservations"] = marks
+    assert re.fullmatch(r"m5-live-[\w-]+", group["cwd"])
+    work = file.parents[1] / "s" / ".demo-runtime" / group["cwd"]
+    index = {}
+    for mode in ("ADMIN", "XINGYUN"):
+        for line in (work / (mode + ".log")).read_text("utf8", errors="replace").splitlines():
+            if "mcp audit " not in line:
+                continue
+            event = dict(re.findall(r"(\w+)=([^\s]+)", line))
+            if event["stage"] in ("DENIED", "COMPLETED"):
+                key = (mode, event["traceId"])
+                assert key not in index
+                index[key] = (event, line.split()[0])
+    for r in rows:
+        if r["event"] == "verified":
+            a, stamp = index.pop((r["mode"], r["traceId"]))
+            assert r["requestId"] == a["requestId"] and r["actualResult"] == a["outcome"]
+            r.update(
+                identityType=a["principalKind"],
+                syntheticSubjectRef=a["subjectRef"],
+                auditOutcome=a["outcome"],
+                toolAsset=[a[k] for k in ("environment", "namespace", "server", "tool")],
+                auditTime=stamp,
+                clientLanguage="Python",
+                testStatus="PASS",
+            )
+        if r["event"] == "direct":
+            r.update(
+                serverLanguage="Java" if r["server"] == "mercury-orders" else "Python",
+                clientLanguage="Python",
+                testStatus="PASS",
+            )
+    assert not index
+
+
 def export(base, out, expected):
     assert __debug__ and expected
     out.mkdir(parents=True, exist_ok=False)
@@ -176,6 +231,8 @@ def export(base, out, expected):
         passed = rows[-1]["event"] == "done"
         if passed:
             check(name, rows)
+            if name == "m5":
+                m5_evidence(file, rows)
         latest[name] = rows if passed else None
         observations = [
             r for r in rows if r["event"] in ("call", "direct", "verified", "pair", "lost-response")
