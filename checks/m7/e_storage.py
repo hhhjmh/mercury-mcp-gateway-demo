@@ -84,6 +84,10 @@ async def storage(lab):
         from e_migrate import migrate
 
         return await migrate(lab)
+    if lab.name == "pages":
+        from e_pages import replay
+
+        return await replay(lab)
     if lab.name == "stall":
         return await stall(lab)
     assert lab.name == "storage"
