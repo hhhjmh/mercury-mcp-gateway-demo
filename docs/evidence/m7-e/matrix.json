@@ -1,0 +1,2662 @@
+[
+  {
+    "formal": "E-01",
+    "id": "E-X01",
+    "category": "AUTH_FAILED",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "Entrance / Starter",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "159a688f-33cb-4032-9b43-6699dd82b97a"
+      },
+      {
+        "case": "auth-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "74c2005a-e9b3-426e-b1c0-dff5c54b047c"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ee33faec-4b1f-42e7-999b-3af3bf2a0808"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3aac7f4a-c738-4aaa-b676-5de2b7c7ca09"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:38:51.772+00:00",
+        "group": "aj",
+        "event": "auth",
+        "caseId": "missing",
+        "traceId": "5707be17-5654-43cb-ad29-b0775dca9714",
+        "http": 401
+      },
+      {
+        "time": "2026-12-25T08:38:51.782+00:00",
+        "group": "aj",
+        "event": "auth",
+        "caseId": "invalid",
+        "traceId": "3a8ffc87-db2c-45dc-aa99-8401d8ae25cb",
+        "http": 401
+      }
+    ],
+    "direct": {
+      "traceId": "aac9aad3-7c22-4509-a2cd-5a5ec0dd3a37",
+      "requestId": "aac9aad3-7c22-4509-a2cd-5a5ec0dd3a37"
+    }
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X02",
+    "category": "SESSION_INVALID",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "Gateway",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "159a688f-33cb-4032-9b43-6699dd82b97a"
+      },
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "7057f936-3e74-41cf-8782-3cc0be8259bd"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:38:51.947+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "26b45edc0cb6376d",
+        "syntheticSubjectRef": "order-peer",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:38:51.973+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "26b45edc0cb6376d",
+        "syntheticSubjectRef": "order-other",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:38:52.017+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "26b45edc0cb6376d",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:38:52.044+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "26b45edc0cb6376d",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:38:52.069+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "26b45edc0cb6376d",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:38:52.096+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "26b45edc0cb6376d",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:28.832+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "0892b7c49a421464",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:28.862+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "0892b7c49a421464",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:28.893+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "0892b7c49a421464",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:28.926+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "0892b7c49a421464",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:47.992+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "81b9321c172a28c4",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:48.032+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "81b9321c172a28c4",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:48.067+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "81b9321c172a28c4",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:39:48.103+00:00",
+        "group": "aj",
+        "event": "replay",
+        "sessionRef": "81b9321c172a28c4",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      }
+    ],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X03",
+    "category": "TOOL_NOT_FOUND",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "Nacos / Gateway",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "f6ced55c-5aa2-479e-8d3d-f2cf6fc7cb6a"
+      },
+      {
+        "case": "missing-definition",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "b5812238-be99-444c-9af9-ec4657468584"
+      },
+      {
+        "case": "definition-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "52fcb9e4-1498-4e5a-8b1c-6498b1dc48b7"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X04",
+    "category": "TOOL_UNPUBLISHED",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "policy",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "afdc8d19-769e-482d-a1a1-8856716084e4"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "159a688f-33cb-4032-9b43-6699dd82b97a"
+      },
+      {
+        "case": "delist",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "a6885d16-e53a-4125-b337-b50c15ac30fe"
+      },
+      {
+        "case": "delist-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ef0a66be-1ef1-44a1-9ae1-6331c034ddb4"
+      },
+      {
+        "case": "hidden",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "37bab418-3071-4457-956f-e9b78d5dc4e3"
+      },
+      {
+        "case": "hidden-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "d22eba31-4405-4d8f-87e6-041bc8100526"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "d6650a4a-2f96-4591-acaa-1284d166f8ee"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "eecaf3aa-3ce6-4719-8b09-2edd109d62cb"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X05",
+    "category": "ACCESS_DENIED",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "policy / data",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "a2f70f08-ef15-4787-98dd-75e7bc99ea83"
+      },
+      {
+        "case": "scope",
+        "expected": "ACCESS_DENIED",
+        "actual": "ACCESS_DENIED",
+        "trace": "770efe47-ef01-4317-bd1c-79c2ed7cd211"
+      },
+      {
+        "case": "scope-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "cb4e048b-03ba-428e-b775-06259322aaa3"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "d6650a4a-2f96-4591-acaa-1284d166f8ee"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "eecaf3aa-3ce6-4719-8b09-2edd109d62cb"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X06",
+    "category": "INVALID_PARAMS",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "server",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "7057f936-3e74-41cf-8782-3cc0be8259bd"
+      },
+      {
+        "case": "missing",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "3ee39c0f-7828-47e2-a599-a4a3a0ee8d33"
+      },
+      {
+        "case": "type",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "c893ab0e-6555-4120-aa63-354f6b4cd679"
+      },
+      {
+        "case": "extra",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "248cff1f-e871-47a7-a1d0-272f67e0f5f5"
+      },
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "a2f70f08-ef15-4787-98dd-75e7bc99ea83"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ee33faec-4b1f-42e7-999b-3af3bf2a0808"
+      },
+      {
+        "case": "input",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "99660684-f017-4c18-8aeb-00904767dc95"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3aac7f4a-c738-4aaa-b676-5de2b7c7ca09"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X07",
+    "category": "NO_HEALTHY_INSTANCE",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "instances",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "eecaf3aa-3ce6-4719-8b09-2edd109d62cb"
+      },
+      {
+        "case": "unhealthy",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "e174149c-d26f-46d3-9dcb-0d4d160229c6"
+      },
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "f6ced55c-5aa2-479e-8d3d-f2cf6fc7cb6a"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X08",
+    "category": "UPSTREAM_TIMEOUT",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "connection / relay",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3aac7f4a-c738-4aaa-b676-5de2b7c7ca09"
+      },
+      {
+        "case": "connect",
+        "expected": "DOWNSTREAM_ERROR",
+        "actual": "DOWNSTREAM_ERROR",
+        "trace": "f13a40ca-b753-4e45-9569-4be05a67081d"
+      },
+      {
+        "case": "connect-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "c95439e8-791d-49a5-a9a3-2843fc337a30"
+      },
+      {
+        "case": "protocol",
+        "expected": "PROTOCOL_ERROR",
+        "actual": "PROTOCOL_ERROR",
+        "trace": "605d3d64-e307-40e5-92df-1ef481d28ff9"
+      },
+      {
+        "case": "rpc-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3def3d5a-6371-4f92-a67e-255f4168de4f"
+      },
+      {
+        "case": "timeout",
+        "expected": "TIMEOUT",
+        "actual": "TIMEOUT",
+        "trace": "51e5ef7a-5dfb-4e52-a6eb-c76a9e20ad97"
+      },
+      {
+        "case": "timer-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "727ebf33-97e8-4206-aeda-cc2ac5077ea8"
+      },
+      {
+        "case": "lost",
+        "expected": "RESULT_UNKNOWN",
+        "actual": "RESULT_UNKNOWN",
+        "trace": "484d1c38-df9c-4556-bec9-41f44958afbd"
+      },
+      {
+        "case": "loss-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "a40ed368-2008-4980-8df3-58396988c953"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X09",
+    "category": "TOOL_EXEC_FAILED",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "Starter",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ee33faec-4b1f-42e7-999b-3af3bf2a0808"
+      },
+      {
+        "case": "business",
+        "expected": "BUSINESS_ERROR",
+        "actual": "BUSINESS_ERROR",
+        "trace": "b05b2c14-f5cc-46a9-a8ad-da22a48c5052"
+      },
+      {
+        "case": "exception",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "39a52feb-bcef-416d-aacc-24048693861e"
+      },
+      {
+        "case": "serialize",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "07983a70-c558-4d31-a086-94f69e23b923"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3aac7f4a-c738-4aaa-b676-5de2b7c7ca09"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X10",
+    "category": "POLICY_SYNC_FAILED",
+    "mode": "ADMIN",
+    "language": "Java",
+    "layer": "Admin / YAML",
+    "status": "PASS",
+    "runs": [
+      "aj",
+      "ajfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "afdc8d19-769e-482d-a1a1-8856716084e4"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "159a688f-33cb-4032-9b43-6699dd82b97a"
+      },
+      {
+        "case": "before-outage",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "cae338f7-8015-4274-be0f-1b77c32b8449"
+      },
+      {
+        "case": "within-lease",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "797db0c9-2537-44c0-98c4-d0dea8fe9003"
+      },
+      {
+        "case": "expired",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "443b9afd-28b9-409e-bf5f-e458cd95e1ad"
+      },
+      {
+        "case": "restored",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2b0cb280-bb82-4665-b783-61ddd1a70ed3"
+      },
+      {
+        "case": "revoke-again",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "4851d81b-75d1-40c6-a143-8f491a5cc35f"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X01",
+    "category": "AUTH_FAILED",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "Entrance / Starter",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e5aabc95-82b3-419f-9e11-2f19fffc4de2"
+      },
+      {
+        "case": "auth-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "26626377-8232-42af-9a1a-97a0ed42ca8b"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "1d9aa2b6-c10d-4dfb-93eb-9296c624fdfe"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2c8ae9c1-3073-40a5-9e6d-7fbbafb0c29e"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:24:18.514+00:00",
+        "group": "ap",
+        "event": "auth",
+        "caseId": "missing",
+        "traceId": "53cfca04-84c3-4322-bd09-080ad5db56ed",
+        "http": 401
+      },
+      {
+        "time": "2026-12-25T08:24:18.521+00:00",
+        "group": "ap",
+        "event": "auth",
+        "caseId": "invalid",
+        "traceId": "0505b235-2397-4188-9b36-4a97c86d0261",
+        "http": 401
+      }
+    ],
+    "direct": {
+      "requestId": "477b887a-18e9-4335-b5ee-a20c235fdcd0",
+      "traceId": "477b887a-18e9-4335-b5ee-a20c235fdcd0"
+    }
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X02",
+    "category": "SESSION_INVALID",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "Gateway",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e5aabc95-82b3-419f-9e11-2f19fffc4de2"
+      },
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ac0d725c-5f05-4aed-88e8-453541ef80db"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:24:18.679+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c6a8a8a0169653b2",
+        "syntheticSubjectRef": "order-peer",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:18.705+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c6a8a8a0169653b2",
+        "syntheticSubjectRef": "order-other",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:18.749+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c6a8a8a0169653b2",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:18.776+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c6a8a8a0169653b2",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:18.803+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c6a8a8a0169653b2",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:18.830+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c6a8a8a0169653b2",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:45.969+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c672a76cdec8dde8",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:46.014+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c672a76cdec8dde8",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:46.045+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c672a76cdec8dde8",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:24:46.075+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "c672a76cdec8dde8",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:25:05.180+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "f416aa3833080ccb",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:25:05.213+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "f416aa3833080ccb",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:25:05.246+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "f416aa3833080ccb",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:25:05.276+00:00",
+        "group": "ap",
+        "event": "replay",
+        "sessionRef": "f416aa3833080ccb",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      }
+    ],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X03",
+    "category": "TOOL_NOT_FOUND",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "Nacos / Gateway",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "0509ed8d-d5ca-42b4-a7ce-49feb8e4a7a0"
+      },
+      {
+        "case": "missing-definition",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "d8d6c200-6ad0-4310-8a07-d0482ebd0142"
+      },
+      {
+        "case": "definition-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8aa347f5-ae7b-463c-82af-eaaeff1ef8f2"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X04",
+    "category": "TOOL_UNPUBLISHED",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "policy",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "0a9f314f-7c5c-4776-8dd6-8940865f2e8f"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e5aabc95-82b3-419f-9e11-2f19fffc4de2"
+      },
+      {
+        "case": "delist",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "77a5bb13-16ea-4afa-b285-fad88b2a9b51"
+      },
+      {
+        "case": "delist-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "9334c79f-b047-473c-809a-c27e1677e967"
+      },
+      {
+        "case": "hidden",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "6e1de7f1-bd1e-410b-a6b0-0e73ac79603e"
+      },
+      {
+        "case": "hidden-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "d5edfde2-f02a-451d-8a28-4fd8381a9427"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "c8fb49c7-34f6-49a0-846c-031d0c8f5c79"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "09798b63-d240-44f3-86d0-3df93b649ce6"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X05",
+    "category": "ACCESS_DENIED",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "policy / data",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2cd3ee37-acaf-4b10-8d21-ab5083febee7"
+      },
+      {
+        "case": "scope",
+        "expected": "ACCESS_DENIED",
+        "actual": "ACCESS_DENIED",
+        "trace": "6bdf735d-becd-4237-8685-904ecc6eef87"
+      },
+      {
+        "case": "scope-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "6b6740a3-c6d2-4a43-aff9-9e8006f3a8d0"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "c8fb49c7-34f6-49a0-846c-031d0c8f5c79"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "09798b63-d240-44f3-86d0-3df93b649ce6"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X06",
+    "category": "INVALID_PARAMS",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "server",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ac0d725c-5f05-4aed-88e8-453541ef80db"
+      },
+      {
+        "case": "missing",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "c661b1a9-05cf-426a-b7f2-6acabe1391a4"
+      },
+      {
+        "case": "type",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "61aa8605-238b-44ee-82a7-7a6a7d2f69d0"
+      },
+      {
+        "case": "extra",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "c3238275-a764-4fe9-8121-4d8362428201"
+      },
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2cd3ee37-acaf-4b10-8d21-ab5083febee7"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "1d9aa2b6-c10d-4dfb-93eb-9296c624fdfe"
+      },
+      {
+        "case": "input",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "3bef50f2-7982-456e-a32e-f5eeef0a67a0"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2c8ae9c1-3073-40a5-9e6d-7fbbafb0c29e"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X07",
+    "category": "NO_HEALTHY_INSTANCE",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "instances",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "09798b63-d240-44f3-86d0-3df93b649ce6"
+      },
+      {
+        "case": "unhealthy",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "e7c31234-ef19-4e2d-b5d1-a663045713dc"
+      },
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "0509ed8d-d5ca-42b4-a7ce-49feb8e4a7a0"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X08",
+    "category": "UPSTREAM_TIMEOUT",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "connection / relay",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2c8ae9c1-3073-40a5-9e6d-7fbbafb0c29e"
+      },
+      {
+        "case": "connect",
+        "expected": "DOWNSTREAM_ERROR",
+        "actual": "DOWNSTREAM_ERROR",
+        "trace": "5708361f-2295-4f42-bfe7-a0df023bd215"
+      },
+      {
+        "case": "connect-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e057a350-9c8c-41ec-87e0-b53c3a58fae3"
+      },
+      {
+        "case": "protocol",
+        "expected": "PROTOCOL_ERROR",
+        "actual": "PROTOCOL_ERROR",
+        "trace": "a03d9078-47cc-4a78-a141-dffda21345c2"
+      },
+      {
+        "case": "rpc-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "74a1f764-2220-4840-9838-bd7fbd9994e7"
+      },
+      {
+        "case": "timeout",
+        "expected": "TIMEOUT",
+        "actual": "TIMEOUT",
+        "trace": "faa0b8cb-50d6-4f51-bf54-aa34121d8864"
+      },
+      {
+        "case": "timer-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2c32c145-66b9-4fa8-aaf5-b860b2de5b68"
+      },
+      {
+        "case": "lost",
+        "expected": "RESULT_UNKNOWN",
+        "actual": "RESULT_UNKNOWN",
+        "trace": "cb96e86c-d9d4-4b4d-b209-39dbe2ff3a14"
+      },
+      {
+        "case": "loss-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "d18c72a8-c86e-469c-8922-a70066ff84f3"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X09",
+    "category": "TOOL_EXEC_FAILED",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "Starter",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "1d9aa2b6-c10d-4dfb-93eb-9296c624fdfe"
+      },
+      {
+        "case": "business",
+        "expected": "BUSINESS_ERROR",
+        "actual": "BUSINESS_ERROR",
+        "trace": "0dd20afe-3e8b-47e7-83b2-8e16213bcc5b"
+      },
+      {
+        "case": "exception",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "e5d0ddff-f5cf-486a-9746-ace2578e25da"
+      },
+      {
+        "case": "serialize",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "2f81c50e-1e70-46f4-b3b8-4fe8688c2d8e"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2c8ae9c1-3073-40a5-9e6d-7fbbafb0c29e"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X10",
+    "category": "POLICY_SYNC_FAILED",
+    "mode": "ADMIN",
+    "language": "Python",
+    "layer": "Admin / YAML",
+    "status": "PASS",
+    "runs": [
+      "ap",
+      "apfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "0a9f314f-7c5c-4776-8dd6-8940865f2e8f"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e5aabc95-82b3-419f-9e11-2f19fffc4de2"
+      },
+      {
+        "case": "before-outage",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "d816104c-62f3-4162-a109-abcd8743c06a"
+      },
+      {
+        "case": "within-lease",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "425d5eb3-e0b5-4295-840a-43ee2513c00b"
+      },
+      {
+        "case": "expired",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "f764cf2b-acb6-44a4-b6b8-d5cbebfb444b"
+      },
+      {
+        "case": "restored",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "f96977c4-71de-4ebc-9525-86f721b122a3"
+      },
+      {
+        "case": "revoke-again",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "15dc1a03-ed42-4449-9885-81b6a5df4f22"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X01",
+    "category": "AUTH_FAILED",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "Entrance / Starter",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8ec3b076-d2d4-44b8-aedd-285c6b7c7044"
+      },
+      {
+        "case": "auth-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ce5fe27c-8aca-4e14-ab7e-7c3752e0ce3b"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "23e22a52-9e41-4221-855b-0b2b09db60e1"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "25906e76-8601-4352-9673-efd582279a70"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:26:05.235+00:00",
+        "group": "xj",
+        "event": "auth",
+        "caseId": "missing",
+        "traceId": "dccb4e06-7dbf-4318-b257-84e166dd3fee",
+        "http": 401
+      },
+      {
+        "time": "2026-12-25T08:26:05.243+00:00",
+        "group": "xj",
+        "event": "auth",
+        "caseId": "invalid",
+        "traceId": "883c69b8-df3d-4e7c-a54c-005973ad47e9",
+        "http": 401
+      }
+    ],
+    "direct": {
+      "requestId": "23a14a3a-4da9-4065-b6ce-13399f57b3c2",
+      "traceId": "23a14a3a-4da9-4065-b6ce-13399f57b3c2"
+    }
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X02",
+    "category": "SESSION_INVALID",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "Gateway",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8ec3b076-d2d4-44b8-aedd-285c6b7c7044"
+      },
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2ce15db8-6e55-430e-93e7-3b4539437f7f"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:26:05.408+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "493b53ad3f664c37",
+        "syntheticSubjectRef": "order-peer",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:05.434+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "493b53ad3f664c37",
+        "syntheticSubjectRef": "order-other",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:05.477+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "493b53ad3f664c37",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:05.505+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "493b53ad3f664c37",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:05.532+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "493b53ad3f664c37",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:05.558+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "493b53ad3f664c37",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:41.539+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "aad78323d1713e9e",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:41.570+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "aad78323d1713e9e",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:41.603+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "aad78323d1713e9e",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:41.637+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "aad78323d1713e9e",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:56.413+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "82ca947c133e9847",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:56.454+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "82ca947c133e9847",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:56.500+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "82ca947c133e9847",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:26:56.541+00:00",
+        "group": "xj",
+        "event": "replay",
+        "sessionRef": "82ca947c133e9847",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      }
+    ],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X03",
+    "category": "TOOL_NOT_FOUND",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "Nacos / Gateway",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3546616a-bd28-4c05-806d-9806632482a8"
+      },
+      {
+        "case": "missing-definition",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "1e43b7e4-ab3e-4a31-afd8-121f3a9e7bb7"
+      },
+      {
+        "case": "definition-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "1e86a420-bb59-4302-80af-c6e80406d537"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X04",
+    "category": "TOOL_UNPUBLISHED",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "policy",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "b2f4eff5-134d-4339-a420-11d34b6ab21d"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8ec3b076-d2d4-44b8-aedd-285c6b7c7044"
+      },
+      {
+        "case": "delist",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "5adaed0a-f398-492b-8dda-0192f4cda5a1"
+      },
+      {
+        "case": "delist-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "919b9b8e-3952-4e54-8637-2fefc02c07e5"
+      },
+      {
+        "case": "hidden",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "ff6e5987-4315-4fc4-ba69-435dbbab5443"
+      },
+      {
+        "case": "hidden-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8cba5901-c0d9-4666-8f98-c2db35572f11"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "9e6c295d-54e3-4b4e-9f8b-589cfaff59b8"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3972bd23-613d-48a3-be6e-02cb48e225ab"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X05",
+    "category": "ACCESS_DENIED",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "policy / data",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "b0368611-3c4c-46cc-8091-09f5c711baec"
+      },
+      {
+        "case": "scope",
+        "expected": "ACCESS_DENIED",
+        "actual": "ACCESS_DENIED",
+        "trace": "e0e22bb7-a68f-46ff-b3f3-3b56902b18da"
+      },
+      {
+        "case": "scope-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "eba38cc2-864e-4485-9745-c3f99e4af966"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "9e6c295d-54e3-4b4e-9f8b-589cfaff59b8"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3972bd23-613d-48a3-be6e-02cb48e225ab"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X06",
+    "category": "INVALID_PARAMS",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "server",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2ce15db8-6e55-430e-93e7-3b4539437f7f"
+      },
+      {
+        "case": "missing",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "5389980e-02d0-4ffe-9bd8-3930b382c053"
+      },
+      {
+        "case": "type",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "e036bd82-820e-4956-8823-373e8e72c24a"
+      },
+      {
+        "case": "extra",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "cb5055b5-2bb1-41c8-95e0-8b6e45463562"
+      },
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "b0368611-3c4c-46cc-8091-09f5c711baec"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "23e22a52-9e41-4221-855b-0b2b09db60e1"
+      },
+      {
+        "case": "input",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "8867bd12-7773-47ab-8627-6417ccbb2916"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "25906e76-8601-4352-9673-efd582279a70"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X07",
+    "category": "NO_HEALTHY_INSTANCE",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "instances",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3972bd23-613d-48a3-be6e-02cb48e225ab"
+      },
+      {
+        "case": "unhealthy",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "da9d2cf8-4114-4ee4-84f1-9c9ca1f0d172"
+      },
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "3546616a-bd28-4c05-806d-9806632482a8"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X08",
+    "category": "UPSTREAM_TIMEOUT",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "connection / relay",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "25906e76-8601-4352-9673-efd582279a70"
+      },
+      {
+        "case": "connect",
+        "expected": "DOWNSTREAM_ERROR",
+        "actual": "DOWNSTREAM_ERROR",
+        "trace": "6a045bc0-cc1f-49c8-b206-36ce70adaa56"
+      },
+      {
+        "case": "connect-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "b0996fe2-5396-41cb-864f-f7e99fe41ec5"
+      },
+      {
+        "case": "protocol",
+        "expected": "PROTOCOL_ERROR",
+        "actual": "PROTOCOL_ERROR",
+        "trace": "11bc05c2-6fc5-4321-989c-9c42c6be2864"
+      },
+      {
+        "case": "rpc-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "4bcd30b6-65b3-49c1-b192-e30ffb2db9cd"
+      },
+      {
+        "case": "timeout",
+        "expected": "TIMEOUT",
+        "actual": "TIMEOUT",
+        "trace": "eb81ac47-6a10-453c-a67e-fdb94142289f"
+      },
+      {
+        "case": "timer-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e393f43f-1587-4e3a-b8ed-473b82aa3c2d"
+      },
+      {
+        "case": "lost",
+        "expected": "RESULT_UNKNOWN",
+        "actual": "RESULT_UNKNOWN",
+        "trace": "c307607a-5161-47c9-a059-6c093e3c6eee"
+      },
+      {
+        "case": "loss-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "43ceaafa-4299-4321-bb7e-b49b2c91bb90"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X09",
+    "category": "TOOL_EXEC_FAILED",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "Starter",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "23e22a52-9e41-4221-855b-0b2b09db60e1"
+      },
+      {
+        "case": "business",
+        "expected": "BUSINESS_ERROR",
+        "actual": "BUSINESS_ERROR",
+        "trace": "c8b5964b-0ec6-4696-b1ba-41a3b9433a7e"
+      },
+      {
+        "case": "exception",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "fdec3344-b9a4-42c7-8f42-d4c9d5d50ba5"
+      },
+      {
+        "case": "serialize",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "aea65ca3-9310-4f16-be84-50f6428f1950"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "25906e76-8601-4352-9673-efd582279a70"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X10",
+    "category": "POLICY_SYNC_FAILED",
+    "mode": "XINGYUN",
+    "language": "Java",
+    "layer": "Admin / YAML",
+    "status": "PASS",
+    "runs": [
+      "xj",
+      "xjfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "b2f4eff5-134d-4339-a420-11d34b6ab21d"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8ec3b076-d2d4-44b8-aedd-285c6b7c7044"
+      },
+      {
+        "case": "before-outage",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e63353fa-df78-41b2-a8e6-144c10d1522c"
+      },
+      {
+        "case": "within-lease",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ad83db81-d1f6-489b-815c-a37a97033405"
+      },
+      {
+        "case": "expired",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "55831ded-1205-4b2a-948d-4305e11e8151"
+      },
+      {
+        "case": "restored",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "09622ba0-020d-406d-bf1d-d662982f1590"
+      },
+      {
+        "case": "revoke-again",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "01af5a34-fb84-48a6-be50-44047e6fd5ea"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X01",
+    "category": "AUTH_FAILED",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "Entrance / Starter",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "052426fe-4218-423b-9386-26f37f367aa8"
+      },
+      {
+        "case": "auth-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "70b684ef-e70c-477c-9417-e0c771bc7921"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "327e9091-b593-4db2-9540-6cace9567d0e"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "c9795dc1-3e0d-4d94-b5a6-b8cec9aed42f"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:36:31.929+00:00",
+        "group": "xp",
+        "event": "auth",
+        "caseId": "missing",
+        "traceId": "5b19dd67-7502-4ef1-bcd5-9c2ea7cf2910",
+        "http": 401
+      },
+      {
+        "time": "2026-12-25T08:36:31.937+00:00",
+        "group": "xp",
+        "event": "auth",
+        "caseId": "invalid",
+        "traceId": "dbd694df-4e21-4c3f-9f7d-2aa84675c2ea",
+        "http": 401
+      }
+    ],
+    "direct": {
+      "requestId": "d4565b8c-d4e6-46e7-93b1-19ceca889796",
+      "traceId": "d4565b8c-d4e6-46e7-93b1-19ceca889796"
+    }
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X02",
+    "category": "SESSION_INVALID",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "Gateway",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "052426fe-4218-423b-9386-26f37f367aa8"
+      },
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8c1281c6-72f7-471b-a241-3299190fce9e"
+      }
+    ],
+    "entry": [
+      {
+        "time": "2026-12-25T08:36:32.097+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "229768f26387aa53",
+        "syntheticSubjectRef": "order-peer",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:36:32.123+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "229768f26387aa53",
+        "syntheticSubjectRef": "order-other",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:36:32.167+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "229768f26387aa53",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:36:32.193+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "229768f26387aa53",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:36:32.221+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "229768f26387aa53",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:36:32.249+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "229768f26387aa53",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:19.888+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "fc3df5c25e12c801",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:19.929+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "fc3df5c25e12c801",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:19.959+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "fc3df5c25e12c801",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:19.993+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "fc3df5c25e12c801",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:34.817+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "042bed621d5f5da4",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:34.850+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "042bed621d5f5da4",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:34.882+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "042bed621d5f5da4",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:34.917+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "042bed621d5f5da4",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:43.107+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "c7a8801c70b88ffc",
+        "syntheticSubjectRef": "order-user",
+        "method": "call",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:43.143+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "c7a8801c70b88ffc",
+        "syntheticSubjectRef": "order-user",
+        "method": "notify",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:43.176+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "c7a8801c70b88ffc",
+        "syntheticSubjectRef": "order-user",
+        "method": "GET",
+        "httpStatus": 404,
+        "expected": 404
+      },
+      {
+        "time": "2026-12-25T08:37:43.210+00:00",
+        "group": "xp",
+        "event": "replay",
+        "sessionRef": "c7a8801c70b88ffc",
+        "syntheticSubjectRef": "order-user",
+        "method": "DELETE",
+        "httpStatus": 404,
+        "expected": 404
+      }
+    ],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X03",
+    "category": "TOOL_NOT_FOUND",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "Nacos / Gateway",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "bae748a9-a8fd-490c-9402-f68f07aabd52"
+      },
+      {
+        "case": "missing-definition",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "64c96248-8824-439b-b7a4-d428284a8f9d"
+      },
+      {
+        "case": "definition-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "e3b8f126-c63a-4ef9-bd92-9770fa8e4aef"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X04",
+    "category": "TOOL_UNPUBLISHED",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "policy",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "39c2a69c-ea74-49ab-a0e5-e1ed3b6ac780"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "052426fe-4218-423b-9386-26f37f367aa8"
+      },
+      {
+        "case": "delist",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "ac351468-0034-4255-9753-87ac503eb602"
+      },
+      {
+        "case": "delist-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "ea1d7bef-9d77-4b33-8345-f04a683e8f10"
+      },
+      {
+        "case": "hidden",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "7172ddcf-d4a7-41b3-872a-0db972c688bc"
+      },
+      {
+        "case": "hidden-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8d1305a2-a9c5-4a63-b265-92bbb29f0779"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "a972e885-c008-4558-b6f3-7ac3bbb10db2"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "4956216c-d818-4a3a-bd8d-9171828ca6bf"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X05",
+    "category": "ACCESS_DENIED",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "policy / data",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "a16a6a24-664f-4e12-bbed-73790c01f8d6"
+      },
+      {
+        "case": "scope",
+        "expected": "ACCESS_DENIED",
+        "actual": "ACCESS_DENIED",
+        "trace": "8436c475-d8fb-40aa-a773-670977297cc4"
+      },
+      {
+        "case": "scope-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "2e70629a-ff18-47b2-8522-77ed9b422554"
+      },
+      {
+        "case": "revoked",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "a972e885-c008-4558-b6f3-7ac3bbb10db2"
+      },
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "4956216c-d818-4a3a-bd8d-9171828ca6bf"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X06",
+    "category": "INVALID_PARAMS",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "server",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "session-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "8c1281c6-72f7-471b-a241-3299190fce9e"
+      },
+      {
+        "case": "missing",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "5f021c6b-46b4-4171-b70b-a3f7138d7751"
+      },
+      {
+        "case": "type",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "e0013d28-8238-4287-ac16-ca60e9c97a7f"
+      },
+      {
+        "case": "extra",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "adf2e549-1d43-42b5-b212-e24e9f89c073"
+      },
+      {
+        "case": "params-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "a16a6a24-664f-4e12-bbed-73790c01f8d6"
+      },
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "327e9091-b593-4db2-9540-6cace9567d0e"
+      },
+      {
+        "case": "input",
+        "expected": "INVALID_ARGUMENT",
+        "actual": "INVALID_ARGUMENT",
+        "trace": "1efe1fff-50ae-4bae-99fd-684810b696fa"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "c9795dc1-3e0d-4d94-b5a6-b8cec9aed42f"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X07",
+    "category": "NO_HEALTHY_INSTANCE",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "instances",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "revoked-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "4956216c-d818-4a3a-bd8d-9171828ca6bf"
+      },
+      {
+        "case": "unhealthy",
+        "expected": "TOOL_OFFLINE",
+        "actual": "TOOL_OFFLINE",
+        "trace": "88842fcc-e43d-4fbc-95a4-dd3094a3a3c3"
+      },
+      {
+        "case": "healthy",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "bae748a9-a8fd-490c-9402-f68f07aabd52"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X08",
+    "category": "UPSTREAM_TIMEOUT",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "connection / relay",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "c9795dc1-3e0d-4d94-b5a6-b8cec9aed42f"
+      },
+      {
+        "case": "connect",
+        "expected": "DOWNSTREAM_ERROR",
+        "actual": "DOWNSTREAM_ERROR",
+        "trace": "67ee97cf-c88f-4715-ac54-26340c561da2"
+      },
+      {
+        "case": "connect-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "606a6143-352b-4ed1-84ba-8a0585e27a32"
+      },
+      {
+        "case": "protocol",
+        "expected": "PROTOCOL_ERROR",
+        "actual": "PROTOCOL_ERROR",
+        "trace": "2c80e1a2-1bcc-4764-9220-769466c86605"
+      },
+      {
+        "case": "rpc-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "288f0813-5b5b-455a-b839-df2e922ae03f"
+      },
+      {
+        "case": "timeout",
+        "expected": "TIMEOUT",
+        "actual": "TIMEOUT",
+        "trace": "85067aac-2bd1-438a-8b1b-1a1d8ecac573"
+      },
+      {
+        "case": "timer-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "f6847008-6650-42e1-82db-ff3fbcb797fd"
+      },
+      {
+        "case": "lost",
+        "expected": "RESULT_UNKNOWN",
+        "actual": "RESULT_UNKNOWN",
+        "trace": "6b0a4cce-0f97-4267-8543-2476ee5e2591"
+      },
+      {
+        "case": "loss-back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "80ba6c1f-8110-4c73-9404-377cae3c1446"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X09",
+    "category": "TOOL_EXEC_FAILED",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "Starter",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "ok",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "327e9091-b593-4db2-9540-6cace9567d0e"
+      },
+      {
+        "case": "business",
+        "expected": "BUSINESS_ERROR",
+        "actual": "BUSINESS_ERROR",
+        "trace": "aaf6a48e-9a28-46cb-a012-888aa064ad65"
+      },
+      {
+        "case": "exception",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "19adf583-0afb-4154-b12f-e29af40089ca"
+      },
+      {
+        "case": "serialize",
+        "expected": "INTERNAL_ERROR",
+        "actual": "INTERNAL_ERROR",
+        "trace": "2693ea2d-7ff5-4f48-8fc0-4b07caf63580"
+      },
+      {
+        "case": "back",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "c9795dc1-3e0d-4d94-b5a6-b8cec9aed42f"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  },
+  {
+    "formal": "E-01",
+    "id": "E-X10",
+    "category": "POLICY_SYNC_FAILED",
+    "mode": "XINGYUN",
+    "language": "Python",
+    "layer": "Admin / YAML",
+    "status": "PASS",
+    "runs": [
+      "xp",
+      "xpfault"
+    ],
+    "evidence": [
+      {
+        "case": "cold",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "39c2a69c-ea74-49ab-a0e5-e1ed3b6ac780"
+      },
+      {
+        "case": "baseline",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "052426fe-4218-423b-9386-26f37f367aa8"
+      },
+      {
+        "case": "before-outage",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "a836d9a2-b99b-473a-a1d9-24533e0aae26"
+      },
+      {
+        "case": "within-lease",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "07c28552-97ff-4f4a-8724-bb1dc7bd326e"
+      },
+      {
+        "case": "expired",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "7a040204-2754-400c-8abf-e1cb2f51bd1e"
+      },
+      {
+        "case": "restored",
+        "expected": "SUCCESS",
+        "actual": "SUCCESS",
+        "trace": "1b8e233e-b280-4ddd-b209-b988911a9f39"
+      },
+      {
+        "case": "revoke-again",
+        "expected": "NOT_AUTHORIZED",
+        "actual": "NOT_AUTHORIZED",
+        "trace": "839a82e8-a06c-4940-b4fb-ec7d5f6195bb"
+      }
+    ],
+    "entry": [],
+    "direct": null
+  }
+]

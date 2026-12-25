@@ -1,0 +1,249 @@
+[
+  {
+    "step": "absent",
+    "value": {
+      "keyId": "UNAVAILABLE",
+      "failures": 0,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "NONE",
+      "ready": false,
+      "dropped": 0,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:25.988599500Z"
+  },
+  {
+    "step": "directory",
+    "value": {
+      "keyId": "UNAVAILABLE",
+      "failures": 0,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "NONE",
+      "ready": false,
+      "dropped": 0,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:26.051826400Z"
+  },
+  {
+    "step": "format",
+    "value": {
+      "keyId": "UNAVAILABLE",
+      "failures": 0,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "NONE",
+      "ready": false,
+      "dropped": 0,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:26.063004300Z"
+  },
+  {
+    "step": "short",
+    "value": {
+      "keyId": "UNAVAILABLE",
+      "failures": 0,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "NONE",
+      "ready": false,
+      "dropped": 0,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:26.064004500Z"
+  },
+  {
+    "step": "domain-separation",
+    "value": [
+      "528464da223faf24b4aa606a9ea8f517",
+      "2859eaecec83c91902e37f738322b18f",
+      "ea5a61481c05de4b959374ab4c666067",
+      "20cdc5a47c26788fe9231e1b260b1cce",
+      "af297cb320966f78df1419968933d817",
+      "49d247a293259b7e51a0d55f4678c5fe",
+      "77a28c3a09ad7605a3bcf3a406f4e299",
+      "46f97427de51356d276ebee60ba132b0"
+    ],
+    "time": "2026-12-25T08:34:26.064004500Z"
+  },
+  {
+    "step": "cold",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 0,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "NONE",
+      "ready": false,
+      "dropped": 0,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:26.066007200Z"
+  },
+  {
+    "step": "full",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 1,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "QUEUE_FULL_OR_CLOSING",
+      "ready": false,
+      "dropped": 4,
+      "queued": 4096,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:26.251764200Z"
+  },
+  {
+    "step": "retry",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 2,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "STORAGE_RETRY",
+      "ready": false,
+      "dropped": 4,
+      "queued": 4096,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:26.494528700Z"
+  },
+  {
+    "step": "retry",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 3,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "STORAGE_RETRY",
+      "ready": false,
+      "dropped": 4,
+      "queued": 4096,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:27.018983100Z"
+  },
+  {
+    "step": "retry",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 4,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "STORAGE_RETRY",
+      "ready": false,
+      "dropped": 4,
+      "queued": 4096,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:28.028187500Z"
+  },
+  {
+    "step": "drained",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 4,
+      "lastSuccessAt": "2026-12-25T08:34:34.272679300Z",
+      "duplicates": 0,
+      "lastFailure": "STORAGE_RETRY",
+      "ready": true,
+      "dropped": 4,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:34.363829100Z"
+  },
+  {
+    "step": "bad-row",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 8,
+      "lastSuccessAt": "2026-12-25T08:34:35.166876200Z",
+      "duplicates": 1,
+      "lastFailure": "UNKNOWN_RETRY_EXHAUSTED",
+      "ready": true,
+      "dropped": 4,
+      "queued": 0,
+      "permanentFailures": 2
+    },
+    "time": "2026-12-25T08:34:35.212162400Z"
+  },
+  {
+    "step": "account",
+    "value": {
+      "dropped": 4,
+      "injected": 4104,
+      "persisted": 4097,
+      "duplicate": 1,
+      "unexplained": 0,
+      "unknownAttempts": 3,
+      "quarantined": 2
+    },
+    "time": "2026-12-25T08:34:37.850549100Z"
+  },
+  {
+    "step": "restart",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 0,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "NONE",
+      "ready": true,
+      "dropped": 0,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:37.941591600Z"
+  },
+  {
+    "step": "undrained",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 4,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "STORAGE_RETRY",
+      "ready": false,
+      "dropped": 0,
+      "queued": 1,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:41.593678700Z"
+  },
+  {
+    "step": "shutdownMs",
+    "value": 3017,
+    "time": "2026-12-25T08:34:41.593678700Z"
+  },
+  {
+    "step": "cold-after-loss",
+    "value": {
+      "keyId": "e9aafa534b9fe38ead0b743784ed494a",
+      "failures": 0,
+      "lastSuccessAt": "",
+      "duplicates": 0,
+      "lastFailure": "NONE",
+      "ready": true,
+      "dropped": 0,
+      "queued": 0,
+      "permanentFailures": 0
+    },
+    "time": "2026-12-25T08:34:41.722048600Z"
+  },
+  {
+    "step": "verified-loss",
+    "value": 1,
+    "time": "2026-12-25T08:34:42.017547600Z"
+  }
+]

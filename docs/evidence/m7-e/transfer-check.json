@@ -1,0 +1,102 @@
+{
+  "metrics": {
+    "business": 3,
+    "requests": 4,
+    "phases": 10,
+    "emptyExecuted": 1
+  },
+  "checked": [
+    {
+      "trace": "d0265247-da84-4698-a6c9-4f067ea960ee",
+      "case": "before",
+      "request": "ed696faf-9e15-489b-ab6e-1b88a608f5db",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "66119e20-ccb0-4914-86b9-807a19676f4d",
+      "case": "new-denied",
+      "request": "ffb0b924-2854-462c-b4a6-a66afaccfadb",
+      "version": "2",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "c0be6060-08ea-46b2-abab-5c27e75ac45c",
+      "case": "held",
+      "request": "35ef2821-d2e7-4d8b-8ffc-74e3bacbbc1f",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "fda7c80c-db64-4a09-8197-3f0e732d6ed1",
+      "case": "after",
+      "request": "5034d394-00bc-4f4d-aec8-b8378ca692c5",
+      "version": "3",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    }
+  ],
+  "releases": [
+    {
+      "version": 1,
+      "revision": "1",
+      "requestId": "fc5b6564-906d-40cd-a59b-6715bdfa9175",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "LIST": 1,
+        "EXPOSE": 1,
+        "GRANT_ADD": 1
+      }
+    },
+    {
+      "version": 2,
+      "revision": "2",
+      "requestId": "b78820ec-010b-48d9-998f-8b036ccb94bb",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "DELIST": 1,
+        "HIDE": 1,
+        "GRANT_REVOKE": 1
+      }
+    },
+    {
+      "version": 3,
+      "revision": "3",
+      "requestId": "f0d607d9-712c-438d-9f3a-a64ea4595771",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "LIST": 1,
+        "EXPOSE": 1,
+        "GRANT_ADD": 1
+      }
+    }
+  ]
+}

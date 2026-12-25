@@ -1,0 +1,134 @@
+{
+  "metrics": {
+    "business": 4,
+    "requests": 5,
+    "phases": 13,
+    "emptyExecuted": 1
+  },
+  "checked": [
+    {
+      "trace": "270384e7-112b-4817-95fc-8f0e8f0b7341",
+      "case": "legacy-call",
+      "request": "b3b583dd-2c7a-4fb9-ae58-49f27055f2b0",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "04c877e3-4030-49e4-aaa7-fd3161c9fbba",
+      "case": "legacy-call",
+      "request": "1301d7d6-0cea-412a-8cd8-1adc4163cc12",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "da18f9d4-ed23-485d-8568-b628db2cf358",
+      "case": "legacy-call",
+      "request": "56f62ad1-a49a-45f5-ada2-742d4cf31098",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "a444d6e4-98dd-42f7-a260-124306058cb5",
+      "case": "legacy-call",
+      "request": "90d87f5e-c45e-4498-9ecd-05bddabd6e0b",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "fa77cde2-71b3-4251-b545-a01e4fcfa4e9",
+      "case": "legacy-call",
+      "request": "2457f6b1-a269-442b-9ed6-a9f535ea3d2d",
+      "version": "2",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    }
+  ],
+  "releases": [
+    {
+      "version": 1,
+      "revision": "4",
+      "requestId": "a326ac3f-72ad-48bf-bf85-7d80861c3a18",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "LIST": 2,
+        "EXPOSE": 2,
+        "GRANT_ADD": 8
+      }
+    },
+    {
+      "version": 2,
+      "revision": "7",
+      "requestId": "430736b4-0f65-47cc-9add-8e6007a49ae9",
+      "reviewer": "research-REVIEWER",
+      "publisher": "platform",
+      "matched": {
+        "GRANT_REVOKE": 4
+      }
+    },
+    {
+      "version": 3,
+      "revision": "8",
+      "requestId": "99c9e993-bb1d-41c8-8c3e-5a60f20d20c6",
+      "reviewer": "research-REVIEWER",
+      "publisher": "research-REVIEWER",
+      "matched": {
+        "DELIST": 1,
+        "HIDE": 1
+      }
+    },
+    {
+      "version": 4,
+      "revision": "9",
+      "requestId": "a033bed2-c133-4d74-844d-5d70484ea025",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "GRANT_DISABLE": 1,
+        "GRANT_INTERVAL": 1
+      }
+    },
+    {
+      "version": 5,
+      "revision": "10",
+      "requestId": "3705883c-e2c3-4fd3-9a5e-52a877c4dbde",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "GRANT_ENABLE": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "metrics": {
+    "business": 1,
+    "requests": 4,
+    "phases": 6,
+    "emptyExecuted": 3
+  },
+  "checked": [
+    {
+      "trace": "ffa2e23e-e8c2-494c-bcd0-a485ab0b6b51",
+      "case": "off-False",
+      "request": "6d551626-b257-4516-a3a0-86cf9a424060",
+      "version": "1",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "35e053a2-5fe6-427a-b969-62a49badc2ff",
+      "case": "unconfirmed",
+      "request": "3ff8b4c9-4848-458b-ba38-5e587fbd7f4b",
+      "version": "1",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "dfb9dcc5-df08-4951-8344-17c8c1075d2e",
+      "case": "off-True",
+      "request": "06de52db-1d9b-479c-ab75-aa6a371cc70e",
+      "version": "2",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "b3544880-c3a5-400c-930e-9d55ffcd3023",
+      "case": "approved",
+      "request": "97321aad-fad0-4c9a-a2cc-567369f07f0a",
+      "version": "2",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    }
+  ]
+}

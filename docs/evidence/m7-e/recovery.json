@@ -1,0 +1,107 @@
+[
+  {
+    "time": "2026-12-25T09:03:46.997+00:00",
+    "group": "outage",
+    "event": "cycle",
+    "cycle": 1,
+    "times": {
+      "stopped": "2026-12-25T09:02:58.972+00:00",
+      "offline": "2026-12-25T09:02:59.948+00:00",
+      "start": "2026-12-25T09:02:59.948+00:00",
+      "ready": "2026-12-25T09:03:23.056+00:00",
+      "definition": "2026-12-25T09:03:23.079+00:00",
+      "visible": "2026-12-25T09:03:45.940+00:00",
+      "healthy": "2026-12-25T09:03:45.957+00:00",
+      "confirmed": "2026-12-25T09:03:46.997+00:00"
+    },
+    "session": "fresh after visibility",
+    "selectionTime": "UNKNOWN",
+    "firstOutcome": "DOWNSTREAM_ERROR",
+    "firstTrace": "19912415-3644-4739-9bac-422e2b91baeb",
+    "firstFromVisibleMs": 78
+  },
+  {
+    "time": "2026-12-25T09:04:16.697+00:00",
+    "group": "outage",
+    "event": "cycle",
+    "cycle": 2,
+    "times": {
+      "stopped": "2026-12-25T09:03:47.094+00:00",
+      "offline": "2026-12-25T09:03:48.366+00:00",
+      "start": "2026-12-25T09:03:48.366+00:00",
+      "ready": "2026-12-25T09:04:11.410+00:00",
+      "definition": "2026-12-25T09:04:11.420+00:00",
+      "healthy": "2026-12-25T09:04:15.604+00:00",
+      "visible": "2026-12-25T09:04:15.649+00:00",
+      "confirmed": "2026-12-25T09:04:16.697+00:00"
+    },
+    "session": "fresh after visibility",
+    "selectionTime": "UNKNOWN",
+    "firstOutcome": "DOWNSTREAM_ERROR",
+    "firstTrace": "49d2bbdb-3f3b-4de6-9175-656a1ca85c06",
+    "firstFromVisibleMs": 62
+  },
+  {
+    "time": "2026-12-25T09:04:47.001+00:00",
+    "group": "outage",
+    "event": "cycle",
+    "cycle": 3,
+    "times": {
+      "stopped": "2026-12-25T09:04:16.790+00:00",
+      "offline": "2026-12-25T09:04:18.114+00:00",
+      "start": "2026-12-25T09:04:18.114+00:00",
+      "ready": "2026-12-25T09:04:41.522+00:00",
+      "definition": "2026-12-25T09:04:41.585+00:00",
+      "healthy": "2026-12-25T09:04:45.793+00:00",
+      "visible": "2026-12-25T09:04:45.949+00:00",
+      "confirmed": "2026-12-25T09:04:47.001+00:00"
+    },
+    "session": "fresh after visibility",
+    "selectionTime": "UNKNOWN",
+    "firstOutcome": "DOWNSTREAM_ERROR",
+    "firstTrace": "4ea27b9c-883c-497b-ae99-1d03c62aa9fe",
+    "firstFromVisibleMs": 62
+  },
+  {
+    "time": "2026-12-25T09:05:16.863+00:00",
+    "group": "outage",
+    "event": "cycle",
+    "cycle": 4,
+    "times": {
+      "stopped": "2026-12-25T09:04:47.096+00:00",
+      "offline": "2026-12-25T09:04:48.261+00:00",
+      "start": "2026-12-25T09:04:48.262+00:00",
+      "ready": "2026-12-25T09:05:10.791+00:00",
+      "definition": "2026-12-25T09:05:10.825+00:00",
+      "healthy": "2026-12-25T09:05:16.100+00:00",
+      "visible": "2026-12-25T09:05:16.573+00:00",
+      "confirmed": "2026-12-25T09:05:16.863+00:00"
+    },
+    "session": "fresh after visibility",
+    "selectionTime": "UNKNOWN",
+    "firstOutcome": "SUCCESS",
+    "firstTrace": "82c1c51c-fb22-4620-b608-f5b52bf5cecb",
+    "firstFromVisibleMs": 156
+  },
+  {
+    "time": "2026-12-25T09:05:46.746+00:00",
+    "group": "outage",
+    "event": "cycle",
+    "cycle": 5,
+    "times": {
+      "stopped": "2026-12-25T09:05:16.964+00:00",
+      "offline": "2026-12-25T09:05:17.792+00:00",
+      "start": "2026-12-25T09:05:17.792+00:00",
+      "ready": "2026-12-25T09:05:41.019+00:00",
+      "definition": "2026-12-25T09:05:41.066+00:00",
+      "healthy": "2026-12-25T09:05:46.153+00:00",
+      "visible": "2026-12-25T09:05:46.442+00:00",
+      "confirmed": "2026-12-25T09:05:46.746+00:00"
+    },
+    "session": "fresh after visibility",
+    "selectionTime": "UNKNOWN",
+    "firstOutcome": "SUCCESS",
+    "firstTrace": "3068b19e-3ed1-4286-9513-ba4d981071e2",
+    "firstFromVisibleMs": 172
+  }
+]

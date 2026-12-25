@@ -1,0 +1,54 @@
+{
+  "counts": {
+    "events": 26,
+    "bytes": 36758137,
+    "query": 97,
+    "runtime": 1975,
+    "console": 34,
+    "delivery": 72
+  },
+  "skippedByType": {
+    "input": 84,
+    "extensionless": 806,
+    ".db": 119,
+    ".class": 65,
+    ".ServerProvider": 26,
+    ".properties": 52,
+    ".xml": 26,
+    ".lck": 26,
+    ".ctrl": 52,
+    ".dat": 3239,
+    ".jar": 703,
+    ".dll": 31,
+    ".yml": 3,
+    ".sst": 50,
+    ".java": 2
+  },
+  "positiveChecks": 121,
+  "types": [
+    "argument",
+    "credential",
+    "exception",
+    "identity",
+    "key",
+    "result"
+  ],
+  "hits": [],
+  "supplementaryDocuments": 7,
+  "preExistingMatches": [
+    {
+      "file": "V2.0_ISSUES.md",
+      "line": 39,
+      "baseline": "c550c9d",
+      "issue": "M4-P1-01",
+      "reason": "unchanged demo fixture reference"
+    },
+    {
+      "file": "V2.0_M7_TEST_PLAN.md",
+      "line": 90,
+      "baseline": "c550c9d",
+      "issue": "M4-P1-01",
+      "reason": "unchanged demo fixture reference"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "metrics": {
+    "business": 6,
+    "requests": 5,
+    "phases": 15,
+    "emptyExecuted": 0,
+    "requestsWithoutPersistence": 1,
+    "unflushed": 3
+  },
+  "checked": [
+    {
+      "trace": "df8baedf-cb85-40c8-91bb-69dc03695be6",
+      "case": "blocked",
+      "request": "c66909b3-d93b-4583-b8c7-930d7ab5143e",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "f0979561-fba6-4501-bf47-813863853103",
+      "case": "restored",
+      "request": "131d08f0-b237-4cf6-9458-b1c9237eaf6e",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "6f114646-be4f-4317-a3a9-29cccfdbc050",
+      "case": "long-reply",
+      "request": "7f938ca0-9d5f-479c-b69f-0f957e9b8c7f",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "47282c1d-fe25-48a8-b696-6b3330440941",
+      "case": "after-long",
+      "request": "02986229-6e92-48fc-a6ae-c871d8f47fea",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "41d8abbb-296c-420f-bf7b-de0ce54fdf26",
+      "case": "restart",
+      "request": "2889ab9b-c5c1-4c84-bcb4-e34939a99409",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    }
+  ]
+}

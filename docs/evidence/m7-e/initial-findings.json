@@ -1,0 +1,50 @@
+[
+  {
+    "id": "E-PREP-01",
+    "category": "environment",
+    "observed": "系统防火墙调整不可用。独立 Nacos 用临时 gRPC Provider，仅加载到本轮副本，核验含 7848 在内全部回环。",
+    "action": "5aec53e"
+  },
+  {
+    "id": "M7-E-P0-01",
+    "category": "product",
+    "observed": "transfer-58daa9e7，B 对旧 COMPLETED 应为空，实际返回 1。SQL 只比较完成时刻。按本次归属的准入记录过滤，未改历史。54 个查询复验及 C/D 关联回归。",
+    "action": "ef9e1c5/ad5715a"
+  },
+  {
+    "id": "E-DRIVER-01",
+    "category": "evidence",
+    "observed": "Windows 旧库导出中文不匹配。显式 UTF-8 后只读重查同一停写副本。",
+    "action": "db03809"
+  },
+  {
+    "id": "E-DRIVER-02",
+    "category": "test",
+    "observed": "storage-3bc0b82c，查询已返回 200，事件记录器 kind 重名 TypeError，改 journalType。",
+    "action": "4548835"
+  },
+  {
+    "id": "E-OBS-01",
+    "category": "shutdown",
+    "observed": "stall-defafcb9，业务入库成功且客户端原 POST 200，第二 POST 500，HTTPStatusError。未捕获第二次请求方法。关停重复等待产生 KeyError，PID 14728 退出 0，31.562s。单一关停任务，预取 schema 并分方法记录。stall-c0fdcc5e 业务 200 一次，留连接 33.437s 后超时退出 0，GET 和 DELETE 500。",
+    "action": "4e7e719"
+  },
+  {
+    "id": "E-ENV-02",
+    "category": "environment",
+    "observed": "outage-3d0dbc94，Python 服务首次注册 ReadTimeout，收尾识别进程已退出，未开始五轮。初始 Python 注册先于 JVM 并发启动，恢复阶段无额外预热。",
+    "action": "9cb36b3"
+  },
+  {
+    "id": "E-DRIVER-03",
+    "category": "test",
+    "observed": "storage-d6666e91，V3 只有用户和角色授权，预期应用成功错误，实际列表为空。按独立授权模型增加 V3 显式拒绝、V4 独立应用授权成功断言。",
+    "action": "70da6e3"
+  },
+  {
+    "id": "E-DRIVER-04",
+    "category": "evidence",
+    "observed": "离线汇总首次按 start 对 exit 时未覆盖 M5 旧驱动的 listen.pid。按旧格式纳入十个子进程，不忽略退出记录。",
+    "action": "cf05e82"
+  }
+]

@@ -1,0 +1,206 @@
+{
+  "metrics": {
+    "business": 10,
+    "requests": 11,
+    "phases": 31,
+    "emptyExecuted": 1
+  },
+  "checked": [
+    {
+      "trace": "8778998c-1ed7-4abf-a93d-a4f662364762",
+      "case": "firstorder-user",
+      "request": "b9770ee8-8f61-478e-94b7-7b10b7d1790d",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "1c9a56a8-0f3e-44a0-b062-469cd5f88dcb",
+      "case": "firstorder-app",
+      "request": "df6ea1a8-cba0-49af-8be3-d6713b144ad6",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "759ce109-b898-4a4a-9988-743d749a8c76",
+      "case": "admin-restartorder-user",
+      "request": "8593745e-0b4f-4f90-b59e-07503a1c807d",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "6fb63279-60fd-48c8-98cc-b8c0e9e4d1f3",
+      "case": "admin-restartorder-app",
+      "request": "d108bc57-1149-4d29-904e-9e957f47801f",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "b3d20164-e152-4fa0-814f-e59e00cd0c35",
+      "case": "gateway-restartorder-user",
+      "request": "de8a411d-efaf-41c7-9b6a-1a6c05bc9fc7",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "197ffc74-7d8e-45f7-af91-38eb2d07e228",
+      "case": "gateway-restartorder-app",
+      "request": "b26309cb-4ea9-4a0f-97d0-9b930afc3070",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "5345f353-3dd4-4e41-a278-ee096b38c40d",
+      "case": "still-K1",
+      "request": "f158ffa6-8d08-478c-b564-c03509c4525f",
+      "version": "3",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "4664fbcb-0366-4690-b318-e0e7caf82cf3",
+      "case": "K2-user",
+      "request": "c754e43a-ffb5-4866-aac4-b3f6a978ee42",
+      "version": "3",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "9a42ee28-0638-41c4-95b3-96db7a561d12",
+      "case": "K2-app-without-grant",
+      "request": "e93aab35-ae2a-4a71-bf21-d6325b4e9f82",
+      "version": "3",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "167edbdf-238a-4d43-ba69-9bbfe3b92028",
+      "case": "K2-apporder-user",
+      "request": "55b15baa-be13-4cd2-af7f-d8d615d54a9c",
+      "version": "4",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "1f12046d-4492-4715-810e-3d9af98b53d7",
+      "case": "K2-apporder-app",
+      "request": "6a82887d-06ae-4927-8bd4-6f0c82a6a5e6",
+      "version": "4",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    }
+  ],
+  "releases": [
+    {
+      "version": 1,
+      "revision": "1",
+      "requestId": "f73ed38b-a9f8-491b-98a6-2ad4d0850bf5",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "LIST": 1,
+        "EXPOSE": 1,
+        "GRANT_ADD": 4
+      }
+    },
+    {
+      "version": 2,
+      "revision": "2",
+      "requestId": "120aa6bd-8f8c-4365-b63f-49ad2901a775",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "GRANT_REVOKE": 3
+      }
+    },
+    {
+      "version": 3,
+      "revision": "3",
+      "requestId": "bd050b8e-0d44-421d-849f-3a7592d6fcac",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "GRANT_ADD": 1
+      }
+    },
+    {
+      "version": 4,
+      "revision": "4",
+      "requestId": "cead00b4-786e-4a66-82c1-49948c2811cd",
+      "reviewer": "platform",
+      "publisher": "platform",
+      "matched": {
+        "GRANT_ADD": 2
+      }
+    }
+  ]
+}

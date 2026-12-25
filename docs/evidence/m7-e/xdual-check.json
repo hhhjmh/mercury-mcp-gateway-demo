@@ -1,0 +1,1128 @@
+{
+  "metrics": {
+    "business": 35,
+    "requests": 86,
+    "phases": 172,
+    "emptyExecuted": 44
+  },
+  "checked": [
+    {
+      "trace": "1d7b0d34-9b65-4110-8a2a-76da4c632fe6",
+      "case": "owner",
+      "request": "570ca236-6830-41e8-9338-1f97f3ffe05c",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "4f1b08f9-01d6-484c-bdba-2b805da6ce78",
+      "case": "range",
+      "request": "f06f8c30-6df9-44bf-98d1-cedd64748fc0",
+      "version": "1",
+      "outcome": "ACCESS_DENIED",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "b31820aa-039b-461a-af5d-eeac0d6a9a25",
+      "case": "missing-input",
+      "request": "4b3a63b8-5010-4501-8993-22bd759b7f93",
+      "version": "1",
+      "outcome": "INVALID_ARGUMENT",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "0a8ea621-8808-4e40-9c55-946167ab8770",
+      "case": "invalid-input",
+      "request": "e39267e1-4e9a-4188-a5ed-a26e6a92ff8c",
+      "version": "1",
+      "outcome": "INVALID_ARGUMENT",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "513e17e4-73d1-48f4-b2a9-22045aa8f988",
+      "case": "scope",
+      "request": "a138be67-1be7-4368-a9bb-0348f6e78254",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "ebf30175-e5a8-48be-868b-8311f135672c",
+      "case": "scope",
+      "request": "08872cbc-a2a2-4477-8975-2f9aed19e7e6",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "e796a9d2-f419-4e50-a82b-c8a505b07fdb",
+      "case": "scope",
+      "request": "88c819e1-efba-4bea-933e-0d4c68cc9cfa",
+      "version": "1",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "71633fe5-119d-471b-8d82-dd69ff4862eb",
+      "case": "scope",
+      "request": "56f335f0-e186-41fe-add5-0f904bbaec27",
+      "version": "1",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "13f289d1-acdf-4be7-9192-8eddd048bdd1",
+      "case": "scope",
+      "request": "ea758b5c-14b5-4dd6-aea3-a16d291b9396",
+      "version": "1",
+      "outcome": "ACCESS_DENIED",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "f654551c-220d-44ee-a45a-259e8307deae",
+      "case": "USER-absent",
+      "request": "43b53270-07aa-4eda-88fd-ce74afaed43f",
+      "version": "2",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "6e3fafcc-495f-43b5-a336-b6c4767bef9f",
+      "case": "USER-disabled",
+      "request": "801ee421-d5c1-41f7-b0eb-85bd336fdbd2",
+      "version": "3",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "3bfd07bf-4f05-478b-8a2f-7ea4803715f1",
+      "case": "USER-future",
+      "request": "562c5b1c-5225-4b09-b005-37e250657841",
+      "version": "4",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "cd33ad6e-894a-4415-99d9-c4fde39fb841",
+      "case": "USER-expired",
+      "request": "205b4026-77cb-4fed-9851-b3b3d6bc091a",
+      "version": "5",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "ed6b326b-3513-4adb-8b03-2114f61322ff",
+      "case": "USER-active",
+      "request": "e87aa8c5-1168-4257-a54c-56a5d8441d6d",
+      "version": "6",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "c92660b2-747a-4846-8b21-2d1b8a953406",
+      "case": "USER-revoked",
+      "request": "ef94d0eb-3b97-46e7-a0c0-4c69e6232b55",
+      "version": "7",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "b6bbba29-8f93-45b5-a997-118ecef9a8ca",
+      "case": "USER-again",
+      "request": "b9475607-e32e-4529-a68a-acc1331dfed1",
+      "version": "8",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "71fa83b1-ff27-42f2-a9ae-c4aa778890fd",
+      "case": "USER-isolated",
+      "request": "7a056096-0d7e-40fb-9d73-7d7b5392b9eb",
+      "version": "8",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "2207a8d7-f51c-47e4-947e-5573bcc8f620",
+      "case": "USER-isolated",
+      "request": "302f205f-474b-46c9-91d0-a6f357b3a645",
+      "version": "8",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "e7f0ea94-6d3a-451d-9f19-3cc51518fffa",
+      "case": "USER-isolated",
+      "request": "4babc57e-11d3-4777-bf02-3f6480dae88f",
+      "version": "8",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "ba52af9a-9e5f-4f23-8ade-8fa26feaae04",
+      "case": "DEPARTMENT-absent",
+      "request": "f5e9ce36-a513-4292-895d-b67597179860",
+      "version": "9",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "f3d46821-77b8-47ec-837e-a65e8c388ea3",
+      "case": "DEPARTMENT-disabled",
+      "request": "d5c5a111-3bd3-46d3-959e-223761c51434",
+      "version": "10",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "ed977058-b39f-4c36-acb1-bc209365a7eb",
+      "case": "DEPARTMENT-future",
+      "request": "708bb7f4-6341-416c-a765-65cc52644f97",
+      "version": "11",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "523a2bfc-c3cb-45d2-9992-d960e47f309f",
+      "case": "DEPARTMENT-expired",
+      "request": "da5eab63-0add-4c4e-8b1c-63dd4daf72ef",
+      "version": "12",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "86e0e959-4812-47b6-b679-398f75eb9279",
+      "case": "DEPARTMENT-active",
+      "request": "f1100628-6407-4342-a9a3-a75bf1ed363d",
+      "version": "13",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "63391bf3-dc3d-4f1f-b7e2-a66b31453342",
+      "case": "DEPARTMENT-revoked",
+      "request": "956d9729-8b74-4b59-8e30-b574c28cdba7",
+      "version": "14",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "262386bb-08c5-4ae4-a386-3dc79a826a8f",
+      "case": "DEPARTMENT-again",
+      "request": "25523537-b2d0-4933-926a-77c3cf1ad8ad",
+      "version": "15",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "ba30cc2a-2af4-46f8-a726-9bfe4132d6bc",
+      "case": "DEPARTMENT-isolated",
+      "request": "f2d4857a-953a-4ddf-89b6-5a7dfd856727",
+      "version": "15",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "85d10623-afa5-4af5-a907-eafe295d940f",
+      "case": "DEPARTMENT-isolated",
+      "request": "74edf707-3e00-47a1-b1c4-9b958bc47aad",
+      "version": "15",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "b3dad842-6af5-4000-940a-299c3b168446",
+      "case": "DEPARTMENT-isolated",
+      "request": "c33c061e-5a7b-4964-9373-cfbf5ee742ff",
+      "version": "15",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "d3256899-024f-43a1-adc1-dc3f364cf8e6",
+      "case": "ROLE-absent",
+      "request": "5e66d102-d5a5-4f9e-b4c9-23876ba357bd",
+      "version": "16",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "9b6116aa-3ecf-4b0d-b05d-227cb70cbfde",
+      "case": "ROLE-disabled",
+      "request": "51d631f8-2e1e-46c3-aa89-11bb865e5a75",
+      "version": "17",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "862a3746-0566-43ee-94be-290c8f9f5e3b",
+      "case": "ROLE-future",
+      "request": "68e23241-9e83-418a-a22a-24d34d7c08e8",
+      "version": "18",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "256a0bfc-e853-4261-be12-a3e5e871899e",
+      "case": "ROLE-expired",
+      "request": "4045dc39-a0f4-451e-bd88-a633104cb206",
+      "version": "19",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "3d8ea304-2ce9-46bc-b893-32bb74f6e7bb",
+      "case": "ROLE-active",
+      "request": "dc087a0b-9b12-4194-98b1-c98c78f4011d",
+      "version": "20",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "ae23455b-f5c9-497d-b09c-f68d7062655d",
+      "case": "ROLE-revoked",
+      "request": "8aa5910b-63d0-4661-9fa1-00113665e554",
+      "version": "21",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "90af15fd-80da-49c4-8510-e3bbcdf76efe",
+      "case": "ROLE-again",
+      "request": "c50a90a8-8b64-4d61-884a-13e20577ba6a",
+      "version": "22",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "e82785c1-3220-4e2b-8576-e8ebe77c59e2",
+      "case": "ROLE-isolated",
+      "request": "7fd33fa6-7c17-4b33-929f-d3d52f883e24",
+      "version": "22",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "11afadc7-6081-4d68-bb67-17bd9346e767",
+      "case": "ROLE-isolated",
+      "request": "9f8d10f2-1595-446a-b43a-7a6c569e5e7d",
+      "version": "22",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "f3287ce5-d7d3-4def-b311-548e06e358ea",
+      "case": "ROLE-isolated",
+      "request": "426f05ed-7d8a-43a1-9d75-9ef149d1d810",
+      "version": "22",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "f8e418c7-cb7d-4b41-a46f-b08ce290d94d",
+      "case": "APPLICATION-absent",
+      "request": "694e8d1a-1e10-4d82-a682-d7313505168a",
+      "version": "23",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "17431c4f-39b9-44a1-ae4c-18f1e236a821",
+      "case": "APPLICATION-disabled",
+      "request": "138a10c5-4ebe-488a-a2e3-a755a4f22800",
+      "version": "24",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "bcd13425-9ce3-4de0-8801-aa7a3799ec6e",
+      "case": "APPLICATION-future",
+      "request": "1112ed4e-4692-4d00-a53e-92cbce4080e8",
+      "version": "25",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "bd155d9e-e0e1-4e6f-9742-165a00936110",
+      "case": "APPLICATION-expired",
+      "request": "221e94cd-896d-439f-a0a1-7b404f5c32ba",
+      "version": "26",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "6a3fbbfa-28f1-40ea-a56e-a47c866e6025",
+      "case": "APPLICATION-active",
+      "request": "36240214-c035-4102-94d7-82471ef0cb87",
+      "version": "27",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "2ad94e61-2659-4302-9fda-0a6f70c67594",
+      "case": "APPLICATION-revoked",
+      "request": "4a9bc812-746a-4b7e-8fd6-aca4310e4707",
+      "version": "28",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "9bb0904e-4313-4767-8ec2-8d4073ab6096",
+      "case": "APPLICATION-again",
+      "request": "a22f075a-b193-41bb-bd1f-51ce62ead184",
+      "version": "29",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "c51e9a1a-4e3b-482c-a6fd-a9b2d3e3dfe1",
+      "case": "APPLICATION-isolated",
+      "request": "b84d9ba8-c2ec-4c08-8cff-8ba896c28425",
+      "version": "29",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "ca756839-696b-44ea-af3a-343bc4463fd9",
+      "case": "APPLICATION-isolated",
+      "request": "c8292452-0dc6-4bf2-957e-01208a5944df",
+      "version": "29",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "d1aefa5a-832a-49ea-b192-7feb71fac012",
+      "case": "remaining-3",
+      "request": "019849dc-b6da-4fa9-90b7-103011b8b807",
+      "version": "30",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "efa67b7d-5ba5-4ad5-87d4-a31b518234a3",
+      "case": "remaining-2",
+      "request": "c1dbda02-3016-40c5-9781-79a47d23e6ad",
+      "version": "31",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "871b48cd-7a5f-4a50-9480-547a10956f2d",
+      "case": "remaining-1",
+      "request": "5e0a6447-bcf4-4dbf-b79b-579beb0c2bb2",
+      "version": "32",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "04ae2dc9-9959-44f1-9052-2beb98300e74",
+      "case": "remaining-0",
+      "request": "541003de-170b-41a9-bf31-37712b2cd694",
+      "version": "33",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "38fa0996-a4ef-4a18-ad4a-b6e3e39bd82c",
+      "case": "department",
+      "request": "bb09ce4e-08a9-4ada-8328-7fc6cf50d84d",
+      "version": "34",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "6a51cc9d-0046-4db7-84f3-791ee6493585",
+      "case": "department",
+      "request": "50f48c95-49b8-4053-bd70-3f0191898c8d",
+      "version": "34",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "04999074-08a8-48da-a8da-1125ac92fb71",
+      "case": "department",
+      "request": "e13cf6c1-b579-4669-8063-3ffbc0b6303b",
+      "version": "34",
+      "outcome": "ACCESS_DENIED",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "11655516-0d34-444b-855a-c9d7dfbac54a",
+      "case": "department",
+      "request": "9bef2f62-6a0e-4868-a94e-409a064b4bd3",
+      "version": "34",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "b456a37c-53a7-4524-8afb-28bc8322fe77",
+      "case": "before-outage",
+      "request": "43434561-a2fe-4737-a079-3a7ec65c75b1",
+      "version": "35",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "e3b2cbe0-e753-4f98-8feb-1d5d605ad24e",
+      "case": "within-lease",
+      "request": "ba9391a1-9563-448f-aebd-62fabd92ebcd",
+      "version": "35",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "a431241c-7e7f-4321-9b6f-bba8041e2954",
+      "case": "expired",
+      "request": "49ee8d6e-dd61-4a65-a9df-03816d936788",
+      "version": "35",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "2bc4374a-f66c-444f-97cc-8ecab652ea62",
+      "case": "restored",
+      "request": "57c99170-1ecb-40d9-80b7-6ba538ac9e6a",
+      "version": "35",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "dd73f44e-2c33-4f61-9692-8ac01054be91",
+      "case": "revoke-again",
+      "request": "395d5a9a-f575-47b7-a269-bfe8b4933585",
+      "version": "36",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "2959d683-f90e-42a9-b06b-5fa556ebd520",
+      "case": "size-17000",
+      "request": "c4b00ca7-b734-466f-b311-844641ba7c1a",
+      "version": "37",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "1f449fd9-ced6-493d-85ae-55c02a3d8a75",
+      "case": "size-1048576",
+      "request": "f5d5c60f-9132-40e9-bb1f-6b45ab4d752c",
+      "version": "37",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "2ca387d5-5fbc-440e-850f-95954d202ebd",
+      "case": "size-1048577",
+      "request": "638719b7-cd33-4eec-b354-d31af44f4c19",
+      "version": "37",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "ae6ef74d-0dcb-4b90-ac05-efa92f8a6917",
+      "case": "size-recovery",
+      "request": "645d96b0-77a3-4492-a178-589c8f82dfc1",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "53acce5b-e8bf-4774-8c65-0eb740db1f28",
+      "case": "incomplete",
+      "request": "16a9b333-c194-482a-a83b-3065a7c08642",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "3d1e6abe-416a-4db4-9983-473677247b56",
+      "case": "format",
+      "request": "1b382ede-7ff8-457f-ae1b-a8fef0bcbce6",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "f8899d16-abf8-478c-a532-b5b6543f1d92",
+      "case": "old",
+      "request": "5f23bd6b-66ff-4062-94bc-a8e2610909ca",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "f010c587-7ad5-4c16-8a84-6e9f1ff50df8",
+      "case": "conflict",
+      "request": "27886c5b-460a-4dad-9c04-c4312c8dabbd",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "b7a4b395-19be-45bd-a38d-7ea22a0ac79f",
+      "case": "illegal-ref",
+      "request": "29e25d15-eed0-44fa-8476-d52430a445a2",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "a67ada5c-f5b0-4471-8b4c-23b6c94545d4",
+      "case": "illegal-subject",
+      "request": "1d2bbe31-0474-4e57-ab53-5a622a6a9cdb",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "22b070a2-7043-47ef-90fd-b59a96b2e6d0",
+      "case": "absolute-expiry",
+      "request": "d08be5ed-dcf7-46f0-9d2f-95f52bc36943",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "f00cddc3-5dfc-420c-b3f1-0c1c85e4b931",
+      "case": "same",
+      "request": "d20c67db-7b5e-418b-a69e-60d975921591",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "4c11a69f-40de-4afa-8227-efe46c34577e",
+      "case": "higher",
+      "request": "e203fdb3-02b1-4550-a8b6-15cc5e78a470",
+      "version": "39",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "64d137eb-934e-44e9-8081-d6d0f252a66c",
+      "case": "rollback-reissued",
+      "request": "5e724ebb-ae13-4391-850d-3b0feffdcc60",
+      "version": "40",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "a22089f0-89d2-48f7-ba34-3fde16943ec0",
+      "case": "restart-low",
+      "request": "989682da-36b9-433b-9fbe-9e5419b706d5",
+      "version": "0",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "f04204e8-01d6-4d0a-93ba-8fec647945ea",
+      "case": "restart-expired",
+      "request": "2243d565-c3c7-4f4f-a59b-cf636421c80f",
+      "version": "0",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "9457c107-75c5-4014-8441-c96933bbfc01",
+      "case": "restart-at-floor",
+      "request": "750b0c91-6250-42c5-89c1-1ef852c325f7",
+      "version": "40",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "c1369936-60e9-4dbd-b95f-ed84d6df93fa",
+      "case": "backup-and-floor-regressed",
+      "request": "0c685f1a-0908-4a57-bab5-3534d067ae3b",
+      "version": "38",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "f2b047dd-a900-4a04-85ae-f9d22a459e2e",
+      "case": "legacy-no-expansion",
+      "request": "853135a4-2475-4775-bc54-e8f58d9facad",
+      "version": "41",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "839334e8-42ee-4ee2-bdbf-aff1a08bd781",
+      "case": "wrong-loopback",
+      "request": "b4c8d975-4311-465d-b745-5324b6623616",
+      "version": "42",
+      "outcome": "TOOL_OFFLINE",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "014bcc00-c00b-4f67-873b-27e91910cb5f",
+      "case": "C-T07",
+      "request": "2599c4f1-23cd-4452-8ff0-ab7d79821661",
+      "version": "42",
+      "outcome": "RESULT_UNKNOWN",
+      "executed": null,
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "415167e9-5ced-4ddc-a3a1-74688853a306",
+      "case": "java-required",
+      "request": "b89a3671-a91d-45ed-b031-1c88a9a2e82d",
+      "version": "43",
+      "outcome": "INVALID_ARGUMENT",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "63a98c71-3217-49a4-8ef0-42f7f9fca55e",
+      "case": "java-type",
+      "request": "21099bd1-b52a-4f5d-b201-4856bffae1a7",
+      "version": "43",
+      "outcome": "INVALID_ARGUMENT",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "fac4a62c-b104-4586-a8b0-36592dfafcd4",
+      "case": "java-outside",
+      "request": "1b8b1297-1fd7-40c6-b8e3-6ef164d32d46",
+      "version": "43",
+      "outcome": "ACCESS_DENIED",
+      "executed": "FALSE",
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "1dd12087-ebcd-42e8-b127-187f0cb7b772",
+      "case": "java-after-errors",
+      "request": "199e0b26-a822-4112-b06b-22bb6c6e3183",
+      "version": "43",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    }
+  ]
+}

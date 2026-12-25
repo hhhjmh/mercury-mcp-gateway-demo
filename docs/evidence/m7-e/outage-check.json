@@ -1,0 +1,133 @@
+{
+  "metrics": {
+    "business": 6,
+    "requests": 9,
+    "phases": 24,
+    "emptyExecuted": 3
+  },
+  "checked": [
+    {
+      "trace": "177e74c9-7e1c-44ba-b089-c2cd97aa4ada",
+      "case": "cycle-0-0",
+      "request": "01016fd6-06ce-47ca-84a1-444397629adf",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "19912415-3644-4739-9bac-422e2b91baeb",
+      "case": "cycle-1-1",
+      "request": "20ff46b8-0121-4773-810c-5e7cdde3f328",
+      "version": "1",
+      "outcome": "DOWNSTREAM_ERROR",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED"
+      ]
+    },
+    {
+      "trace": "76af4d63-d8fe-4806-957a-c2c4c290a28c",
+      "case": "cycle-1-2",
+      "request": "8efb755f-4f88-4db0-93d0-11a48f4f4048",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "49d2bbdb-3f3b-4de6-9175-656a1ca85c06",
+      "case": "cycle-2-1",
+      "request": "7bf83775-14ac-4a68-9b07-9719fcf26ef3",
+      "version": "1",
+      "outcome": "DOWNSTREAM_ERROR",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED"
+      ]
+    },
+    {
+      "trace": "50b8bde4-6dff-4b0e-aaa3-2c4c5a1c4db9",
+      "case": "cycle-2-2",
+      "request": "337958aa-e64d-4410-932d-51093458ea0a",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "4ea27b9c-883c-497b-ae99-1d03c62aa9fe",
+      "case": "cycle-3-1",
+      "request": "b6e6d614-51d1-42bb-85d0-46c84ffa80ac",
+      "version": "1",
+      "outcome": "DOWNSTREAM_ERROR",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED"
+      ]
+    },
+    {
+      "trace": "f1c3d289-4251-4598-81be-34f78cd3f87d",
+      "case": "cycle-3-2",
+      "request": "b86217ed-0dc0-45b2-b86b-cff6085a5038",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "82c1c51c-fb22-4620-b608-f5b52bf5cecb",
+      "case": "cycle-4-1",
+      "request": "ffef1b76-709a-4bee-8f28-b86c036a208c",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "3068b19e-3ed1-4286-9513-ba4d981071e2",
+      "case": "cycle-5-1",
+      "request": "e8ca8b94-30de-4eca-b128-528e53d8f51d",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    }
+  ]
+}

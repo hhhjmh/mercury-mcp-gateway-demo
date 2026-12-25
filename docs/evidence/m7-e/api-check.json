@@ -1,0 +1,194 @@
+{
+  "metrics": {
+    "business": 8,
+    "requests": 14,
+    "phases": 30,
+    "emptyExecuted": 6
+  },
+  "checked": [
+    {
+      "trace": "f64a2400-0283-4e59-9310-8146631f5e25",
+      "case": "v1",
+      "request": "ef165802-e08c-4cd1-8c56-8c692555dc1e",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "e56b4f24-b6a2-4fb1-8e8b-a4dee10cd40d",
+      "case": "other",
+      "request": "1a468294-3abd-4d43-83a6-e8f80f97e20c",
+      "version": "1",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "6f5b57a3-2693-47c5-9cf4-9033719d3925",
+      "case": "application",
+      "request": "c9eef558-9d01-4313-afc3-252111487b0b",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "eea122d6-a5e3-45d6-bd61-2211d1416a0e",
+      "case": "mixed",
+      "request": "538990b4-38c7-4cc6-9791-12af544cfbd0",
+      "version": "1",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "69b2ff23-6bdf-476a-8456-f3a6f32b4f9a",
+      "case": "rules2",
+      "request": "2d010a9f-08a6-4805-957b-c1ae730a7dae",
+      "version": "2",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "c78f3a42-17c3-4117-9045-c5f842777fdb",
+      "case": "rules3",
+      "request": "f0934346-8c75-46aa-bd9a-a2ca1388c177",
+      "version": "3",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "938741e3-31f0-48a9-9a29-26effa316ac1",
+      "case": "rules4",
+      "request": "9bfc3fe3-5640-4b05-8472-a769e094e9a3",
+      "version": "4",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "c92706a8-f576-4418-be49-eec3c274acde",
+      "case": "rules5",
+      "request": "24ef265a-d715-47a2-850a-241516f7c72a",
+      "version": "5",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "5b55dc21-84a3-4375-83d4-7c1b4553faec",
+      "case": "stopped",
+      "request": "968b1927-6b9d-4d65-b58b-276427ccb95f",
+      "version": "5",
+      "outcome": "TOOL_OFFLINE",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "f975d469-48ee-4588-8177-ec55c21446f4",
+      "case": "recovered",
+      "request": "305aef43-510d-469e-94da-bd51f5763957",
+      "version": "5",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    },
+    {
+      "trace": "1e592d2d-82b6-46f2-9ec3-2cb84f6a9026",
+      "case": "closed",
+      "request": "4014330c-0e1a-4532-8392-cca3b452dea2",
+      "version": "7",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "bc2b494b-9388-4b79-9a77-9a93220ea026",
+      "case": "transferred",
+      "request": "de790276-7bd6-4fee-98c8-2f0e53976ec8",
+      "version": "7",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "7e44e45f-2703-42f0-a57c-ab72a776c6e7",
+      "case": "old-user",
+      "request": "721bef7c-bcb5-42ff-8d6e-82fdd475dcf1",
+      "version": "8",
+      "outcome": "NOT_AUTHORIZED",
+      "executed": null,
+      "actual": 0,
+      "stages": [
+        "DENIED"
+      ]
+    },
+    {
+      "trace": "02ca1c14-02c6-4bf1-8149-0f77ce29e3ce",
+      "case": "new-user",
+      "request": "4d00f797-befd-4ec2-93e5-f4ec7898b55b",
+      "version": "8",
+      "outcome": "SUCCESS",
+      "executed": "TRUE",
+      "actual": 1,
+      "stages": [
+        "ADMITTED",
+        "COMPLETED",
+        "DISPATCHED"
+      ]
+    }
+  ]
+}

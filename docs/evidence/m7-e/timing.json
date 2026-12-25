@@ -1,0 +1,15 @@
+{
+  "startLocal": "2026-12-25T16:05:16+08:00",
+  "first": "2026-12-25T08:11:56.470+00:00",
+  "last": "2026-12-25T09:07:46.608+00:00",
+  "groupsMs": 3018522,
+  "failuresMs": 513286,
+  "cleanupKnownMs": 37752,
+  "unknownCleanup": [
+    "stall-defafcb9",
+    "outage-3d0dbc94"
+  ],
+  "endCleanup": "2026-12-25T17:12:04.448+08:00",
+  "approxThroughCleanupMs": 4008448,
+  "finalCleanupFromFirstVerifiedMs": 50504
+}

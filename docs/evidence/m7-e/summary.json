@@ -1,0 +1,810 @@
+{
+  "selected": {
+    "adual": "adual-adf9c03a",
+    "aj": "aj-3222e356",
+    "ajfault": "ajfault-2933d7f4",
+    "ap": "ap-61341d48",
+    "apfault": "apfault-4ff92e1d",
+    "api": "api-d15e100d",
+    "m5": "m5-b8bf1d31",
+    "m6": "m6-94ad0dbd",
+    "migrate": "migrate-650faddc",
+    "outage": "outage-aaa8fbd1",
+    "pages": "pages-3b5fe9a1",
+    "stall": "stall-c0fdcc5e",
+    "storage": "storage-2f89b271",
+    "transfer": "transfer-f0dd3ced",
+    "xdual": "xdual-97fb618a",
+    "xj": "xj-48a12802",
+    "xjfault": "xjfault-23b7204c",
+    "xmigrate": "xmigrate-8451bc2d",
+    "xp": "xp-b429b9d7",
+    "xpfault": "xpfault-3af4d890"
+  },
+  "remaining": [],
+  "attempts": [
+    {
+      "run": "m5-b8bf1d31",
+      "group": "m5",
+      "start": "2026-12-25T08:11:56.470+00:00",
+      "end": "2026-12-25T08:15:25.146+00:00",
+      "product": "420178f0ade7c61a40ac1279266dd0fddfec0f1e",
+      "driver": "98fccdbcfc55fe8df61c659015cfdcc99d50ef1a",
+      "status": "PASS",
+      "wallMs": 209438,
+      "cleanupMs": 172,
+      "gateway": {},
+      "exit": 0,
+      "metrics": {
+        "business": 25,
+        "requests": 69,
+        "phases": 155,
+        "emptyExecuted": 30,
+        "direct": 44,
+        "directBusiness": 2
+      }
+    },
+    {
+      "run": "m6-31f1d850",
+      "group": "m6",
+      "start": "2026-12-25T08:16:02.216+00:00",
+      "end": "2026-12-25T08:19:16.829+00:00",
+      "product": "420178f0ade7c61a40ac1279266dd0fddfec0f1e",
+      "driver": "98fccdbcfc55fe8df61c659015cfdcc99d50ef1a",
+      "status": "PASS",
+      "wallMs": 195546,
+      "cleanupMs": 140,
+      "gateway": {},
+      "exit": 0,
+      "metrics": {
+        "business": 4,
+        "requests": 5,
+        "phases": 13,
+        "emptyExecuted": 1
+      }
+    },
+    {
+      "run": "transfer-58daa9e7",
+      "group": "transfer",
+      "start": "2026-12-25T08:19:24.213+00:00",
+      "end": "2026-12-25T08:20:35.077+00:00",
+      "product": "420178f0ade7c61a40ac1279266dd0fddfec0f1e",
+      "driver": "f62f12f4c24ab8866ddcde920ddb672466bcd7d8",
+      "status": "FAIL",
+      "wallMs": 71656,
+      "cleanupMs": 8688,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 1,
+      "failure": [
+        {
+          "time": "2026-12-25T08:20:26.387+00:00",
+          "group": "transfer",
+          "event": "failure",
+          "error": "ExceptionGroup"
+        }
+      ],
+      "cleanup": {
+        "time": "2026-12-25T08:20:35.076+00:00",
+        "group": "transfer",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": []
+      },
+      "dbCounts": {
+        "call_audit": 7,
+        "management_audit": 36,
+        "policy_review": 6,
+        "version_owner": 2,
+        "service_asset": 1
+      },
+      "ownedSince": "2026-12-25 16:20:25.695181+08",
+      "stages": [
+        {
+          "trace_id": "48f7fd9e-b629-49ab-860f-ca912283112c",
+          "request_id": "fbfe7a9b-7db1-43fe-afe7-6749a3c097c6",
+          "stage": "ADMITTED",
+          "policy_version": "1",
+          "recorded_at": "2026-12-25 08:20:23.71059+00",
+          "outcome": null
+        },
+        {
+          "trace_id": "48f7fd9e-b629-49ab-860f-ca912283112c",
+          "request_id": "fbfe7a9b-7db1-43fe-afe7-6749a3c097c6",
+          "stage": "DISPATCHED",
+          "policy_version": "1",
+          "recorded_at": "2026-12-25 08:20:24.374981+00",
+          "outcome": null
+        },
+        {
+          "trace_id": "48f7fd9e-b629-49ab-860f-ca912283112c",
+          "request_id": "fbfe7a9b-7db1-43fe-afe7-6749a3c097c6",
+          "stage": "COMPLETED",
+          "policy_version": "1",
+          "recorded_at": "2026-12-25 08:20:24.442955+00",
+          "outcome": "SUCCESS"
+        },
+        {
+          "trace_id": "63c4e3db-c224-4a35-9ac3-1f1fb8761859",
+          "request_id": "3acd113d-33e7-46e1-a488-716911cd693e",
+          "stage": "ADMITTED",
+          "policy_version": "1",
+          "recorded_at": "2026-12-25 08:20:24.731076+00",
+          "outcome": null
+        },
+        {
+          "trace_id": "63c4e3db-c224-4a35-9ac3-1f1fb8761859",
+          "request_id": "3acd113d-33e7-46e1-a488-716911cd693e",
+          "stage": "DISPATCHED",
+          "policy_version": "1",
+          "recorded_at": "2026-12-25 08:20:24.801845+00",
+          "outcome": null
+        },
+        {
+          "trace_id": "35962e2b-9645-4ec4-a98d-427bd5635f5e",
+          "request_id": "cc9e7d38-37f5-4548-8cfc-58580776de9d",
+          "stage": "DENIED",
+          "policy_version": "2",
+          "recorded_at": "2026-12-25 08:20:25.641624+00",
+          "outcome": "NOT_AUTHORIZED"
+        },
+        {
+          "trace_id": "63c4e3db-c224-4a35-9ac3-1f1fb8761859",
+          "request_id": "3acd113d-33e7-46e1-a488-716911cd693e",
+          "stage": "COMPLETED",
+          "policy_version": "1",
+          "recorded_at": "2026-12-25 08:20:25.864786+00",
+          "outcome": "SUCCESS"
+        }
+      ]
+    },
+    {
+      "run": "ajfault-2933d7f4",
+      "group": "ajfault",
+      "start": "2026-12-25T08:20:41.994+00:00",
+      "end": "2026-12-25T08:22:10.694+00:00",
+      "product": "420178f0ade7c61a40ac1279266dd0fddfec0f1e",
+      "driver": "f62f12f4c24ab8866ddcde920ddb672466bcd7d8",
+      "status": "PASS",
+      "wallMs": 89516,
+      "cleanupMs": 188,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 11,
+        "requests": 14,
+        "phases": 41,
+        "emptyExecuted": 4,
+        "direct": 8,
+        "directBusiness": 6
+      }
+    },
+    {
+      "run": "apfault-4ff92e1d",
+      "group": "apfault",
+      "start": "2026-12-25T08:22:12.184+00:00",
+      "end": "2026-12-25T08:23:26.672+00:00",
+      "product": "420178f0ade7c61a40ac1279266dd0fddfec0f1e",
+      "driver": "f62f12f4c24ab8866ddcde920ddb672466bcd7d8",
+      "status": "PASS",
+      "wallMs": 75203,
+      "cleanupMs": 125,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 11,
+        "requests": 14,
+        "phases": 41,
+        "emptyExecuted": 4,
+        "direct": 8,
+        "directBusiness": 6
+      }
+    },
+    {
+      "run": "ap-61341d48",
+      "group": "ap",
+      "start": "2026-12-25T08:23:28.164+00:00",
+      "end": "2026-12-25T08:25:11.563+00:00",
+      "product": "420178f0ade7c61a40ac1279266dd0fddfec0f1e",
+      "driver": "f62f12f4c24ab8866ddcde920ddb672466bcd7d8",
+      "status": "PASS",
+      "wallMs": 104156,
+      "cleanupMs": 188,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 13,
+        "requests": 25,
+        "phases": 59,
+        "emptyExecuted": 8
+      }
+    },
+    {
+      "run": "xj-48a12802",
+      "group": "xj",
+      "start": "2026-12-25T08:25:12.917+00:00",
+      "end": "2026-12-25T08:27:02.966+00:00",
+      "product": "420178f0ade7c61a40ac1279266dd0fddfec0f1e",
+      "driver": "f62f12f4c24ab8866ddcde920ddb672466bcd7d8",
+      "status": "PASS",
+      "wallMs": 110765,
+      "cleanupMs": 125,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 13,
+        "requests": 25,
+        "phases": 59,
+        "emptyExecuted": 8
+      }
+    },
+    {
+      "run": "transfer-f0dd3ced",
+      "group": "transfer",
+      "start": "2026-12-25T08:30:24.503+00:00",
+      "end": "2026-12-25T08:31:33.930+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "status": "PASS",
+      "wallMs": 70187,
+      "cleanupMs": 140,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 3,
+        "requests": 4,
+        "phases": 10,
+        "emptyExecuted": 1
+      }
+    },
+    {
+      "run": "m6-94ad0dbd",
+      "group": "m6",
+      "start": "2026-12-25T08:32:18.647+00:00",
+      "end": "2026-12-25T08:35:37.197+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "status": "PASS",
+      "wallMs": 199391,
+      "cleanupMs": 110,
+      "gateway": {},
+      "exit": 0,
+      "metrics": {
+        "business": 4,
+        "requests": 5,
+        "phases": 13,
+        "emptyExecuted": 1
+      }
+    },
+    {
+      "run": "xp-b429b9d7",
+      "group": "xp",
+      "start": "2026-12-25T08:35:38.450+00:00",
+      "end": "2026-12-25T08:37:48.318+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "status": "PASS",
+      "wallMs": 130563,
+      "cleanupMs": 141,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 14,
+        "requests": 27,
+        "phases": 63,
+        "emptyExecuted": 10
+      }
+    },
+    {
+      "run": "aj-3222e356",
+      "group": "aj",
+      "start": "2026-12-25T08:37:49.863+00:00",
+      "end": "2026-12-25T08:39:55.596+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "status": "PASS",
+      "wallMs": 126516,
+      "cleanupMs": 172,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 13,
+        "requests": 25,
+        "phases": 59,
+        "emptyExecuted": 8
+      }
+    },
+    {
+      "run": "xjfault-23b7204c",
+      "group": "xjfault",
+      "start": "2026-12-25T08:39:57.059+00:00",
+      "end": "2026-12-25T08:41:35.410+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "status": "PASS",
+      "wallMs": 99157,
+      "cleanupMs": 250,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 11,
+        "requests": 14,
+        "phases": 41,
+        "emptyExecuted": 4,
+        "direct": 8,
+        "directBusiness": 6
+      }
+    },
+    {
+      "run": "xpfault-3af4d890",
+      "group": "xpfault",
+      "start": "2026-12-25T08:41:36.905+00:00",
+      "end": "2026-12-25T08:43:01.610+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "status": "PASS",
+      "wallMs": 85485,
+      "cleanupMs": 141,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 11,
+        "requests": 14,
+        "phases": 41,
+        "emptyExecuted": 4,
+        "direct": 8,
+        "directBusiness": 6
+      }
+    },
+    {
+      "run": "storage-3bc0b82c",
+      "group": "storage",
+      "start": "2026-12-25T08:43:10.022+00:00",
+      "end": "2026-12-25T08:44:20.414+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "489231dcab36f023cbb77fc0ca1610cef540233a",
+      "status": "FAIL",
+      "wallMs": 71094,
+      "cleanupMs": 7485,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 1,
+      "failure": [
+        {
+          "time": "2026-12-25T08:44:12.923+00:00",
+          "group": "storage",
+          "event": "failure",
+          "error": "TypeError"
+        }
+      ],
+      "cleanup": {
+        "time": "2026-12-25T08:44:20.414+00:00",
+        "group": "storage",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": []
+      },
+      "dbCounts": {
+        "call_audit": 1,
+        "management_audit": 5,
+        "service_asset": 1
+      }
+    },
+    {
+      "run": "stall-defafcb9",
+      "group": "stall",
+      "start": "2026-12-25T08:44:22.540+00:00",
+      "end": "2026-12-25T08:46:30.440+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "489231dcab36f023cbb77fc0ca1610cef540233a",
+      "status": "FAIL",
+      "wallMs": 127900,
+      "cleanupMs": "UNKNOWN",
+      "gateway": {
+        "begin": 2,
+        "complete": 1,
+        "timeout": 1
+      },
+      "exit": 1,
+      "failure": [
+        {
+          "time": "2026-12-25T08:45:55.507+00:00",
+          "group": "stall",
+          "event": "failure",
+          "error": "ExceptionGroup"
+        }
+      ],
+      "cleanup": {
+        "time": "2026-12-25T08:46:30.440+00:00",
+        "group": "stall",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": [
+          [
+            "gateway",
+            "KeyError"
+          ]
+        ]
+      },
+      "dbCounts": {
+        "call_audit": 9,
+        "management_audit": 13,
+        "policy_review": 3,
+        "version_owner": 1,
+        "service_asset": 1
+      }
+    },
+    {
+      "run": "outage-3d0dbc94",
+      "group": "outage",
+      "start": "2026-12-25T08:46:31.875+00:00",
+      "end": "2026-12-25T08:48:48.027+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "489231dcab36f023cbb77fc0ca1610cef540233a",
+      "status": "FAIL",
+      "wallMs": 136152,
+      "cleanupMs": "UNKNOWN",
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 1,
+      "failure": [
+        {
+          "time": "2026-12-25T08:48:40.938+00:00",
+          "group": "outage",
+          "event": "failure",
+          "error": "AssertionError"
+        }
+      ],
+      "cleanup": {
+        "time": "2026-12-25T08:48:48.027+00:00",
+        "group": "outage",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": [
+          [
+            "mercury-orders-python",
+            "AssertionError"
+          ]
+        ]
+      },
+      "dbCounts": {}
+    },
+    {
+      "run": "api-d15e100d",
+      "group": "api",
+      "start": "2026-12-25T08:48:49.517+00:00",
+      "end": "2026-12-25T08:50:01.682+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "489231dcab36f023cbb77fc0ca1610cef540233a",
+      "status": "PASS",
+      "wallMs": 72937,
+      "cleanupMs": 140,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 8,
+        "requests": 14,
+        "phases": 30,
+        "emptyExecuted": 6
+      }
+    },
+    {
+      "run": "adual-adf9c03a",
+      "group": "adual",
+      "start": "2026-12-25T08:50:03.259+00:00",
+      "end": "2026-12-25T08:51:52.716+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "489231dcab36f023cbb77fc0ca1610cef540233a",
+      "status": "PASS",
+      "wallMs": 110203,
+      "cleanupMs": 6000,
+      "gateway": {
+        "begin": 3,
+        "complete": 3
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 20,
+        "requests": 67,
+        "phases": 117,
+        "emptyExecuted": 42
+      }
+    },
+    {
+      "run": "xdual-97fb618a",
+      "group": "xdual",
+      "start": "2026-12-25T08:51:54.074+00:00",
+      "end": "2026-12-25T08:54:30.543+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "489231dcab36f023cbb77fc0ca1610cef540233a",
+      "status": "PASS",
+      "wallMs": 157204,
+      "cleanupMs": 5875,
+      "gateway": {
+        "begin": 5,
+        "complete": 5
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 35,
+        "requests": 86,
+        "phases": 172,
+        "emptyExecuted": 44
+      }
+    },
+    {
+      "run": "storage-d6666e91",
+      "group": "storage",
+      "start": "2026-12-25T08:54:38.006+00:00",
+      "end": "2026-12-25T08:56:23.549+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "e531a69a1e1e19788530c14323f354f6d2b16686",
+      "status": "FAIL",
+      "wallMs": 106484,
+      "cleanupMs": 6844,
+      "gateway": {
+        "begin": 3,
+        "complete": 3
+      },
+      "exit": 1,
+      "failure": [
+        {
+          "time": "2026-12-25T08:56:16.711+00:00",
+          "group": "storage",
+          "event": "failure",
+          "error": "ExceptionGroup"
+        }
+      ],
+      "cleanup": {
+        "time": "2026-12-25T08:56:23.547+00:00",
+        "group": "storage",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": []
+      },
+      "dbCounts": {
+        "call_audit": 25,
+        "management_audit": 37,
+        "policy_review": 9,
+        "version_owner": 3,
+        "service_asset": 1
+      }
+    },
+    {
+      "run": "stall-c0fdcc5e",
+      "group": "stall",
+      "start": "2026-12-25T08:56:25.054+00:00",
+      "end": "2026-12-25T08:58:47.257+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "e531a69a1e1e19788530c14323f354f6d2b16686",
+      "status": "PASS",
+      "wallMs": 142922,
+      "cleanupMs": 312,
+      "gateway": {
+        "begin": 5,
+        "complete": 4,
+        "timeout": 1,
+        "undrained": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 6,
+        "requests": 5,
+        "phases": 15,
+        "emptyExecuted": 0,
+        "requestsWithoutPersistence": 1,
+        "unflushed": 3
+      }
+    },
+    {
+      "run": "migrate-650faddc",
+      "group": "migrate",
+      "start": "2026-12-25T08:58:48.697+00:00",
+      "end": "2026-12-25T09:00:16.894+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "e531a69a1e1e19788530c14323f354f6d2b16686",
+      "status": "PASS",
+      "wallMs": 88938,
+      "cleanupMs": 109,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 1,
+        "requests": 4,
+        "phases": 6,
+        "emptyExecuted": 3
+      }
+    },
+    {
+      "run": "xmigrate-8451bc2d",
+      "group": "xmigrate",
+      "start": "2026-12-25T09:00:18.418+00:00",
+      "end": "2026-12-25T09:01:15.024+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "e531a69a1e1e19788530c14323f354f6d2b16686",
+      "status": "PASS",
+      "wallMs": 57484,
+      "cleanupMs": 94,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 1,
+        "requests": 4,
+        "phases": 6,
+        "emptyExecuted": 3
+      }
+    },
+    {
+      "run": "pages-3b5fe9a1",
+      "group": "pages",
+      "start": "2026-12-25T09:01:16.294+00:00",
+      "end": "2026-12-25T09:02:03.041+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "e531a69a1e1e19788530c14323f354f6d2b16686",
+      "status": "PASS",
+      "wallMs": 47422,
+      "cleanupMs": 110,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {}
+    },
+    {
+      "run": "outage-aaa8fbd1",
+      "group": "outage",
+      "start": "2026-12-25T09:02:09.877+00:00",
+      "end": "2026-12-25T09:05:52.892+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "73c3c4e33b0de656171c175ad6b24edb80ce3e24",
+      "status": "PASS",
+      "wallMs": 223859,
+      "cleanupMs": 94,
+      "gateway": {
+        "begin": 1,
+        "complete": 1
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 6,
+        "requests": 9,
+        "phases": 24,
+        "emptyExecuted": 3
+      }
+    },
+    {
+      "run": "storage-2f89b271",
+      "group": "storage",
+      "start": "2026-12-25T09:05:58.897+00:00",
+      "end": "2026-12-25T09:07:46.608+00:00",
+      "product": "ad5715a856d7354839aef9106563ac3acfc53d15",
+      "driver": "73c3c4e33b0de656171c175ad6b24edb80ce3e24",
+      "status": "PASS",
+      "wallMs": 108344,
+      "cleanupMs": 109,
+      "gateway": {
+        "begin": 3,
+        "complete": 3
+      },
+      "exit": 0,
+      "metrics": {
+        "business": 10,
+        "requests": 11,
+        "phases": 31,
+        "emptyExecuted": 1
+      }
+    }
+  ],
+  "build": {
+    "package": {
+      "exit": 0,
+      "wallMs": 28935,
+      "components": {}
+    },
+    "component5": {
+      "exit": 0,
+      "wallMs": 43752,
+      "components": {
+        "ForwardingChecks": "2780",
+        "M5Checks": "1684",
+        "M2Checks": "6174",
+        "PhaseOneChecks": "6384",
+        "PhaseTwoChecks": "24684"
+      }
+    },
+    "install": {
+      "exit": 0,
+      "wallMs": 8141,
+      "components": {}
+    },
+    "order": {
+      "exit": 0,
+      "wallMs": 9085,
+      "components": {}
+    },
+    "wheels": {
+      "exit": 0,
+      "wallMs": 167176,
+      "components": {}
+    },
+    "component6": {
+      "exit": 0,
+      "wallMs": "UNKNOWN",
+      "components": {
+        "M1Checks": "2364",
+        "PhaseTwoChecks": "33359",
+        "M6Checks": "4871"
+      }
+    },
+    "fix-check": {
+      "exit": 0,
+      "wallMs": 54399,
+      "components": {
+        "M1Checks": "2961",
+        "PhaseTwoChecks": "44145",
+        "M6Checks": "4322"
+      }
+    },
+    "fix-build": {
+      "exit": 0,
+      "wallMs": 25262,
+      "components": {}
+    }
+  },
+  "metrics": {
+    "business": 216,
+    "requests": 436,
+    "phases": 983,
+    "emptyExecuted": 184,
+    "direct": 76,
+    "directBusiness": 26,
+    "requestsWithoutPersistence": 1,
+    "unflushed": 3,
+    "logicalCalls": 437
+  },
+  "combinations": 40,
+  "distinctPersisted": 436
+}
