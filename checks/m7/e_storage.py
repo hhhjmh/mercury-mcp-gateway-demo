@@ -241,7 +241,19 @@ async def storage(lab):
     await asyncio.gather(start_admin(lab), gateway(lab))
     await state(lab, J, [PAIR[J]])
     await effective(lab, 3)
-    await identity("K2", k2)
+    from joint import NO
+
+    async with client(lab, "order-user") as cl:
+        r = await call(lab, cl, "K2-user")
+        assert r["key_id"] == kid(k2) and r["subject_ref"] == proof(
+            k2, "v1/user/order-demo/buyer"
+        )
+    # V3 restores ROLE only. An application cannot inherit a user's or a role's access.
+    async with client(lab, "order-app") as cl:
+        r = await call(lab, cl, "K2-app-without-grant", NO)
+        assert r["key_id"] == kid(k2) and r["subject_ref"] == proof(
+            k2, "v1/app/order-demo/"
+        )
     await change(lab, "K2", [USER, ROLE, DEPT, APPR])
     await identity("K2-app", k2)
     assert (await health(lab, "rotated"))["keyId"] == kid(k2)
@@ -253,10 +265,10 @@ async def storage(lab):
             )
             assert found and {v["key_id"] for v in found} == {kid(key)}
     await history()
-    await pages(lab)
-    await pages(lab, "calls")
     await pages(lab, "calls", "research", server=J)
     await request(lab, "/audits/calls", 403, "POST", "customer", {"server": J})
+    await pages(lab)
+    await pages(lab, "calls")
     await shutdown(lab, "recovered")
     await lab.stop("admin")
     for tag, path, table in [
