@@ -1,10 +1,17 @@
 """M7 only. M5-02, M5-ID-01..13. Both modes run against the same live SDK clients."""
 
 import asyncio
-from contextlib import asynccontextmanager
-import json
 import hashlib
+import json
+import time
+from contextlib import asynccontextmanager
 from importlib.metadata import version
+from uuid import uuid4
+
+import httpx
+import jwt
+from mcp import ClientSession, McpError
+from mcp.client.streamable_http import streamable_http_client
 
 OBS = []
 MODE = "fixture"
@@ -13,14 +20,6 @@ MODE = "fixture"
 def ref(value):
     return hashlib.sha256(value.encode()).hexdigest()[:16]
 
-
-import time
-from uuid import uuid4
-
-import httpx
-import jwt
-from mcp import ClientSession, McpError
-from mcp.client.streamable_http import streamable_http_client
 
 SERVICES = {"mercury-orders": 18086, "mercury-orders-python": 18088}
 CANARY = "M5-SYNTHETIC-PRIVATE-7F3A"

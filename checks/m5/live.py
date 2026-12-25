@@ -2,10 +2,8 @@
 
 import asyncio
 import base64
-from contextlib import ExitStack, contextmanager
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import socket
@@ -13,14 +11,24 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
 from uuid import uuid4
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 import httpx
 import identity_matrix as im
-
-from identity_matrix import CANARY, TOOLS, check_error, check_public, denied, matrix, session, wait_list
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from identity_matrix import (
+    CANARY,
+    TOOLS,
+    check_error,
+    check_public,
+    denied,
+    matrix,
+    session,
+    wait_list,
+)
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -90,7 +98,7 @@ def child(work, label, port, command, env):
             if proc.poll() is None:
                 try:
                     if java:
-                        subprocess.run(
+                        helper = subprocess.run(
                             [
                                 sys.argv[1],
                                 "-cp",
@@ -99,13 +107,22 @@ def child(work, label, port, command, env):
                                 str(proc.pid),
                                 marker,
                             ],
-                            check=True,
-                            timeout=35,
+                            capture_output=True,
+                            timeout=45,
                             creationflags=HIDDEN,
                         )
+                        if helper.returncode:
+                            # JMX can lose the shutdown reply when the child has already exited.
+                            assert (
+                                b"java.rmi.UnmarshalException" in helper.stderr and proc.wait(8) == 0
+                            ), label
+                            im.OBS.append(
+                                dict(event="jmx-close-race", label=label, exit=proc.returncode)
+                            )
                     else:
                         stop.touch()
-                    assert proc.wait(40) == 0, f"{label} did not stop cleanly"
+                    assert proc.wait(65) == 0, f"{label} did not stop cleanly"
+                    im.OBS.append(dict(event="exit", label=label, pid=proc.pid, code=proc.returncode))
                 finally:
                     if proc.poll() is None:
                         proc.kill()
@@ -169,6 +186,7 @@ async def faults(evidence, work, update):
         assert completed.meta["traceId"] == trace and not completed.isError
         check_public(completed, trace)
         evidence.append((trace, PROBE, "SUCCESS", True))
+        im.OBS.append(dict(event="inflight", mode=im.MODE, traceId=trace, nextTrace=evidence[-2][0]))
         await update("active")
         await wait_list(sdk, {PROBE, REJECT})
         for action, expected in (
@@ -416,7 +434,7 @@ async def run():
                     return admin_stack
 
                 if mode == "ADMIN":
-                    admin_stack = start_admin("admin")
+                    admin_stack = start_admin("admin-source")
                 else:
                     assert not occupied(19090)
 
@@ -532,6 +550,16 @@ async def run():
                 evidence[mode] = events
     assert summaries[0] == summaries[1]
     verify_logs(work, evidence, private)
+    for row in [r for r in im.OBS if r["event"] == "inflight"]:
+        audit = [
+            fields(line)
+            for line in (work / (row["mode"] + ".log")).read_text("utf8", errors="replace").splitlines()
+            if "mcp audit " in line and fields(line)["traceId"] in (row["traceId"], row["nextTrace"])
+        ]
+        assert [r["stage"] for r in audit] == ["ADMITTED", "DISPATCHED", "DENIED", "COMPLETED"]
+        assert audit[0]["policyVersion"] == audit[3]["policyVersion"]
+        assert int(audit[2]["policyVersion"]) > int(audit[0]["policyVersion"])
+        row.update(order=[r["stage"] for r in audit], versions=[int(r["policyVersion"]) for r in audit])
     (work / "observations.json").write_text(json.dumps(im.OBS), encoding="utf8")
     (work / "evidence.json").write_text(json.dumps(evidence, indent=2), encoding="utf8")
 

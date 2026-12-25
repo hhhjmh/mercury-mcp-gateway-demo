@@ -201,7 +201,9 @@ class Lab:
             )
         self.jobs[label] = (p, marker, stop, log, port, start, python)
         self.logs.append((label, log))
-        self.event("start", label=label, pid=p.pid, cwd=label, marker=marker, port=port)
+        self.event(
+            "start", label=label, pid=p.pid, created=p.create_time(), cwd=label, marker=marker, port=port
+        )
         return p
 
     async def ready(self, label):
@@ -213,7 +215,12 @@ class Lab:
                 owners = [p.pid] + [c.pid for c in p.children(recursive=True)]
                 ports = {k: v for k, v in listeners().items() if v in owners}
                 assert port in ports, (label, port, ports)
-                self.event("listen", label=label, ports=ports, ms=elapsed(start))
+                bound = [
+                    (c.laddr.ip, c.laddr.port, c.pid)
+                    for c in psutil.net_connections("tcp")
+                    if c.status == "LISTEN" and c.pid in owners
+                ]
+                self.event("listen", label=label, ports=ports, addresses=bound, ms=elapsed(start))
                 return True
 
         await until(check, 110, label)
@@ -266,7 +273,9 @@ class Lab:
             raise AssertionError((label, "unexpected exit", p.returncode))
         rc = await asyncio.to_thread(p.wait, 65)
         del self.jobs[label]
-        self.event("exit", label=label, pid=p.pid, mode=mode, code=rc, ms=elapsed(t), lifeMs=elapsed(start))
+        self.event(
+            "exit", label=label, pid=p.pid, mode=mode, code=rc, ms=elapsed(t), lifeMs=elapsed(start)
+        )
         assert (rc == 0) == (mode == "normal"), (label, rc)
         if mode == "disconnected":
             # Registration.close propagates a failed deregistration even after local cleanup.
@@ -394,7 +403,10 @@ class Lab:
                 "MERCURY_GATEWAY_PRIVATE_KEY",
                 "MERCURY_ADMIN_PULL_KEY",
             ],
-            {"MERCURY_MCP_PERMISSION_MODE": mode, "MERCURY_PERMISSIONS_FILE": str(self.dir / "policy.yml")},
+            {
+                "MERCURY_MCP_PERMISSION_MODE": mode,
+                "MERCURY_PERMISSIONS_FILE": str(self.dir / "policy.yml"),
+            },
         )
         await self.ready("gateway")
         await self.catalog()

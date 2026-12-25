@@ -14,7 +14,7 @@ import demo.mercury.permission.PermissionConfigDocument;
 
 import static demo.mercury.gateway.PhaseOneChecks.check;
 
-/** M5-01 and M5-03, synthetic policy source, deterministic time. NOT_RUN until M7. */
+/** M5-01 and M5-03, synthetic policy source, deterministic time and bounded reads. */
 public final class M5Checks {
     public static void main(String[] args) throws Exception {
         var clock = new M2Checks.MutableClock();
@@ -110,7 +110,51 @@ public final class M5Checks {
             policy.poll();
             check(policy.current().version() == 2 && "NON_ADVANCING_VERSION".equals(policy.status().lastFailure()),
                     "rollback");
+            // M7-C: actual bounded HTTP reader, independent from the draft upload limit.
+            int limit = PermissionConfigDocument.MAX_BYTES;
+            String newer = original.replace("\"version\": 1", "\"version\": 3");
+            for (int size : new int[]{17000, limit, limit + 1}) {
+                data.set(newer + " ".repeat(size - newer.getBytes(StandardCharsets.UTF_8).length));
+                policy.poll();
+                check(policy.current().version() == 3 && policy.status().effective(), "JSON size " + size);
+                check(size > limit ? "POLICY_TOO_LARGE".equals(policy.status().lastFailure())
+                        : policy.status().lastFailure() == null, "bounded HTTP read");
+                System.out.println("M7C HTTP bytes=" + size + " result=" + policy.status().syncResult());
+            }
+            var retained = policy.current();
+            for (var entry : java.util.Map.of(
+                    "{", "INVALID_JSON",
+                    newer.replaceFirst("mercury-orders", "different"), "UNKNOWN_ASSET",
+                    newer.replaceFirst("DEPARTMENT", "NO_SUCH_TYPE"), "INVALID_SUBJECT_TYPE",
+                    newer.replaceFirst("\"version\": 3", "\"version\": 4, \"expiresAt\": \"2020-01-01T00:00:00Z\""), "POLICY_EXPIRED"
+            ).entrySet()) {
+                data.set(entry.getKey());
+                policy.poll();
+                check(policy.current() == retained && entry.getValue().equals(policy.status().lastFailure()), entry.getValue());
+                System.out.println("M7C HTTP rejected=" + policy.status().lastFailure());
+            }
+            data.set(newer);
+            policy.poll();
+            check(policy.status().lastFailure() == null && policy.current().tools() == retained.tools(), "HTTP recovered");
             check(reads.get() == policy.status().sourceReads(), "poll count");
+            System.out.println("M7C HTTP reads=" + reads.get() + " bodies=" + bodies.get()
+                    + " sourceReads=" + policy.status().sourceReads());
+            for (var type : demo.mercury.permission.Grant.SubjectType.values()) {
+                String subject = switch (type) {
+                    case USER -> "buyer";
+                    case ROLE -> "reader";
+                    case DEPARTMENT -> "orders";
+                    case APPLICATION -> "order-demo";
+                };
+                var pair = type == demo.mercury.permission.Grant.SubjectType.APPLICATION
+                        ? McpIdentity.applicationOnly("order-demo") : id;
+                var rule = new demo.mercury.permission.Grant(retained.config().assets().get(0).asset(),
+                        "order-demo", type, subject, start, start.plusSeconds(1), true);
+                check(!rule.matches(pair, start.minusNanos(1)) && rule.matches(pair, start)
+                        && rule.matches(pair, start.plusSeconds(1).minusNanos(1))
+                        && !rule.matches(pair, start.plusSeconds(1)), "interval " + type);
+                System.out.println("M7C interval=" + type + " [from,until)");
+            }
             try {
                 app.permissionProvider("UNKNOWN", "", "public", url, "synthetic");
                 throw new AssertionError("fallback");
