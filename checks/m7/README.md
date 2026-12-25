@@ -27,3 +27,38 @@ $env:PIP_FIND_LINKS = 'D:\deps\wheels'
 禁止同机并发跑组。端口范围见 host.PORTS。脚本需读写自身运行目录、枚举 TCP 及进程、对本轮 JVM 使用本地 Attach。Nacos 为无认证单机测试实例，网络必须隔离，尤其要限制 7848。不要用于共享服务器。启动前清除外部环境注入，禁止使用生产凭据。故障操作只针对本轮创建的进程和定义。Nacos 停止使用进程终止并单列，业务正常退出必须返回零。M1 若停在 PASS，保留线程栈和进程现场排查。
 
 新建目录包含私密临时数据，禁止整体上传。结束后用本轮 installed 虚拟环境执行 `python checks/m7/evidence.py <运行根目录> <空输出目录>`。仅导出 events.jsonl 结构化记录，复查敏感字段。无 done、非零退出或残留进程均需排查。保留首次失败，在全新目录用 -Group 复测。确认事件中所有 PID、端口已释放及真实路径属于本轮，完成脱敏复核后仅删除本轮一次性目录。异常中断时先核对进程创建时间、目录、归属标识，严禁按进程名批量清理。
+
+## M7-C 身份、权限及双模式
+
+在隔离 Windows 上使用与 B 相同的 JDK、Maven、Python、Nacos 发行目录，另需 Node 22.12+、npm 和本机 Attach。仅在干净的 pwsh 7 进程运行，禁用 Python 优化。预留 host.PORTS 和 5173，不并行运行。离线时设置上文的 pip 变量，并预填 npm 缓存。提供的 Maven 仓库只取第三方依赖。入口导出当前 HEAD，确保已提交待验收文件。所有运行目录及命令行输出仅供本机核查。
+
+```powershell
+./m7-c-checks.ps1 -NacosHome D:\deps\nacos-3.1.0 -Work D:\lab -OfflineRepository D:\deps\repository
+# 指定分组，使用单独一次性进程。联网取依赖时可省略离线选项
+./m7-c-checks.ps1 -NacosHome D:\deps\nacos-3.1.0 -Work D:\lab -Group identity,dual
+```
+
+| 分组 | 实际路径 |
+|---|---|
+| m5 | 先组件，再用已安装 Wheel 的解释器运行 m5-checks -Live。独立无注册直连夹具、双模式订单、在途及超时 |
+| identity | 仅测试类路径编译 SyntheticSource 和 ContextProbe，Python 独立运行 context_probe.py。并发用户、纯应用、签名、目录和四维主体隔离 |
+| dual | 分别运行 adual、xdual，自动比较共同条件。可单独选择其中一个以复测权限、会话和来源恢复 |
+| ajava、apython、xjava、xpython | 每组单独 Nacos，两轮完整平台和独立订单。a 代表 ADMIN，x 代表 XINGYUN |
+| launcher | 仅在一次性归档启动默认的两种脚本，使用本组预启动 Nacos。原脚本固定双 Java 示例，单语言证明见上行 |
+| all | 全部组。review.py 复核末次状态、必需行为、日志扫描、两模式矩阵和部署对比 |
+
+复验可使用同样的干净归档按下列细分步骤执行。先按根 README 执行 Maven package、m5-checks 组件、Starter install 和订单 POM package。执行 m4-checks.ps1 构建及安装独立 Wheel，在 admin-web 目录执行 npm ci。不要在 Live 期间重编译或改写运行副本。保证当前目录为新建运行根下的 s，且没有旧状态文件、数据库或业务数据。
+
+```powershell
+$base = Split-Path $PWD.Path
+$python = (Get-ChildItem .demo-runtime/m4-*/installed/Scripts/python.exe).FullName
+$env:TMP = "$base/tmp"
+$env:TEMP = $env:TMP
+$env:PYTHONUTF8 = '1'
+& $python -u checks/m7/accept.py $base D:\deps\nacos-3.1.0 m5
+# 依次选择 identity、adual、xdual、ajava、apython、xjava、xpython、launcher
+# 每次检查 $LASTEXITCODE，失败后保存现场并检查端口，独立组可继续
+& $python checks/m7/review.py $base "$base-redacted" all
+```
+
+末尾可以用本次实际选择的分组替代 all，dual 需写 adual xdual。导出目录必须不存在。每次重跑保留独立 events.jsonl。脚本失败时不将历史成功当作本次结果。仅发布经复核的导出目录，另存首次失败摘要。每组由 Lab.close 清理受管进程和密钥，Windows 脚本按状态文件停机。异常时先核对专用目录、标记、PID 与创建时间。确认无残留进程、端口及文件占用后仅清理本次一次性根目录。禁止把未脱敏目录纳入版本控制。
