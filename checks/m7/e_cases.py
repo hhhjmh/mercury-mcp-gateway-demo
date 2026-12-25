@@ -69,6 +69,7 @@ async def probe(lab, lang):
         args = ["-cp", cp, "m7.fixture.ErrorProbe", "--spring.ai.mcp.server.name=" + s]
     else:
         args = [HERE / "e_probe.py"]
+    lab.probe_args = args
     lab.spawn(
         s,
         port,

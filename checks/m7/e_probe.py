@@ -12,6 +12,7 @@ cfg = ServerConfig(name="e-python", port=18088)
 server = MercuryMCP(
     cfg.name,
     cfg.port,
+    nacos_enabled="--offline" not in sys.argv,
     verifier=gateway_verifier(cfg, Path(os.environ["MERCURY_GATEWAY_PUBLIC_KEY"])),
     data_access=lambda c, a: c.application_id == "order-demo",
 )
