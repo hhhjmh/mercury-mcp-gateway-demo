@@ -1,0 +1,112 @@
+{
+  "m3-b7b84754": {
+    "nacos": [
+      "SQLTimeoutException: Login timeout exceeded",
+      "SQLTimeoutException: Login timeout exceeded"
+    ]
+  },
+  "java-98a47ee0": {
+    "mercury-orders": [
+      "Graceful shutdown aborted with one or more requests still active"
+    ],
+    "Nacos": "TimeoutExpired in registry-stop"
+  },
+  "python-4ccb709a": {
+    "mercury-orders-python": [
+      [
+        "394ad181-4e7b-4fdc-8e96-e42f904768e3",
+        "a9699965-60e4-496b-b46e-4ae67a71e322"
+      ],
+      [
+        "394ad181-4e7b-4fdc-8e96-e42f904768e3",
+        "a9699965-60e4-496b-b46e-4ae67a71e322"
+      ]
+    ]
+  },
+  "m1-74bc426d": {
+    "mercury-python-demo": [
+      [
+        "6065cad7-2223-4e5a-87e1-40a3f77abae3",
+        "6065cad7-2223-4e5a-87e1-40a3f77abae3"
+      ],
+      [
+        "01aa7685-3bc4-48d9-9381-c45ced7a5c85",
+        "01aa7685-3bc4-48d9-9381-c45ced7a5c85"
+      ],
+      [
+        "3644058e-ad66-48e0-9de8-a7900fa77384",
+        "3644058e-ad66-48e0-9de8-a7900fa77384"
+      ]
+    ]
+  },
+  "sdk-7d712258": {
+    "nacos/logs": [
+      "Mcp server [ID: b0d1911c-3740-4bdf-bc92-0dc1ade17368] not found in namespace [public]"
+    ]
+  },
+  "life-c06ba3a9": {
+    "during": [
+      "Instance cleanup failed (NacosException)"
+    ]
+  },
+  "life-eb50a908": {
+    "gateway": [
+      "Rejected conflicting server name=mercury-orders-python",
+      "Rejected conflicting server name=mercury-orders-python",
+      "Rejected conflicting server name=mercury-orders-python"
+    ],
+    "liveNacosList": [
+      "1baa75e5-fdfe-4eb3-a1d9-40b52f66c144",
+      "770984d9-4f5f-4565-b649-b71e78756f6b"
+    ]
+  },
+  "missing-9e773305": {
+    "first": [
+      "Task exception was never retrieved",
+      "Task was destroyed but it is pending!",
+      "Task exception was never retrieved"
+    ]
+  },
+  "java-0668bb51": {
+    "jmx": "java.rmi.UnmarshalException: Connection reset",
+    "residualCleanup": {
+      "adminPid": 20332,
+      "adminRc": 0,
+      "nacosPid": 10708,
+      "nacosRc": 15,
+      "portsRemaining": []
+    }
+  },
+  "m3-b300b2fe": {
+    "Nacos": "TimeoutExpired after Spring admin shutdown"
+  },
+  "routes-e13c214a": {
+    "probe": "pool convergence timeout",
+    "nacosAdmin": {
+      "ip": "127.0.0.1",
+      "port": 18103,
+      "weight": 1,
+      "enabled": false,
+      "healthy": true
+    }
+  },
+  "sdk-96ce7f64": {
+    "assertion": "expected exactly one visible instance immediately after registration"
+  },
+  "outage-0866d4ed": {
+    "gateway": [
+      [
+        "a8e0d31c-1f4d-429d-96e4-7840f3f972be",
+        "false",
+        "DOWNSTREAM_ERROR"
+      ]
+    ],
+    "gateway/logs/nacos": [
+      [
+        "11:14:52.474",
+        "0"
+      ]
+    ],
+    "pytest": "20 passed, 1 failed, 0 skipped, 0 errors"
+  }
+}

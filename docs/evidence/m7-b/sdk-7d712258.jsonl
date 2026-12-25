@@ -1,0 +1,6 @@
+{"time":"2026-12-25T02:46:01.195+00:00","group":"sdk","event":"start","label":"nacos","pid":23548,"cwd":"nacos","port":8848}
+{"time":"2026-12-25T02:46:46.849+00:00","group":"sdk","event":"listen","label":"nacos","ports":{"9848":23548,"7848":23548,"9849":23548,"8848":23548},"ms":45657}
+{"time":"2026-12-25T02:46:47.287+00:00","group":"sdk","event":"nacos-ready","ports":{"9848":23548,"7848":23548,"9849":23548,"8848":23548},"ms":46094}
+{"time":"2026-12-25T02:46:48.298+00:00","group":"sdk","event":"failure","error":"RuntimeError"}
+{"time":"2026-12-25T02:46:48.516+00:00","group":"sdk","event":"exit","label":"nacos","pid":23548,"mode":"registry-stop","code":15,"ms":219,"lifeMs":47329}
+{"time":"2026-12-25T02:46:48.528+00:00","group":"sdk","event":"cleanup","portsRemaining":[],"errors":[]}

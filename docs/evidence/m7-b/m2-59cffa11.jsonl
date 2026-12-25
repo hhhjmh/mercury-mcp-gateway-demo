@@ -1,0 +1,26 @@
+{"time":"2026-12-25T02:52:12.682+00:00","group":"m2","event":"start","label":"nacos","pid":19812,"cwd":"nacos","port":8848}
+{"time":"2026-12-25T02:52:47.506+00:00","group":"m2","event":"listen","label":"nacos","ports":{"8848":19812,"9849":19812,"9848":19812,"7848":19812},"ms":34828}
+{"time":"2026-12-25T02:52:48.005+00:00","group":"m2","event":"nacos-ready","ports":{"8848":19812,"9849":19812,"9848":19812,"7848":19812},"ms":35328}
+{"time":"2026-12-25T02:52:48.012+00:00","group":"m2","event":"start","label":"admin","pid":24856,"cwd":"admin","port":19090}
+{"time":"2026-12-25T02:52:48.075+00:00","group":"m2","event":"start","label":"entrance","pid":1560,"cwd":"entrance","port":8080}
+{"time":"2026-12-25T02:52:48.103+00:00","group":"m2","event":"start","label":"gateway","pid":17668,"cwd":"gateway","port":19000}
+{"time":"2026-12-25T02:52:55.058+00:00","group":"m2","event":"listen","label":"admin","ports":{"19090":24856},"ms":7047}
+{"time":"2026-12-25T02:52:58.663+00:00","group":"m2","event":"listen","label":"gateway","ports":{"19000":17668},"ms":10562}
+{"time":"2026-12-25T02:52:59.215+00:00","group":"m2","event":"listen","label":"entrance","ports":{"8080":1560},"ms":11141}
+{"time":"2026-12-25T02:52:59.242+00:00","group":"m2","event":"start","label":"mercury-research","pid":12352,"cwd":"mercury-research","port":8081}
+{"time":"2026-12-25T02:53:06.833+00:00","group":"m2","event":"listen","label":"mercury-research","ports":{"8081":12352},"ms":7594}
+{"time":"2026-12-25T02:53:08.145+00:00","group":"m2","event":"converged","server":"mercury-research","ports":[8081],"revision":"14a8774e36068a753f0551bc03a5c2ab","callable":false,"ms":1313}
+{"time":"2026-12-25T02:53:08.420+00:00","group":"m2","event":"admin","assets":["mercury-research/queryResult"]}
+{"time":"2026-12-25T02:53:08.852+00:00","group":"m2","event":"publish","version":1,"revision":1}
+{"time":"2026-12-25T02:53:08.866+00:00","group":"m2","event":"script-start","script":1,"flag":"-M2Live","pid":6916,"run":1,"cwd":"s"}
+{"time":"2026-12-25T02:53:15.432+00:00","group":"m2","event":"nested","pid":2688,"parent":6916,"role":"M2Checks","port":59870,"start":1798167191.342,"cwd":"s"}
+{"time":"2026-12-25T02:53:23.469+00:00","group":"m2","event":"script","script":1,"flag":"-M2Live","run":1,"rc":0,"ms":14609,"marks":{"M2_LIVE_CHECKS PASS":13984},"liveChildren":[],"exits":["M2Checks exit=0 elapsedMs=6806","M2LiveChecks exit=0 elapsedMs=6010"],"pytest":[]}
+{"time":"2026-12-25T02:53:23.494+00:00","group":"m2","event":"M2Live","trace":"f986691e-1d6e-4dab-8613-9455c2f37edf","version":2,"count":0,"outcome":"TOOL_OFFLINE"}
+{"time":"2026-12-25T02:53:23.495+00:00","group":"m2","event":"M2Live","trace":"bb7b7dcb-60f7-4d3e-9bfc-6bb6fc5326f0","version":3,"count":1,"outcome":"SUCCESS"}
+{"time":"2026-12-25T02:53:24.586+00:00","group":"m2","event":"exit","label":"mercury-research","pid":12352,"mode":"normal","code":0,"ms":1094,"lifeMs":25344}
+{"time":"2026-12-25T02:53:25.735+00:00","group":"m2","event":"exit","label":"gateway","pid":17668,"mode":"normal","code":0,"ms":1140,"lifeMs":37640}
+{"time":"2026-12-25T02:53:28.736+00:00","group":"m2","event":"exit","label":"entrance","pid":1560,"mode":"normal","code":0,"ms":3000,"lifeMs":40672}
+{"time":"2026-12-25T02:53:30.181+00:00","group":"m2","event":"exit","label":"admin","pid":24856,"mode":"normal","code":0,"ms":1438,"lifeMs":42172}
+{"time":"2026-12-25T02:53:30.296+00:00","group":"m2","event":"exit","label":"nacos","pid":19812,"mode":"registry-stop","code":15,"ms":94,"lifeMs":77609}
+{"time":"2026-12-25T02:53:30.311+00:00","group":"m2","event":"cleanup","portsRemaining":[],"errors":[]}
+{"time":"2026-12-25T02:53:30.311+00:00","group":"m2","event":"done","status":"PASS"}

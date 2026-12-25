@@ -1,0 +1,2 @@
+{"time":"2026-12-25T01:57:48.604+00:00","group":"m3","event":"start","label":"nacos","pid":13872,"cwd":"nacos","port":8848}
+{"time":"2026-12-25T01:58:01.810+00:00","group":"m3","event":"failure","error":"AssertionError"}

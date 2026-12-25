@@ -1,0 +1,26 @@
+{"time":"2026-12-25T01:58:17.966+00:00","group":"m3","event":"start","label":"nacos","pid":11400,"cwd":"nacos","port":8848}
+{"time":"2026-12-25T01:58:44.044+00:00","group":"m3","event":"listen","label":"nacos","ports":{"7848":11400,"8848":11400,"9849":11400,"9848":11400},"ms":26078}
+{"time":"2026-12-25T01:58:44.465+00:00","group":"m3","event":"nacos-ready","ms":26500}
+{"time":"2026-12-25T01:58:44.475+00:00","group":"m3","event":"start","label":"admin","pid":10988,"cwd":"admin","port":19090}
+{"time":"2026-12-25T01:58:44.485+00:00","group":"m3","event":"start","label":"entrance","pid":18772,"cwd":"entrance","port":8080}
+{"time":"2026-12-25T01:58:44.501+00:00","group":"m3","event":"start","label":"gateway","pid":17440,"cwd":"gateway","port":19000}
+{"time":"2026-12-25T01:59:00.480+00:00","group":"m3","event":"listen","label":"admin","ports":{"19090":10988},"ms":16000}
+{"time":"2026-12-25T01:59:03.343+00:00","group":"m3","event":"listen","label":"entrance","ports":{"8080":18772},"ms":18875}
+{"time":"2026-12-25T01:59:03.704+00:00","group":"m3","event":"listen","label":"gateway","ports":{"19000":17440},"ms":19218}
+{"time":"2026-12-25T01:59:53.851+00:00","group":"m3","event":"nested","pid":25244,"parent":3956,"role":"java.exe","port":8081,"start":1798163974.242,"cwd":"s"}
+{"time":"2026-12-25T01:59:54.682+00:00","group":"m3","event":"nested","pid":24920,"parent":3956,"role":"java.exe","port":18086,"start":1798163974.23,"cwd":"s"}
+{"time":"2026-12-25T01:59:55.704+00:00","group":"m3","event":"nested","pid":15352,"parent":3956,"role":"java.exe","port":8082,"start":1798163974.247,"cwd":"s"}
+{"time":"2026-12-25T02:00:08.383+00:00","group":"m3","event":"nested","pid":26208,"parent":3956,"role":"java.exe","port":18087,"start":1798163998.888,"cwd":"s"}
+{"time":"2026-12-25T02:00:09.439+00:00","group":"m3","event":"nested","pid":26208,"parent":3956,"role":"java.exe","port":61358,"start":1798163998.888,"cwd":"s"}
+{"time":"2026-12-25T02:00:11.502+00:00","group":"m3","event":"nested","pid":15352,"parent":3956,"role":"java.exe","port":61382,"start":1798163974.247,"cwd":"s"}
+{"time":"2026-12-25T02:00:12.219+00:00","group":"m3","event":"nested","pid":25244,"parent":3956,"role":"java.exe","port":61385,"start":1798163974.242,"cwd":"s"}
+{"time":"2026-12-25T02:00:12.933+00:00","group":"m3","event":"nested","pid":24920,"parent":3956,"role":"java.exe","port":61388,"start":1798163974.23,"cwd":"s"}
+{"time":"2026-12-25T02:00:33.517+00:00","group":"m3","event":"nested","pid":18544,"parent":3956,"role":"java.exe","port":8081,"start":1798164014.596,"cwd":"s"}
+{"time":"2026-12-25T02:00:34.873+00:00","group":"m3","event":"nested","pid":21064,"parent":3956,"role":"java.exe","port":18086,"start":1798164014.599,"cwd":"s"}
+{"time":"2026-12-25T02:00:36.279+00:00","group":"m3","event":"nested","pid":21064,"parent":3956,"role":"java.exe","port":61402,"start":1798164014.599,"cwd":"s"}
+{"time":"2026-12-25T02:00:37.149+00:00","group":"m3","event":"nested","pid":18544,"parent":3956,"role":"java.exe","port":61405,"start":1798164014.596,"cwd":"s"}
+{"time":"2026-12-25T02:00:38.490+00:00","group":"m3","event":"script","script":3,"flag":"-Live","run":1,"rc":0,"ms":94516,"marks":{"initialize ":29234,"M3_LIVE PASS":93922},"liveChildren":[],"exits":["M3Checks exit=0 elapsedMs=3409","M3LiveChecks exit=0 elapsedMs=67900"],"pytest":[]}
+{"time":"2026-12-25T02:00:39.946+00:00","group":"m3","event":"exit","label":"gateway","pid":17440,"mode":"normal","code":0,"ms":1453,"lifeMs":115453}
+{"time":"2026-12-25T02:00:43.215+00:00","group":"m3","event":"exit","label":"entrance","pid":18772,"mode":"normal","code":0,"ms":3265,"lifeMs":118734}
+{"time":"2026-12-25T02:00:44.266+00:00","group":"m3","event":"exit","label":"admin","pid":10988,"mode":"normal","code":0,"ms":1047,"lifeMs":119797}
+{"time":"2026-12-25T02:01:50.143+00:00","group":"m3","event":"cleanup_failure","label":"nacos"}
