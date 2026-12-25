@@ -113,6 +113,54 @@ async def publish(client: httpx.AsyncClient, config: ServerConfig, tools: list[T
         )
 
 
+async def _start_naming(proxy):
+    # SDK 3.0.4 creates the RPC client inside start(). Use the same factory,
+    # push handler and redo listener, binding cleanup before the first connection.
+    from grpc.aio import AioRpcError
+    from v2.nacos.naming.remote import naming_grpc_client_proxy as sdk
+
+    await proxy.nacos_server_connector.init()
+    labels = {
+        sdk.Constants.LABEL_SOURCE: sdk.Constants.LABEL_SOURCE_SDK,
+        sdk.Constants.LABEL_MODULE: sdk.Constants.NAMING_MODULE,
+    }
+    rpc = await sdk.RpcClientFactory(proxy.logger).create_client(
+        str(proxy.uuid), sdk.ConnectionType.GRPC, labels, proxy.client_config, proxy.nacos_server_connector
+    )
+    proxy.rpc_client = rpc
+    await rpc.register_server_request_handler(
+        sdk.NOTIFY_SUBSCRIBER_REQUEST_TYPE,
+        sdk.NamingPushRequestHandler(proxy.logger, proxy.service_info_cache),
+    )
+    await rpc.register_connection_listener(proxy.redo_service)
+    watch = rpc._server_request_watcher
+    watchers = proxy.mercury_watchers = set()
+
+    async def managed_watch(connection):
+        # An aborted server stream leaves grpcio's sender waiting on the old
+        # queue. Retain its handle until completion, even on reconnect.
+        task = asyncio.current_task()
+        watchers.add(task)
+        try:
+            stream = connection.bi_stream_send()
+            connection.bi_stream_send = lambda: stream
+            try:
+                await watch(connection)
+            except AioRpcError as error:
+                proxy.logger.warning("Naming stream disconnected: %s", error.code().name)
+            finally:
+                del connection.bi_stream_send
+                sender = stream._async_request_poller
+                if sender is not None:
+                    sender.cancel()
+                    await asyncio.gather(sender, return_exceptions=True)
+        finally:
+            watchers.discard(task)
+
+    rpc._server_request_watcher = managed_watch
+    await rpc.start()
+
+
 async def _shutdown(naming):
     # 3.0.4 awaits the synchronous updater.stop() and does not close the redo listener.
     proxy = naming.grpc_client_proxy
@@ -120,6 +168,10 @@ async def _shutdown(naming):
         if proxy.rpc_client is not None:
             await proxy.close_client()
     finally:
+        watchers = tuple(getattr(proxy, "mercury_watchers", ()))
+        for task in watchers:
+            task.cancel()
+        await asyncio.gather(*watchers, return_exceptions=True)
         naming.service_info_updater.stop()
         await proxy.redo_service.on_disconnect()
         # Wake its 30-second queue wait so close need not wait for the next retry interval.
@@ -177,7 +229,7 @@ class Registration:
                 naming = _naming(cfg, runtime)
                 stack.push_async_callback(_shutdown, naming)
                 # Keep a handle even if the SDK factory would raise during start().
-                await naming.grpc_client_proxy.start()
+                await _start_naming(naming.grpc_client_proxy)
                 instance = dict(
                     ip=cfg.ip,
                     port=cfg.port,

@@ -113,6 +113,7 @@ def test_cleanup_and_idempotency(monkeypatch, failure):
         factory = Mock(return_value=naming)
         monkeypatch.setattr(registry, "publish", publish)
         monkeypatch.setattr(registry, "_naming", factory)
+        monkeypatch.setattr(registry, "_start_naming", lambda client: client.start())
         if failure:
             operation = {
                 "publish": publish,
@@ -151,5 +152,49 @@ def test_cleanup_and_idempotency(monkeypatch, failure):
             proxy.redo_service.close_client.assert_awaited_once()
             naming.service_info_updater.stop.assert_called_once()
         assert not [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
+
+    asyncio.run(run())
+
+
+def test_disconnect_drains_owned_sender(monkeypatch):
+    from v2.nacos.naming.remote import naming_grpc_client_proxy as sdk
+
+    async def run():
+        started = asyncio.Event()
+
+        async def sender():
+            started.set()
+            await asyncio.Event().wait()
+
+        class Connection:
+            def bi_stream_send(self):
+                return SimpleNamespace(_async_request_poller=asyncio.create_task(sender()))
+
+        async def watch(conn):
+            stream = conn.bi_stream_send()
+            await started.wait()
+            assert not stream._async_request_poller.done()
+
+        rpc = SimpleNamespace(
+            register_server_request_handler=AsyncMock(),
+            register_connection_listener=AsyncMock(),
+            _server_request_watcher=watch,
+            start=AsyncMock(),
+        )
+        proxy = SimpleNamespace(
+            logger=Mock(),
+            uuid="isolated",
+            client_config=Mock(),
+            nacos_server_connector=SimpleNamespace(init=AsyncMock()),
+            service_info_cache=Mock(),
+            redo_service=Mock(),
+        )
+        factory = SimpleNamespace(create_client=AsyncMock(return_value=rpc))
+        monkeypatch.setattr(sdk, "RpcClientFactory", lambda logger: factory)
+        await registry._start_naming(proxy)
+        connection = Connection()
+        await rpc._server_request_watcher(connection)
+        assert not proxy.mercury_watchers and "bi_stream_send" not in vars(connection)
+        assert asyncio.all_tasks() == {asyncio.current_task()}
 
     asyncio.run(run())
