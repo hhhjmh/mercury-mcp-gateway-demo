@@ -15,7 +15,7 @@ Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用固�
 
 ## M6
 
-M6 评审结论 `V2.0_M6_ARCHITECTURE_CHANGES_REQUIRED`。M6-R1 已完成 4 项 P1 和 3 项 P2 代码整改，等待独立复审。冻结 V2.0 新功能。所有功能与数据库迁移 **NOT_RUN**。先读[治理设计](docs/V2.0_ADMIN_DESIGN.md)、[M7 隔离操作指南](docs/V2.0_ADMIN_GUIDE.md)和[审计设计](docs/V2.0_AUDIT_DESIGN.md)。严禁沿用未经核对的旧 H2、Nacos 或策略。下文历史阶段的命令只供 M7 在隔离环境执行。
+M6 评审结论 `V2.0_M6_ARCHITECTURE_CHANGES_REQUIRED`。M6-R1 架构有条件通过。冻结 V2.0 新功能。当前进度见 [M7 台账](docs/V2.0_M7_TEST_PLAN.md)及 [M7-A 实测](docs/V2.0_M7_A_ACCEPTANCE.md)。下文 NOT_RUN 为各开发阶段记录，真实联调与数据库迁移仍为 NOT_RUN。先读[治理设计](docs/V2.0_ADMIN_DESIGN.md)、[M7 隔离操作指南](docs/V2.0_ADMIN_GUIDE.md)和[审计设计](docs/V2.0_AUDIT_DESIGN.md)。严禁沿用未经核对的旧 H2、Nacos 或策略。下文历史阶段的命令只供 M7 在隔离环境执行。
 
 管理后台使用独立身份。同步 Nacos 后依次设置归属、审核工具、编辑上架和曝光、逐条授权、提交策略、审核和发布。发布后核对 Gateway 加载版本与实际生效状态。旧业务 admin-token 不能访问管理接口。M3 / M4 的目录检查进程和 Gateway 须配置相同的专用 `MERCURY_CATALOG_KEY`。
 
@@ -227,4 +227,4 @@ Alibaba Gateway 1.1.2.3 的 `McpGatewayToolManager` 用于操作共享目录，S
 
 只在隔离 M7 环境执行。管理审计按 RELEASE 查询正式发布差异，按 DRAFT 查看编辑轨迹。原有业务资产跨部门转移及重新拒绝须确认网关已加载撤权版本。前端状态超时后失效，写请求结果不明时按修订号、请求标识和版本复核。已有 M6 库只在备份副本验证升级，详见[审计设计](docs/V2.0_AUDIT_DESIGN.md)。M5、M6 Live 需各自全新 Nacos，禁止并行复用。
 
-M7 保留 `.\m1-checks.ps1` 及其 `-Live`、`-M2`、`-M2Live` 入口。M3、M4、M5、M6 沿用各自 `m数字-checks.ps1` 默认及 `-Live` 入口。M3/M4 共用 Gateway 目录凭据，M2Live 需已完成归属、审核和初始发布的专用环境。M5 补核内外元数据白名单、执行证据、拒绝码和原会话恢复，M6 补核授权、撤权、审计恢复、转移与前端超时。全部 NOT_RUN。
+M7 保留 `.\m1-checks.ps1` 及其 `-Live`、`-M2`、`-M2Live` 入口。M3、M4、M5、M6 沿用各自 `m数字-checks.ps1` 默认及 `-Live` 入口。M3/M4 共用 Gateway 目录凭据，M2Live 需已完成归属、审核和初始发布的专用环境。M5 补核内外元数据白名单、执行证据、拒绝码和原会话恢复，M6 补核授权、撤权、审计恢复、转移与前端超时。Live 和浏览器 NOT_RUN。
