@@ -8,6 +8,37 @@ import demo.mercury.permission.*;
 
 /** NOT_RUN. Fresh temporary audit storage, executed only during M7. */
 public final class M6Checks {
+    private static void ownership(java.nio.file.Path dir, java.nio.file.Path key) throws Exception {
+        var writer = new AuditJournal(key.toString(), dir.resolve("ownership").toString());
+        var cut = Instant.parse("2026-01-01T00:00:00Z");
+        var asset = new ToolAsset("local", "public", "server", "tool");
+        writer.start();
+        try {
+            for (String id : List.of("old", "new", "orphan", "mismatch", "denied")) {
+                for (var stage : CallAudit.Stage.values()) {
+                    if ((stage == CallAudit.Stage.DENIED) != id.equals("denied")) continue;
+                    boolean admission = stage == CallAudit.Stage.ADMITTED;
+                    if (admission && id.equals("orphan")) continue;
+                    var at = admission && id.equals("old") ? cut.minusSeconds(1) : cut;
+                    String trace = admission && id.equals("mismatch") ? "another" : id;
+                    writer.append(new CallAudit(at, trace, id, "parent", null, "app", "USER", null,
+                            asset, 9, stage, !admission && !id.equals("denied"), null, 1, null));
+                }
+            }
+        } finally { writer.close(); }
+        var query = new AuditQuery(null,null,null,null,"server",null,null,null,null,null,null,null,1,null,null,null);
+        var all = writer.query(new AuditQuery.Calls(query, "local", "public", null));
+        check(all.items().size() == 12, "platform retains all historical and partial rows");
+        var department = writer.query(new AuditQuery.Calls(query, "local", "public", cut));
+        var visible = new HashSet<String>();
+        for (var item : department.items()) {
+            var row = (Map<?, ?>) item;
+            visible.add(row.get("request_id") + "/" + row.get("stage"));
+        }
+        check(visible.equals(Set.of("new/ADMITTED", "new/DISPATCHED", "new/COMPLETED",
+                "denied/DENIED", "mismatch/ADMITTED")), "department admission boundary");
+    }
+
     public static void main(String[] args) throws Exception {
         var dir = Files.createTempDirectory("mercury-journal-");
         var secret = dir.resolve("fixture.key");
@@ -20,6 +51,7 @@ public final class M6Checks {
                 "TIMEOUT", "trace", "request", null, 1, null, null, null);
         var calls = new AuditQuery.Calls(query, "local", "public", null);
         try {
+            ownership(dir, secret);
             recovery(dir, secret, user);
             var journal = new AuditJournal(secret.toString(), path);
             var subject = journal.subject(user);
