@@ -239,7 +239,6 @@ async def timers(u):
 
 async def identities(u):
     p = u.p
-    lab = u.lab
     async with delay(u, "audits/management") as h:
         await u.nav(4)
         await asyncio.wait_for(h.received.wait(), 7)

@@ -251,7 +251,12 @@ async def browser(lab):
                     await u.login()
                     if lab.name == "desk":
                         await workflow(u)
+                    elif lab.name == "roles":
+                        from d_roles import roles
+
+                        await roles(u)
                     else:
+                        assert lab.name == "guard"
                         from d_delay import guard
 
                         await guard(u)
