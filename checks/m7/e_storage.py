@@ -320,52 +320,109 @@ async def stall(lab):
     await state(lab, lab.server, [18088])
     await effective(lab, 1)
     assert len(await rows(lab, trace, 3)) == 3
-    async with session() as (sdk, traces, _):
-        task = asyncio.create_task(
-            sdk.call_tool(
-                lab.tool, {"action": "hold", "marker": lab.canary["argument"]}
-            )
+    from joint import headers, URL, ClientSession, streamable_http_client, ref, U
+    import httpx
+    import json
+    from e_cases import counter
+
+    wire = []
+
+    async def observe(response):
+        request = response.request
+        method = (
+            json.loads(request.content)["method"]
+            if request.method == "POST"
+            else request.method
+        )
+        wire.append(
+            (method, response.status_code, response.headers.get("X-Mercury-Trace-Id"))
         )
 
-        async def entered():
-            lines = text(lab.dir / lab.server / "counter").splitlines()
-            if len(lines) == 5:
-                return lines[-1].split()[0]
+    closing = None
+    log = lab.jobs["gateway"][3]
+    try:
+        async with httpx.AsyncClient(
+            headers=headers(U),
+            trust_env=False,
+            timeout=50,
+            event_hooks={"response": [observe]},
+        ) as http:
+            async with streamable_http_client(URL, http_client=http) as (
+                rx,
+                tx,
+                get_id,
+            ):
+                async with ClientSession(rx, tx) as sdk:
+                    await sdk.initialize()
+                    # Cache the schema before the fault. The SDK otherwise issues a second
+                    # POST (tools/list) after the successful call, when the port is closed.
+                    assert lab.tool in [t.name for t in (await sdk.list_tools()).tools]
+                    session = ref(get_id())
+                    task = asyncio.create_task(
+                        sdk.call_tool(
+                            lab.tool,
+                            {"action": "hold", "marker": lab.canary["argument"]},
+                        )
+                    )
 
-        long = await until(entered, 6)
-        assert {v["stage"] for v in await rows(lab, long, 2)} == {
-            "ADMITTED",
-            "DISPATCHED",
-        }
-        log = lab.jobs["gateway"][3]
+                    async def entered():
+                        lines = text(lab.dir / lab.server / "counter").splitlines()
+                        if len(lines) == 5:
+                            return lines[-1].split()[0]
+
+                    try:
+                        long = await until(entered, 6)
+                        assert {v["stage"] for v in await rows(lab, long, 2)} == {
+                            "ADMITTED",
+                            "DISPATCHED",
+                        }
+                        await health(lab, "long")
+                        lab.event(
+                            "shutdown-request",
+                            traceId=long,
+                            phase="business",
+                            sessionRef=session,
+                            pid=lab.jobs["gateway"][0].pid,
+                        )
+                        closing = asyncio.create_task(lab.stop("gateway"))
+
+                        async def waiting():
+                            return "Commencing graceful shutdown" in text(log)
+
+                        await until(waiting, 8)
+                    finally:
+                        (lab.dir / lab.server / "release").touch()
+                    result = await task
+                    ((_, status, tr),) = [x for x in wire if x[0] == "tools/call"]
+                    assert (
+                        not result.isError
+                        and result.meta["traceId"] == tr == long
+                        and status == 200
+                    )
+                    ticks = counter(lab, long)
+                    assert [x[-1] for x in ticks] == ["entered", "completed"]
+                    lab.event(
+                        "long-reply",
+                        sessionRef=session,
+                        traceId=long,
+                        at=now(),
+                        outcome="SUCCESS",
+                        http=status,
+                        counter=ticks,
+                    )
+                    # Observe Tomcat with the owning SDK still connected.
+                    await closing
+    finally:
+        if closing is not None:
+            await closing
         lab.event(
-            "shutdown-request",
-            traceId=long,
-            phase="business",
-            pid=lab.jobs["gateway"][0].pid,
+            "stop-observation",
+            phase="long",
+            graceful="Graceful shutdown complete" in text(log),
+            timeout="Graceful shutdown aborted" in text(log),
+            sessions="server stop before client teardown",
+            wire=wire,
         )
-        closing = asyncio.create_task(lab.stop("gateway"))
-        try:
-
-            async def waiting():
-                return "Commencing graceful shutdown" in text(log)
-
-            await until(waiting, 8)
-        finally:
-            (lab.dir / lab.server / "release").touch()
-        result = await task
-        assert not result.isError and result.meta["traceId"] == traces[-1] == long
-        lab.event(
-            "long-reply", traceId=long, at=now(), outcome="SUCCESS", http="UNKNOWN"
-        )
-        await closing
-    lab.event(
-        "stop-observation",
-        phase="long",
-        graceful="Graceful shutdown complete" in text(log),
-        timeout="Graceful shutdown aborted" in text(log),
-        sessions="server stopped before client teardown",
-    )
     await gateway(lab)
     await state(lab, lab.server, [18088])
     await effective(lab, 1)
