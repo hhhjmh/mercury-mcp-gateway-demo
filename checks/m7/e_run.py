@@ -92,6 +92,14 @@ async def run(base, release, name, product, driver):
             from admin_d import legacy
 
             await legacy(lab)
+        elif name == "api":
+            from d_platform import execute
+
+            await execute(lab)
+        elif name in ("adual", "xdual"):
+            from joint import dual
+
+            await dual(lab)
         else:
             from e_cases import execute
 

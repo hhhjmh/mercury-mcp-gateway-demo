@@ -11,7 +11,7 @@ from host import ROOT
 async def sweep(base):
     for path in sorted(base.glob("*-????????/events.jsonl")):
         folder = path.parent
-        events = [json.loads(l) for l in path.read_text("utf8").splitlines()]
+        events = [json.loads(line) for line in path.read_text("utf8").splitlines()]
         if (folder / "local.json").exists() or events[-1]["event"] != "done":
             continue
         group = events[0]["group"]
