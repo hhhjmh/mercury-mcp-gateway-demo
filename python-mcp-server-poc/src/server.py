@@ -23,7 +23,10 @@ class Result(BaseModel):
 
 
 def create_server(port=18084, namespace="public"):
-    server = MercuryMCP(name=NAME, port=port, namespace=namespace)
+    key = os.environ.get("MERCURY_GATEWAY_PUBLIC_KEY")
+    server = MercuryMCP(
+        name=NAME, port=port, namespace=namespace, gateway_public_key=Path(key) if key else None
+    )
 
     @server.tool(public=True)
     def queryOrder(orderId: str) -> Order:
