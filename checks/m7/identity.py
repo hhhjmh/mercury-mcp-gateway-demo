@@ -64,6 +64,7 @@ async def inspect_call(lab, cl, server, allow=True):
     sdk, wire, sid, who = cl
     t = int(time.time())
     name = full(server, "observe")
+    offset = len(wire)
     try:
         result = await sdk.call_tool(name, {}, meta={"mercury/identity": "untrusted"})
     except McpError as e:
@@ -75,7 +76,9 @@ async def inspect_call(lab, cl, server, allow=True):
         expected_text = json.dumps("confirmed") if server == "c-java" else "confirmed"
         assert len(result.content) == 1 and result.content[0].text == expected_text
         assert set(result.meta) == {"traceId", "parentRequestId", "requestId"}
-    trace = wire[-1][2]
+    # ClientSession can fetch the directory after a call to validate its result.
+    ((_, status, trace, session),) = [r for r in wire[offset:] if r[0] == "tools/call"]
+    assert status == 200 and trace and session == sid
 
     async def end():
         a, b = logs(lab, trace)
