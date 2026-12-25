@@ -7,7 +7,8 @@ import java.util.List;
 /** Both repositories use bound parameters. Only fixed names below enter SQL. */
 public record AuditQuery(Instant from, Instant until, String application, String subjectRef,
                          String server, String tool, String operation, Long version, String outcome,
-                         String traceId, String requestId, String actor, Integer page) {
+                         String traceId, String requestId, String actor, Integer page,
+                         String eventKind, String subjectType, Long revision) {
     public AuditQuery {
         if (page == null) page = 1;
         if (page < 1 || page > 100000 || from != null && until != null && !from.isBefore(until)) {
@@ -29,12 +30,15 @@ public record AuditQuery(Instant from, Instant until, String application, String
             sql.append(" AND recorded_at<?");
             args.add(until.atOffset(ZoneOffset.UTC));
         }
+        where(sql, args, "application", application);
+        where(sql, args, "subject_ref", subjectRef);
         if (calls) {
-            where(sql, args, "application", application);
-            where(sql, args, "subject_ref", subjectRef);
             where(sql, args, "trace_id", traceId);
             where(sql, args, "stage", operation);
         } else {
+            where(sql, args, "event_kind", eventKind);
+            where(sql, args, "subject_type", subjectType);
+            where(sql, args, "revision", revision);
             where(sql, args, "actor", actor);
             where(sql, args, "operation", operation);
         }

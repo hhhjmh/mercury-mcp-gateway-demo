@@ -1,6 +1,7 @@
 """M7 only. Run with m5-checks.ps1 -Live on a fresh local Nacos."""
 
 import asyncio
+import base64
 from contextlib import ExitStack, contextmanager
 import json
 import os
@@ -18,7 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 import httpx
 
-from identity_matrix import CANARY, TOOLS, check_error, denied, matrix, session, wait_list
+from identity_matrix import CANARY, TOOLS, check_error, check_public, denied, matrix, session, wait_list
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -161,6 +162,7 @@ async def faults(evidence, work, update):
             release.touch()
             completed = await pending
         assert completed.meta["traceId"] == trace and not completed.isError
+        check_public(completed, trace)
         evidence.append((trace, PROBE, "SUCCESS", True))
         await update("active")
         await wait_list(sdk, {PROBE, REJECT})
@@ -177,6 +179,10 @@ async def faults(evidence, work, update):
             else:
                 check_error(result, expected)
             assert traces[-1] == result.meta["traceId"]
+            if expected == "TIMEOUT":
+                assert set(result.meta) == {"traceId", "requestId"}
+            else:
+                check_public(result, traces[-1])
             evidence.append((traces[-1], PROBE, expected, True))
         rejected = await sdk.call_tool(REJECT, {"marker": CANARY})
         check_error(rejected, "UNAUTHENTICATED")
@@ -229,10 +235,12 @@ def verify_logs(work, evidence, private):
                 )
             ]
             if not dispatched:
-                assert not rows and final["outcome"] in ("TOOL_OFFLINE", "NOT_AUTHORIZED")
+                assert not rows and final["outcome"] == expected
+                assert final["executed"] == "null"
                 continue
             assert final["outcome"] == expected
             if expected == "TIMEOUT":
+                assert final["executed"] == "null"
                 continue  # transport deadline does not prove business rollback
             assert len(rows) == 1
             row = rows[0]
@@ -244,6 +252,9 @@ def verify_logs(work, evidence, private):
             assert row["result"] == ("OK" if expected == "SUCCESS" else expected)
             executed = expected in ("SUCCESS", "BUSINESS_ERROR", "INTERNAL_ERROR")
             assert row["dispatched"].lower() == str(executed).lower()
+            assert final["executed"] == (
+                "null" if expected == "UNAUTHENTICATED" else str(executed).lower()
+            )
 
 
 async def run():
@@ -274,6 +285,9 @@ async def run():
     common = dict(MERCURY_INTERNAL_KEY=internal)
     evidence, summaries = {}, []
     with tempfile.TemporaryDirectory(dir=work) as secure, ExitStack() as stack:
+        audit_key = Path(secure) / "audit.key"
+        private.append(base64.b64encode(os.urandom(32)).decode())
+        audit_key.write_text(private[-1], encoding="ascii")
         pem, pub = Path(secure) / "private.pem", Path(secure) / "public.pem"
         pem.write_bytes(
             key.private_bytes(
@@ -306,23 +320,29 @@ async def run():
         for mode in ("ADMIN", "XINGYUN"):
             with ExitStack() as services:
                 version = 0
-                if mode == "ADMIN":
+
+                def start_admin(label):
                     admin_stack = services.enter_context(ExitStack())
                     admin_stack.enter_context(
                         child(
                             work,
-                            "admin",
+                            label,
                             19090,
                             jar("admin-server"),
                             dict(
                                 common,
                                 MERCURY_CATALOG_KEY=catalog,
+                                MERCURY_AUDIT_KEY_FILE=str(audit_key),
                                 MERCURY_ADMIN_TOKEN=admin,
                                 MERCURY_ADMIN_PULL_KEY=pull,
                                 MERCURY_ADMIN_DB_URL="jdbc:h2:file:./fresh;DB_CLOSE_ON_EXIT=FALSE",
                             ),
                         )
                     )
+                    return admin_stack
+
+                if mode == "ADMIN":
+                    admin_stack = start_admin("admin")
                 else:
                     assert not occupied(19090)
 
@@ -398,6 +418,7 @@ async def run():
                     common,
                     MERCURY_CATALOG_KEY=catalog,
                     MERCURY_MCP_PERMISSION_MODE=mode,
+                    MERCURY_AUDIT_KEY_FILE=str(audit_key),
                     MERCURY_GATEWAY_PRIVATE_KEY=str(pem),
                     MERCURY_PERMISSIONS_FILE=str(local),
                     MERCURY_POLICY_MAX_STALE_MS="8000",
@@ -422,6 +443,15 @@ async def run():
                     async with session("order-user-token") as (sdk, _, traces):
                         await wait_list(sdk, TOOLS)
                         admin_stack.close()
+                        await wait_list(sdk, set())
+                        await denied(sdk, sorted(TOOLS)[0], traces, -32001, events)
+                        start_admin("admin-recovered")
+                        await wait_list(sdk, TOOLS)
+                        result = await sdk.call_tool(sorted(TOOLS)[0], {"orderId": "DEMO-1"})
+                        check_public(result, traces[-1])
+                        assert not result.isError
+                        events.append((traces[-1], sorted(TOOLS)[0], "SUCCESS", True))
+                        await update("revoked")
                         await wait_list(sdk, set())
                         await denied(sdk, sorted(TOOLS)[0], traces, -32001, events)
                 evidence[mode] = events

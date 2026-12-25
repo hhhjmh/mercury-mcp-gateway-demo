@@ -1,7 +1,6 @@
 package demo.mercury.gateway;
 
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.*;
 import java.time.OffsetDateTime;
@@ -10,8 +9,7 @@ import java.util.*;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
+import demo.mercury.permission.AuditSubjects;
 
 import demo.mercury.permission.AuditQuery;
 import demo.mercury.permission.CallAudit;
@@ -29,8 +27,12 @@ final class AuditJournal {
     private final AtomicLong dropped = new AtomicLong();
     private final AtomicLong failures = new AtomicLong();
     private final String url;
-    private final SecretKeySpec key;
-    private final String keyId;
+    private final AuditSubjects subjects;
+    private final AtomicLong permanentFailures = new AtomicLong();
+    private final AtomicLong duplicates = new AtomicLong();
+    private volatile String lastFailure = "NONE";
+    private volatile String lastSuccessAt = "";
+    private volatile boolean inFlight;
     private final Thread writer = new Thread(this::drain, "mercury-audit");
     private volatile boolean closing;
     private volatile boolean ready;
@@ -40,36 +42,12 @@ final class AuditJournal {
         if (database.isBlank() || database.contains(";")) throw new IllegalArgumentException("INVALID_AUDIT_PATH");
         url = "jdbc:h2:file:" + Path.of(database).toAbsolutePath().normalize()
                 + ";DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0;TRACE_LEVEL_FILE=0";
-        SecretKeySpec secret = null;
-        try {
-            if (!file.isBlank() && Files.size(Path.of(file)) <= 128) {
-                byte[] bytes = Base64.getDecoder().decode(Files.readString(Path.of(file)).strip());
-                if (bytes.length == 32) secret = new SecretKeySpec(bytes, "HmacSHA256");
-                Arrays.fill(bytes, (byte) 0);
-            }
-        } catch (Exception ignored) {
-            // Never log the path, secret or parser exception.
-        }
-        key = secret;
-        keyId = sign("mercury/audit/key-id/v1");
-        if (keyId == null) LOG.warn("MCP audit subject correlation unavailable");
-    }
-
-    private String sign(String input) {
-        if (key == null) return null;
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(key);
-            return HexFormat.of().formatHex(mac.doFinal(input.getBytes(StandardCharsets.UTF_8)), 0, 16);
-        } catch (java.security.GeneralSecurityException ignored) {
-            return null;
-        }
+        subjects = new AuditSubjects(file);
+        if (subjects.keyId() == null) LOG.warn("MCP audit subject correlation unavailable");
     }
 
     String subject(McpIdentity identity) {
-        if (identity == null) return null;
-        return sign("v1/" + (identity.userId() == null ? "app/" : "user/") + identity.application()
-                + "/" + Objects.toString(identity.userId(), ""));
+        return subjects.subject(identity);
     }
 
     @PostConstruct
@@ -80,6 +58,7 @@ final class AuditJournal {
 
     void append(CallAudit event) {
         if ((closing || !queue.offer(event)) && dropped.incrementAndGet() == 1) {
+            lastFailure = "QUEUE_FULL_OR_CLOSING";
             LOG.warn("MCP audit queue overflow or closing");
         }
     }
@@ -88,26 +67,68 @@ final class AuditJournal {
         return DriverManager.getConnection(url, "sa", "");
     }
 
+    private static void initialize(Connection db) throws Exception {
+        try (var sql = db.createStatement(); var schema = AuditJournal.class.getResourceAsStream("/gateway-audit.sql")) {
+            sql.execute(new String(Objects.requireNonNull(schema).readAllBytes(), StandardCharsets.UTF_8));
+            boolean upgrade;
+            try (var rs = sql.executeQuery("SELECT downstream_id FROM call_audit WHERE 1=0")) {
+                upgrade = rs.getMetaData().getPrecision(1) < 128;
+            }
+            if (upgrade) sql.execute("ALTER TABLE call_audit ALTER COLUMN downstream_id VARCHAR(128)");
+        }
+    }
+
+    private enum Failure { STORAGE, DATA, UNKNOWN }
+
+    private static Failure classify(Exception error) {
+        if (error instanceof SQLTransientException || error instanceof SQLRecoverableException) return Failure.STORAGE;
+        if (error instanceof SQLException sql) {
+            String state = Objects.toString(sql.getSQLState(), "");
+            if (state.startsWith("22") || state.startsWith("23")) return Failure.DATA;
+            if (state.startsWith("08") || state.startsWith("40") || state.startsWith("53")
+                    || state.startsWith("58") || Set.of("90007", "90028", "90067", "90098").contains(state)) return Failure.STORAGE;
+        }
+        return Failure.UNKNOWN;
+    }
+
     private void drain() {
         CallAudit pending = null;
         long delay = 250;
+        int unknown = 0;
         while (!closing || pending != null || !queue.isEmpty()) {
-            try (var connection = open(); var sql = connection.createStatement();
-                 var schema = getClass().getResourceAsStream("/gateway-audit.sql")) {
-                sql.execute(new String(Objects.requireNonNull(schema).readAllBytes(), StandardCharsets.UTF_8));
+            try (var connection = open()) {
+                initialize(connection);
                 ready = true;
                 while (!closing || pending != null || !queue.isEmpty()) {
                     if (pending == null) pending = queue.poll(200, TimeUnit.MILLISECONDS);
                     if (pending == null) continue;
-                    insert(connection, pending);
+                    inFlight = true;
+                    try {
+                        insert(connection, pending);
+                        lastSuccessAt = java.time.Instant.now().toString();
+                    } catch (Exception failure) {
+                        var kind = classify(failure);
+                        if (kind == Failure.STORAGE || kind == Failure.UNKNOWN && ++unknown < 3) throw failure;
+                        // Quarantine a single bad event. Never print driver messages or input values.
+                        lastFailure = kind == Failure.DATA ? "PERMANENT_DATA" : "UNKNOWN_RETRY_EXHAUSTED";
+                        failures.incrementAndGet();
+                        permanentFailures.incrementAndGet();
+                        String id = pending.requestId();
+                        LOG.warn("MCP audit isolated reason={} requestId={} stage={}", lastFailure,
+                                id != null && id.matches("[0-9a-f-]{36}") ? id : "UNAVAILABLE", pending.stage());
+                    }
                     pending = null;
+                    inFlight = false;
+                    unknown = 0;
                     delay = 250;
                 }
             } catch (InterruptedException stopped) {
                 break;
             } catch (Exception failure) {
                 ready = false;
-                if (failures.incrementAndGet() == 1) LOG.warn("MCP audit storage unavailable, retrying");
+                failures.incrementAndGet();
+                lastFailure = unknown > 0 ? "UNKNOWN_RETRY" : "STORAGE_RETRY";
+                if (delay == 250) LOG.warn("MCP audit unavailable, retrying reason={}", lastFailure);
                 try {
                     Thread.sleep(delay);
                 } catch (InterruptedException stopped) {
@@ -122,13 +143,14 @@ final class AuditJournal {
         var asset = e.asset();
         try (var ps = db.prepareStatement("INSERT INTO call_audit VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
             bind(ps, Arrays.asList(e.time().atOffset(ZoneOffset.UTC), e.traceId(), e.requestId(), e.parentRequestId(),
-                    e.downstreamRequestId(), e.application(), e.principalKind(), e.subjectRef(), keyId,
+                    e.downstreamRequestId(), e.application(), e.principalKind(), e.subjectRef(), subjects.keyId(),
                     asset == null ? null : asset.environment(), asset == null ? null : asset.namespace(),
                     asset == null ? null : asset.serverId(), asset == null ? null : asset.originalToolName(),
                     e.policyVersion(), e.stage().name(), e.dispatched(), Objects.toString(e.outcome(), null), e.elapsedUs(), e.executed()));
             ps.executeUpdate();
         } catch (SQLException error) {
             if (!"23505".equals(error.getSQLState())) throw error;
+            duplicates.incrementAndGet();
         }
     }
 
@@ -137,8 +159,10 @@ final class AuditJournal {
     }
 
     Map<String, Object> status() {
-        return Map.of("ready", ready, "queued", queue.size(), "dropped", dropped.get(), "failures", failures.get(),
-                "keyId", Objects.toString(keyId, "UNAVAILABLE"));
+        return Map.of("ready", ready, "queued", queue.size() + (inFlight ? 1 : 0), "dropped", dropped.get(),
+                "failures", failures.get(), "duplicates", duplicates.get(), "permanentFailures", permanentFailures.get(),
+                "lastFailure", lastFailure, "lastSuccessAt", lastSuccessAt,
+                "keyId", Objects.toString(subjects.keyId(), "UNAVAILABLE"));
     }
 
     AuditQuery.Page query(AuditQuery.Calls request) throws SQLException {

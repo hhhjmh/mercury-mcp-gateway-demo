@@ -40,11 +40,39 @@ public final class M1Checks {
         var down = new ToolCatalog.Endpoint("127.0.0.1", 7001, false);
         var state = ToolCatalog.index(server, List.of(healthy, down)).get(ref);
         check(state.routable(), "one healthy");
+        var second = new ToolCatalog.Endpoint("127.0.0.1", 7001, true);
+        var multi = ToolCatalog.index(server, List.of(healthy, second)).get(ref);
+        check(ToolCatalog.choose(state, healthy.ip(), healthy.port()) == 7000, "single local");
+        check(ToolCatalog.choose(multi, second.ip(), second.port()) == 7001, "official healthy preference");
+        for (var replacement : List.of(List.of(second), List.of(down), List.of(healthy, second),
+                List.<ToolCatalog.Endpoint>of())) {
+            try {
+                ToolCatalog.confirmed(state, ToolCatalog.index(server, replacement).get(ref));
+                throw new AssertionError("Stale membership after port change or deregistration");
+            } catch (IllegalStateException expected) {
+                check("ROUTE_CHANGED".equals(expected.getMessage()), "closed on directory change");
+            }
+        }
+        try {
+            ToolCatalog.choose(state, second.ip(), second.port());
+            throw new AssertionError("Missing healthy member selected");
+        } catch (IllegalStateException expected) {
+            check("STALE_ENDPOINT".equals(expected.getMessage()), "do not replay selection");
+        }
+        try {
+            ToolCatalog.confirmed(state, null);
+            throw new AssertionError("Unavailable directory accepted");
+        } catch (IllegalStateException expected) {
+            check("ROUTE_CHANGED".equals(expected.getMessage()), "missing definition");
+        }
         for (var blocked : List.of(new ToolCatalog.Endpoint("192.0.2.1", 1234, true),
                 new ToolCatalog.Endpoint("127.0.0.1", 0, true), new ToolCatalog.Endpoint("127.0.0.1", 65536, true))) {
             var remote = ToolCatalog.index(server, List.of(blocked)).get(ref);
             check(remote.healthy() && !remote.routable(), "health cannot bypass address constraints");
-            check(ToolCatalog.index(server, List.of(blocked, healthy)).get(ref).routable(), "mixed pool");
+            var mixed = ToolCatalog.index(server, List.of(blocked, healthy)).get(ref);
+            check(mixed.routable(), "mixed pool");
+            check(ToolCatalog.choose(ToolCatalog.confirmed(state, mixed), blocked.ip(), blocked.port()) == 7000,
+                    "remote or invalid candidate cannot receive context");
         }
         check(!ToolCatalog.index(server, List.of(down)).get(ref).routable(), "no healthy");
         check(state.revision().equals(ToolCatalog.index(server, List.of(healthy)).get(ref).revision()), "repeat");

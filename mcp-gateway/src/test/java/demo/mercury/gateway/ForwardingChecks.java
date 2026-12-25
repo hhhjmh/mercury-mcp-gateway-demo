@@ -13,7 +13,7 @@ public final class ForwardingChecks {
     public static void main(String[] args) throws Exception {
         var plain = new TextContent("Error: valid string");
         var image = new ImageContent(null, "AQID", "image/png", Map.of("credential", "private"));
-        var raw = new CallToolResult(List.of(plain, image), false, null, Map.of("traceId", "t", "private", "x"));
+        var raw = new CallToolResult(List.of(plain, image), false, null, Map.of("traceId", "t", "private", "x", "mercury/executed", true));
         var out = GatewayResults.forward(raw, null);
         check(GatewayResults.outcome(out) == Outcome.SUCCESS && plain.equals(out.content().get(0)));
         check(out.content().get(1) instanceof ImageContent i && (i.meta() == null || i.meta().isEmpty()) && i.data().equals("AQID"));

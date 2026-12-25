@@ -95,24 +95,6 @@ class CatalogRoutes {
         result.put("targetEnvironment", scope.environment()).put("targetNamespace", scope.namespace())
                 .put("adminVersion", current.version());
         if (current.publishedAt() != null) result.put("adminPublishedAt", current.publishedAt().toString());
-        return result.put("state", state(current, gateway));
-    }
-
-    private String state(PermissionStore.PublicationStatus current, JsonNode gateway) {
-        String sync = gateway.path("syncResult").asText();
-        if (!gateway.hasNonNull("mode")) return "GATEWAY_DOWN";
-        if (!"ADMIN".equals(gateway.path("mode").asText())) return "NOT_APPLICABLE";
-        if (!directory.matches(gateway)) return "FAILED";
-        if ("EXPIRED".equals(sync) || "POLICY_EXPIRED".equals(sync)) return "EXPIRED";
-        if ("ADMIN_UNAVAILABLE".equals(sync) || sync.startsWith("ADMIN_HTTP_5")) return "UNAVAILABLE";
-        if ("WAITING".equals(sync) || "ADMIN_POLICY_NOT_PUBLISHED".equals(sync)) return "WAITING";
-        if (!"IN_SYNC".equals(sync) || gateway.hasNonNull("lastFailure")) return "FAILED";
-        long version = gateway.path("loadedVersion").asLong();
-        if (version < current.version()) return "WAITING";
-        if (version == 0 || version != current.version() || !current.tag().equals(gateway.path("validator").asText())
-                || !gateway.path("effective").asBoolean() || !gateway.hasNonNull("confirmedAt")
-                || !gateway.hasNonNull("validUntil")) return "FAILED";
-        return java.time.Instant.now().isBefore(java.time.Instant.parse(gateway.path("validUntil").asText()))
-                ? "EFFECTIVE" : "EXPIRED";
+        return result.put("state", directory.state(current, gateway));
     }
 }

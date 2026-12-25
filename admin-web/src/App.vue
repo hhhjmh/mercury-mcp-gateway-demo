@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
-import { state as s, nav, roles, label, login, logout, reload, request, failed } from './console'
-import type {Status} from './api'
+import { state as s, nav, roles, label, login, logout, reload, pollStatus, tick, failed } from './console'
 import Services from './Services.vue'
 import Tools from './Tools.vue'
 import Grants from './Grants.vue'
@@ -11,18 +10,20 @@ const pages=[Services,Tools,Grants,Policies,Audits]
 const icons=['M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M12 3L4 6v6q0 6 8 10 8-4 8-10V6zM9 12l2 2 4-5','M5 3h10l4 4v14H5zM9 11h6M9 15h6','M3 12a9 9 0 1 0 3-7L3 8M3 3v5h5M12 7v6l4 2']
 const secret=ref('')
 async function enter(){const value=secret.value.trim();secret.value='';if(value)await login(value)}
-let polling=false
-const timer=setInterval(async()=>{
-  if(!s.me||s.busy||polling)return
-  const generation=s.generation
-  polling=true
-  try{
-    const status=await request<Status>('/gateway/status')
-    if(s.generation===generation&&!s.busy)s.status=status
-  }catch(e){if(s.generation===generation){s.status=null;failed(e)}}
-  finally{polling=false}
-},5000)
-onUnmounted(()=>clearInterval(timer))
+async function poll(){
+  tick()
+  if(!s.me||s.busy)return
+  try{await pollStatus()}catch(e){failed(e)}
+}
+const clock=setInterval(tick,500)
+const timer=setInterval(poll,5000)
+document.addEventListener('visibilitychange',tick)
+onUnmounted(()=>{
+  clearInterval(timer)
+  clearInterval(clock)
+  document.removeEventListener('visibilitychange',tick)
+  logout()
+})
 </script>
 <template>
 <div v-if="!s.me" class="login">
@@ -45,7 +46,7 @@ onUnmounted(()=>clearInterval(timer))
     <button :disabled="s.busy" @click="logout">退出</button></header>
     <article>
       <div class="bar"><h1>{{nav[s.page]}}</h1><span class="spacer"></span>
-        <span class="status" :class="{good:s.status?.state==='EFFECTIVE'}">{{label(s.status?.state??'GATEWAY_DOWN')}}</span>
+        <span class="status" :class="{good:s.status?.state==='EFFECTIVE'}">{{label(s.status?.state??'UNKNOWN')}}</span>
         <button :disabled="s.busy" @click="reload">{{s.busy?'加载中…':'重新加载'}}</button></div>
       <p v-if="s.error" class="alert" role="alert">{{s.error}}</p><p v-if="s.notice" class="success">{{s.notice}}</p>
       <p v-if="s.status && s.status.adminVersion!==(s.current?.version??0)" class="hint">发布版本已变化，请重新加载后核对已发布内容。</p>

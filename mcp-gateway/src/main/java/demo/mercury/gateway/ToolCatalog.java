@@ -129,6 +129,35 @@ class ToolCatalog {
         return index(server, instances);
     }
 
+    Snapshot live(ToolAsset asset, Snapshot registered) throws NacosException {
+        if (!environment.equals(asset.environment()) || !namespace.equals(asset.namespace())) {
+            throw new IllegalStateException("WRONG_SCOPE");
+        }
+        var ref = new ToolRef(asset.serverId(), asset.originalToolName());
+        var latest = readServer(ref.server()).get(ref);
+        return confirmed(registered, latest);
+    }
+
+    static Snapshot confirmed(Snapshot registered, Snapshot latest) {
+        // Revision includes service binding, definition, transport and eligible local ports.
+        if (latest == null || !latest.routable() || !registered.revision().equals(latest.revision())) {
+            throw new IllegalStateException("ROUTE_CHANGED");
+        }
+        return latest;
+    }
+
+    static int choose(Snapshot current, String address, int port) {
+        if (!current.routable()) throw new IllegalStateException("NO_TRUSTED_ENDPOINT");
+        var preferred = new Endpoint(address, port, true);
+        if (preferred.eligible()) {
+            if (current.instances().contains(preferred)) return port;
+            throw new IllegalStateException("STALE_ENDPOINT");
+        }
+        // Mixed service: only use a local member of this fresh, non-subscribed Naming response.
+        var eligible = current.instances().stream().filter(Endpoint::eligible).toList();
+        return eligible.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(eligible.size())).port();
+    }
+
     static boolean valid(String name) {
         return name != null && name.matches("[A-Za-z0-9_.-]+") && !name.contains("_tools_");
     }

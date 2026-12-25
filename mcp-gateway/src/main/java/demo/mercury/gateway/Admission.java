@@ -28,6 +28,8 @@ record Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop,
     void evidence(java.util.Map<String, Object> meta) {
         if (meta != null && hop.traceId().equals(meta.get("traceId"))
                 && hop.requestId().equals(meta.get("parentRequestId"))
+                && meta.get("requestId") instanceof String requestId && GatewayResults.validId(requestId)
+                && !requestId.equals(hop.requestId()) && !requestId.equals(hop.traceId())
                 && meta.get("mercury/executed") instanceof Boolean executed) {
             execution.compareAndSet(null, executed);
         }
@@ -52,11 +54,11 @@ record Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop,
         if (journal != null) journal.append(event);
         log.info("mcp audit traceId={} requestId={} parentRequestId={} downstreamRequestId={} application={} "
                         + "principalKind={} subjectRef={} environment={} namespace={} server={} tool={} policyVersion={} "
-                        + "stage={} dispatched={} outcome={} elapsedUs={}",
+                        + "stage={} dispatched={} outcome={} elapsedUs={} executed={}",
                 event.traceId(), event.requestId(), event.parentRequestId(), event.downstreamRequestId(),
                 event.application(), event.principalKind(), event.subjectRef(), asset == null ? null : asset.environment(),
                 asset == null ? null : asset.namespace(), asset == null ? null : asset.serverId(),
-                asset == null ? null : asset.originalToolName(), version, stage, event.dispatched(), outcome, event.elapsedUs());
+                asset == null ? null : asset.originalToolName(), version, stage, event.dispatched(), outcome, event.elapsedUs(), event.executed());
     }
 
     record Hop(String traceId, String requestId, String parentRequestId, long started) {

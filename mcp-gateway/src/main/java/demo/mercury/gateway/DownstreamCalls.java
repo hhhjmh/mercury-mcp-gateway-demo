@@ -26,16 +26,19 @@ import org.springframework.stereotype.Component;
 @Component
 final class DownstreamCalls {
     private final NacosMcpOperationService nacos;
+    private final ToolCatalog catalog;
     private final Duration timeout;
     private final java.security.interfaces.RSAPrivateKey signingKey;
     private final String issuer;
 
-    DownstreamCalls(NacosMcpOperationService nacos, @Value("${mercury.mcp.call-timeout-ms:10000}") long timeoutMs,
+    DownstreamCalls(NacosMcpOperationService nacos, ToolCatalog catalog,
+                    @Value("${mercury.mcp.call-timeout-ms:10000}") long timeoutMs,
                     @Value("${MERCURY_GATEWAY_PRIVATE_KEY:}") String file,
                     @Value("${spring.ai.mcp.server.name}") String issuer) throws Exception {
         this.issuer = issuer;
         this.signingKey = file.isBlank() ? null : GatewayToken.privateKey(java.nio.file.Path.of(file));
         this.nacos = nacos;
+        this.catalog = catalog;
         if (timeoutMs <= 0) throw new IllegalArgumentException("INVALID_CALL_TIMEOUT");
         this.timeout = Duration.ofMillis(timeoutMs);
     }
@@ -50,11 +53,17 @@ final class DownstreamCalls {
         var hop = admission.hop();
         try {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            var transport = transport(state);
+            var endpoint = nacos.selectEndpoint(state.server().getRemoteServerConfig().getServiceRef());
+            if (endpoint == null) throw new IllegalStateException("NO_ENDPOINT");
+            var current = catalog.live(asset, state);
+            int port = ToolCatalog.choose(current, endpoint.getAddress(), endpoint.getPort());
+            var transport = transport(current, port);
             var client = McpClient.sync(transport).requestTimeout(timeout).initializationTimeout(timeout)
                     .enableCallToolSchemaCaching(false).build();
             try {
                 client.initialize();
+                // Initialization can take seconds. Reconfirm this exact member before signing and dispatch.
+                ToolCatalog.choose(catalog.live(asset, state), "127.0.0.1", port);
                 Map<String, Object> meta = signingKey == null ? Map.of() : Map.of(GatewayToken.FIELD,
                         GatewayToken.issue(signingKey, issuer, admission.identity(), asset, hop.traceId(),
                                 hop.requestId(), admission.version(), java.time.Instant.now()));
@@ -64,7 +73,9 @@ final class DownstreamCalls {
                     return GatewayResults.failure(Outcome.RESULT_UNKNOWN, hop.traceId(), hop.requestId());
                 }
                 var result = client.callTool(call);
-                if (signingKey != null && result != null) admission.evidence(result.meta());
+                if (signingKey != null && result != null && GatewayResults.outcome(result) != Outcome.UNAUTHENTICATED) {
+                    admission.evidence(result.meta());
+                }
                 return GatewayResults.forward(result, output);
             } finally {
                 try {
@@ -92,17 +103,8 @@ final class DownstreamCalls {
         return dispatched ? Outcome.RESULT_UNKNOWN : Outcome.DOWNSTREAM_ERROR;
     }
 
-    private McpClientTransport transport(ToolCatalog.Snapshot state) throws Exception {
+    private McpClientTransport transport(ToolCatalog.Snapshot state, int port) throws Exception {
         var config = state.server().getRemoteServerConfig();
-        var endpoint = nacos.selectEndpoint(config.getServiceRef());
-        var eligible = state.instances().stream().filter(ToolCatalog.Endpoint::eligible).toList();
-        if (endpoint == null || eligible.isEmpty() || !state.routable()) {
-            throw new IllegalStateException("NO_TRUSTED_ENDPOINT");
-        }
-        // A mixed pool can return a remote endpoint. Select once within the trusted snapshot before dispatch.
-        int port = eligible.stream().filter(i -> i.ip().equals(endpoint.getAddress()) && i.port() == endpoint.getPort())
-                .findFirst().orElseGet(() -> eligible.get(java.util.concurrent.ThreadLocalRandom.current()
-                        .nextInt(eligible.size()))).port();
         var base = URI.create("http://127.0.0.1:" + port);
         String path = config.getExportPath();
         McpSyncHttpClientRequestCustomizer sameOrigin = (builder, method, uri, body, context) -> {

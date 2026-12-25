@@ -349,6 +349,8 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
         }
 
         $state.java = Find-DemoJdk
+        $auditFile = Get-DemoSetting 'MERCURY_AUDIT_KEY_FILE' ''
+        if (-not $auditFile) { $auditFile = Get-DemoCredentialFile 'audit.key' }
         $internalKey = Get-DemoCredential 'MERCURY_INTERNAL_KEY' 'internal.key'
         $adminToken = Get-DemoCredential 'MERCURY_ADMIN_TOKEN' 'admin.key'
         $pullKey = Get-DemoCredential 'MERCURY_ADMIN_PULL_KEY' 'pull.key'
@@ -385,6 +387,7 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
                             $variables.MERCURY_INTERNAL_KEY = $internalKey
                             $variables.MERCURY_CATALOG_KEY = Get-DemoCredential 'MERCURY_CATALOG_KEY' 'catalog.key'
                             $variables.MERCURY_ADMIN_TOKEN = $adminToken
+                            $variables.MERCURY_AUDIT_KEY_FILE = $auditFile
                             $variables.MERCURY_ADMIN_PULL_KEY = $pullKey
                             $variables.MERCURY_ADMIN_NACOS_URL = 'http://127.0.0.1:8848'
                             $variables.MERCURY_ADMIN_NACOS_NAMESPACE = 'public'
@@ -394,9 +397,7 @@ function Start-MercuryDemo([ValidateSet('ADMIN','XINGYUN')][string]$Mode) {
                             $variables.MERCURY_INTERNAL_KEY = $internalKey
                             $variables.MERCURY_CATALOG_KEY = Get-DemoCredential 'MERCURY_CATALOG_KEY' 'catalog.key'
                             $variables.MERCURY_MCP_PERMISSION_MODE = $Mode
-                            if (-not $env:MERCURY_AUDIT_KEY_FILE) {
-                                $variables.MERCURY_AUDIT_KEY_FILE = Get-DemoCredentialFile 'audit.key'
-                            }
+                            $variables.MERCURY_AUDIT_KEY_FILE = $auditFile
                             if ($Mode -eq 'ADMIN') {
                                 $variables.MERCURY_ADMIN_URL = 'http://127.0.0.1:19090'
                                 $variables.MERCURY_ADMIN_PULL_KEY = $pullKey

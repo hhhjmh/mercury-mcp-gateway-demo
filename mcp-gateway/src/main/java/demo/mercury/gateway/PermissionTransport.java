@@ -191,7 +191,7 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
             var result = response.result() instanceof McpSchema.CallToolResult r && response.error() == null ? r : null;
             var outcome = GatewayResults.outcome(result);
             var id = result == null || result.meta() == null ? null : result.meta().get("requestId");
-            String downstreamId = id instanceof String text && text.matches("[A-Za-z0-9_.-]{1,128}")
+            String downstreamId = id instanceof String text && GatewayResults.validId(text)
                     && !hop.requestId().equals(text) ? text : null;
             return sender.apply(message).doOnSuccess(ignored -> call.finish(outcome, downstreamId));
         }

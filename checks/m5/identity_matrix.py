@@ -84,15 +84,38 @@ async def denied(sdk, name, traces, code, evidence):
         )
     except McpError as error:
         assert error.error.code == code
-        evidence.append((traces[-1], name, "DENIED", False))
+        reason = {-32001: "NOT_AUTHORIZED", -32002: "TOOL_OFFLINE"}[code]
+        evidence.append((traces[-1], name, reason, False))
         return
     raise AssertionError("Gateway granted a forbidden call")
+
+
+PUBLIC = {"traceId", "requestId", "parentRequestId"}
+INTERNAL = PUBLIC | {"mercury/executed"}
+
+
+def check_internal(result, executed, trace, parent):
+    assert set(result.meta) == INTERNAL
+    assert result.meta["mercury/executed"] is executed
+    assert result.meta["traceId"] == trace and result.meta["parentRequestId"] == parent
+    assert result.meta["requestId"] not in (trace, parent, CANARY)
+    assert len({result.meta[field] for field in PUBLIC}) == 3
+
+
+def check_public(result, trace):
+    assert set(result.meta) == PUBLIC and result.meta["traceId"] == trace != CANARY
+    assert "mercury/executed" not in str(result.content)
 
 
 def check_error(result, code):
     assert result.isError is True and result.structuredContent is None
     error = json.loads(result.content[0].text)
     assert error["code"] == code
+    assert "mercury/executed" not in error
+    if code == "UNAUTHENTICATED":
+        assert set(result.meta) == {"requestId", "traceId"}
+        assert result.meta["requestId"] == result.meta["traceId"] != CANARY
+        assert "parentRequestId" not in error
     assert error["traceId"] == result.meta["traceId"]
     assert error["requestId"] == result.meta["requestId"]
 
@@ -141,10 +164,16 @@ async def direct(name, port, key):
             dict(userId="incomplete"),
             dict(policyVersion=0),
         ):
+            trace, parent = str(uuid4()), str(uuid4())
             result = await sdk.call_tool(
-                "queryOrder", ORDER, meta={"mercury/identity": signed(key, name, **changes)}
+                "queryOrder",
+                ORDER,
+                meta={
+                    "mercury/identity": signed(key, name, traceId=trace, requestId=parent, **changes)
+                },
             )
             check_error(result, "UNAUTHENTICATED")
+            assert result.meta["traceId"] not in (trace, parent)
         valid = signed(key, name)
         head, payload, signature = valid.split(".")
         signature = ("A" if signature[0] != "A" else "B") + signature[1:]
@@ -153,20 +182,56 @@ async def direct(name, port, key):
             await sdk.call_tool("queryOrder", ORDER, meta={"mercury/identity": tampered}),
             "UNAUTHENTICATED",
         )
-        good = signed(key, name, kind="USER", userId="buyer", departmentId="orders", roles=["reader"])
+        trace, parent = str(uuid4()), str(uuid4())
+        good = signed(
+            key,
+            name,
+            traceId=trace,
+            requestId=parent,
+            kind="USER",
+            userId="buyer",
+            departmentId="orders",
+            roles=["reader"],
+        )
         raw = await sdk.call_tool("queryOrder", ORDER, meta={"mercury/identity": good})
         assert not raw.isError and raw.meta["parentRequestId"]
+        check_internal(raw, True, trace, parent)
+        assert json.loads(raw.content[0].text) == raw.structuredContent
         failures = []
         for args, code in (
             ({"orderId": "DEMO-2"}, "ACCESS_DENIED"),
             ({"orderId": 42}, "INVALID_ARGUMENT"),
             ({**ORDER, "applicationId": "order-demo"}, "INVALID_ARGUMENT"),
         ):
+            trace, parent = str(uuid4()), str(uuid4())
             error = await sdk.call_tool(
-                "queryOrder", args, meta={"mercury/identity": signed(key, name)}
+                "queryOrder",
+                args,
+                meta={
+                    "mercury/identity": signed(
+                        key,
+                        name,
+                        traceId=trace,
+                        requestId=parent,
+                        kind="USER",
+                        userId="buyer",
+                        departmentId="orders",
+                        roles=["reader"],
+                    )
+                },
             )
             check_error(error, code)
+            check_internal(error, False, trace, parent)
             failures.append(error)
+            # Keep the original pure-application negative cases alongside the matched user baseline.
+            trace, parent = str(uuid4()), str(uuid4())
+            app_error = await sdk.call_tool(
+                "queryOrder",
+                args,
+                meta={"mercury/identity": signed(key, name, traceId=trace, requestId=parent)},
+            )
+            check_error(app_error, code)
+            check_internal(app_error, False, trace, parent)
         return raw.structuredContent, iter(failures)
 
 
@@ -217,7 +282,9 @@ async def matrix(key, update):
                             json.loads(baseline.content[0].text)["code"]
                             == json.loads(result.content[0].text)["code"]
                         )
-                        assert set(baseline.meta) == set(result.meta)
+                        assert set(baseline.meta) == INTERNAL
+                        assert baseline.structuredContent == result.structuredContent is None
+                    check_public(result, traces[-1])
                     meta = result.meta
                     assert set(meta) == {"traceId", "requestId", "parentRequestId"}
                     assert meta["traceId"] == traces[-1] != CANARY
@@ -258,6 +325,6 @@ async def matrix(key, update):
                     )
                 else:
                     check_error(result, expected)
-                assert result.meta["traceId"] == traces[-1]
+                check_public(result, traces[-1])
                 evidence.append((traces[-1], tool, expected, True))
     return results, evidence

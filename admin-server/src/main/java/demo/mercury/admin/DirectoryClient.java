@@ -103,6 +103,45 @@ class DirectoryClient {
                 && scope.environment().equals(status.path("environment").asText());
     }
 
+    String state(PermissionStore.PublicationStatus current, JsonNode gateway) {
+        String sync = gateway.path("syncResult").asText();
+        if (!gateway.hasNonNull("mode")) return "GATEWAY_DOWN";
+        if (!"ADMIN".equals(gateway.path("mode").asText())) return "NOT_APPLICABLE";
+        if (!matches(gateway)) return "FAILED";
+        if ("EXPIRED".equals(sync) || "POLICY_EXPIRED".equals(sync)) return "EXPIRED";
+        if ("ADMIN_UNAVAILABLE".equals(sync) || sync.startsWith("ADMIN_HTTP_5")) return "UNAVAILABLE";
+        if ("WAITING".equals(sync) || "ADMIN_POLICY_NOT_PUBLISHED".equals(sync)) return "WAITING";
+        if (!"IN_SYNC".equals(sync) || gateway.hasNonNull("lastFailure")) return "FAILED";
+        long version = gateway.path("loadedVersion").isIntegralNumber() ? gateway.path("loadedVersion").asLong() : -1;
+        if (version < 0) return "FAILED";
+        if (version < current.version()) return "WAITING";
+        if (version == 0 || version != current.version() || !current.tag().equals(gateway.path("validator").asText())
+                || !gateway.path("effective").isBoolean() || !gateway.path("effective").asBoolean() || !gateway.hasNonNull("confirmedAt")
+                || !gateway.hasNonNull("validUntil")) return "FAILED";
+        try {
+            var now = java.time.Instant.now();
+            var confirmed = java.time.Instant.parse(gateway.path("confirmedAt").asText());
+            var deadline = java.time.Instant.parse(gateway.path("validUntil").asText());
+            if (confirmed.isAfter(now) || confirmed.isBefore(current.publishedAt())
+                    || !current.publishedAt().equals(java.time.Instant.parse(gateway.path("publishedAt").asText()))) {
+                return "FAILED";
+            }
+            return now.isBefore(deadline) ? "EFFECTIVE" : "EXPIRED";
+        } catch (java.time.DateTimeException malformed) {
+            return "FAILED";
+        }
+    }
+
+    void confirmRevocation(PermissionStore.PublicationStatus publication) {
+        String result;
+        try {
+            result = state(publication, status());
+        } catch (ResponseStatusException unavailable) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "REVOCATION_GATEWAY_DOWN");
+        }
+        if (!"EFFECTIVE".equals(result)) throw PermissionStore.conflict("REVOCATION_" + result);
+    }
+
     void requireOnline() {
         var status = status();
         if (!matches(status) || !"ADMIN".equals(status.path("mode").asText())) {

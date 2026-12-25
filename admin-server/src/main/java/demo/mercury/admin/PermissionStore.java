@@ -127,6 +127,8 @@ class PermissionStore {
                 """).param(published.version()).param(revision).update();
         review(actor, state, "PUBLISHED", null);
         assets.freeze(published.version());
+        audit.published(actor, revision, state.publishedVersion() == 0 ? null : version(state.publishedVersion()),
+                published, assets.allTools());
         audit.record(actor, state.scope(), "PUBLISHED", null, null, "POLICY");
         return project(actor, published, published.version());
     }
@@ -235,6 +237,16 @@ class PermissionStore {
         if (governs(base(s), match) || s.publishedVersion() > 0 && governs(version(s.publishedVersion()), match)) {
             throw conflict("REVOKE_HIDE_AND_UNPUBLISH_FIRST");
         }
+        // The caller holds the publication row lock until ownership or review changes commit.
+        // A never-governed asset has no older Admin grant to revoke.
+        if (s.publishedVersion() <= 1) return;
+        boolean previous;
+        try (var history = jdbc.sql("""
+                SELECT payload FROM permission_versions WHERE version < ? ORDER BY version DESC
+                """).param(s.publishedVersion()).query(String.class).stream()) {
+            previous = history.anyMatch(payload -> governs(decode(payload), match));
+        }
+        if (previous) directory.confirmRevocation(latest());
     }
 
     @Transactional

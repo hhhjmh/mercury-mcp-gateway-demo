@@ -12,7 +12,14 @@ class ManagementAudit {
     private final JdbcClient db;
     private final HttpServletRequest request;
 
-    ManagementAudit(JdbcClient db, HttpServletRequest request) {
+    private final AuditSubjects subjects;
+
+    ManagementAudit(JdbcClient db, HttpServletRequest request,
+            @org.springframework.beans.factory.annotation.Value("${MERCURY_AUDIT_KEY_FILE:}") String file) {
+        subjects = new AuditSubjects(file);
+        if (subjects.keyId() == null) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Grant audit subject correlation unavailable");
+        }
         this.db = db;
         this.request = request;
     }
@@ -25,11 +32,13 @@ class ManagementAudit {
                         String summary, String result, String reason) {
         db.sql("""
                 INSERT INTO management_audit(request_id,actor,department,scope_id,operation,server_id,
-                    tool_name,summary,outcome,reason,revision,policy_version)
-                SELECT ?,?,?,?,?,?,?,?,?,?,draft_revision,published_version FROM permission_state WHERE id=1
+                    tool_name,summary,outcome,reason,revision,policy_version,event_kind)
+                SELECT ?,?,?,?,?,?,?,?,?,?,draft_revision,published_version,? FROM permission_state WHERE id=1
                 """).param(id).param(actor == null ? "anonymous" : actor.id())
                 .param(actor == null ? null : actor.department()).param(scope).param(operation)
-                .param(server).param(tool).param(summary).param(result).param(reason).update();
+                .param(server).param(tool).param(summary).param(result).param(reason)
+                .param(summary != null && (summary.startsWith("DRAFT") || operation.equals("DRAFT_SAVE"))
+                        ? "DRAFT" : "POLICY".equals(summary) ? "REVIEW" : "ACTION").update();
     }
 
     void failure(HttpServletRequest http, int status) {
@@ -93,6 +102,91 @@ class ManagementAudit {
 
     private Rule rule(Grant grant) {
         return new Rule(grant.application(), grant.subjectType(), grant.subjectId());
+    }
+
+    private record Release(AdminActor publisher, String reviewer, long revision, long before, long after,
+                           String requestId) {}
+
+    void published(AdminActor actor, long revision, PermissionConfig prior, PermissionConfig next,
+                   Map<ToolAsset, AssetStore.Tool> tools) {
+        String reviewer = db.sql("""
+                SELECT actor FROM policy_review WHERE revision=? AND stage='APPROVED'
+                ORDER BY event_id DESC LIMIT 1
+                """).param(revision).query(String.class).single();
+        var release = new Release(actor, reviewer, revision, prior == null ? 0 : prior.version(), next.version(),
+                (String) request.getAttribute("requestId"));
+        Map<ToolAsset, PermissionConfig.Publication> old = new HashMap<>(), now = new HashMap<>();
+        if (prior != null) prior.assets().forEach(row -> old.put(row.asset(), row));
+        next.assets().forEach(row -> now.put(row.asset(), row));
+        var keys = new LinkedHashSet<>(old.keySet());
+        keys.addAll(now.keySet());
+        for (var asset : keys) {
+            var off = new PermissionConfig.Publication(asset, false, false);
+            var left = old.getOrDefault(asset, off);
+            var right = now.getOrDefault(asset, off);
+            String dept = tools.get(asset).department();
+            if (left.published() != right.published()) {
+                delta(release, dept, asset, right.published() ? "LIST" : "DELIST", null);
+            }
+            if (left.exposure() != right.exposure()) {
+                delta(release, dept, asset, right.exposure() ? "EXPOSE" : "HIDE", null);
+            }
+        }
+
+        var removed = new LinkedHashSet<Grant>();
+        if (prior != null) removed.addAll(prior.grants());
+        var added = new LinkedHashSet<Grant>();
+        for (var grant : next.grants()) if (!removed.remove(grant)) added.add(grant);
+        // A subject may have several windows. Match equal windows first, then equal enabled states.
+        var remaining = new LinkedHashMap<Subject, List<Grant>>();
+        for (var grant : removed) remaining.computeIfAbsent(subject(grant), ignored -> new ArrayList<>()).add(grant);
+        for (int pass = 0; pass < 3; pass++) {
+            var it = added.iterator();
+            while (it.hasNext()) {
+                var grant = it.next();
+                var candidates = remaining.get(subject(grant));
+                if (candidates == null || candidates.isEmpty()) continue;
+                var previous = candidates.iterator();
+                while (previous.hasNext()) {
+                    var oldGrant = previous.next();
+                    boolean window = Objects.equals(oldGrant.validFrom(), grant.validFrom())
+                            && Objects.equals(oldGrant.validUntil(), grant.validUntil());
+                    boolean enabled = oldGrant.enabled() == grant.enabled();
+                    if (pass == 0 && !window || pass == 1 && !enabled) continue;
+                    String dept = tools.get(grant.asset()).department();
+                    if (!enabled) delta(release, dept, grant.asset(),
+                            grant.enabled() ? "GRANT_ENABLE" : "GRANT_DISABLE", grant);
+                    if (!window) delta(release, dept, grant.asset(), "GRANT_INTERVAL", grant);
+                    previous.remove();
+                    it.remove();
+                    break;
+                }
+            }
+        }
+        for (var list : remaining.values()) {
+            for (var grant : list) delta(release, tools.get(grant.asset()).department(),
+                    grant.asset(), "GRANT_REVOKE", grant);
+        }
+        for (var grant : added) delta(release, tools.get(grant.asset()).department(),
+                grant.asset(), "GRANT_ADD", grant);
+    }
+
+    private record Subject(ToolAsset asset, Rule rule) {}
+    private Subject subject(Grant grant) { return new Subject(grant.asset(), rule(grant)); }
+
+    private void delta(Release release, String department, ToolAsset asset, String operation, Grant grant) {
+        db.sql("""
+                INSERT INTO management_audit(event_kind,request_id,actor,department,scope_id,operation,
+                    environment,ns,server_id,tool_name,previous_version,policy_version,revision,reviewer,publisher,
+                    application,subject_type,subject_ref,key_id,outcome)
+                VALUES('RELEASE',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'SUCCESS')
+                """).param(release.requestId()).param(release.publisher().id()).param(release.publisher().department())
+                .param(department).param(operation).param(asset.environment()).param(asset.namespace())
+                .param(asset.serverId()).param(asset.originalToolName()).param(release.before()).param(release.after())
+                .param(release.revision()).param(release.reviewer()).param(release.publisher().id())
+                .param(grant == null ? null : grant.application()).param(grant == null ? null : grant.subjectType().name())
+                .param(grant == null ? null : subjects.subject(grant))
+                .param(grant == null ? null : Objects.toString(subjects.keyId(), "UNAVAILABLE")).update();
     }
 
     AuditQuery.Page query(AdminActor actor, AuditQuery filter) {

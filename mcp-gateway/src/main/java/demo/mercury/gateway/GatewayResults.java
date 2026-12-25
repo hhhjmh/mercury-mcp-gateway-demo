@@ -55,6 +55,10 @@ final class GatewayResults {
         node.forEach(child -> localOnly(child, depth + 1));
     }
 
+    static boolean validId(String id) {
+        return id.matches("[A-Za-z0-9_.-]{1,128}");
+    }
+
     static CallToolResult forward(CallToolResult raw, Map<String, Object> output) throws Exception {
         if (raw == null || raw.content() == null) throw new IllegalArgumentException("MISSING_RESULT");
         boolean failed = Boolean.TRUE.equals(raw.isError());
@@ -66,7 +70,7 @@ final class GatewayResults {
         var meta = new HashMap<String, Object>();
         if (raw.meta() != null) {
             for (String field : List.of("traceId", "requestId", "parentRequestId")) {
-                if (raw.meta().get(field) instanceof String id && id.matches("[A-Za-z0-9_.-]{1,128}")) {
+                if (raw.meta().get(field) instanceof String id && validId(id)) {
                     meta.put(field, id);
                 }
             }

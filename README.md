@@ -15,7 +15,7 @@ Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用固�
 
 ## M6
 
-M6-A / B / C 开发完成，等待统一架构评审。所有功能与数据库迁移 **NOT_RUN**。先读[治理设计](docs/V2.0_ADMIN_DESIGN.md)、[M7 隔离操作指南](docs/V2.0_ADMIN_GUIDE.md)和[审计设计](docs/V2.0_AUDIT_DESIGN.md)。严禁沿用未经核对的旧 H2、Nacos 或策略。下文历史阶段的命令只供 M7 在隔离环境执行。
+M6 评审结论 `V2.0_M6_ARCHITECTURE_CHANGES_REQUIRED`。M6-R1 已完成 4 项 P1 和 3 项 P2 代码整改，等待独立复审。冻结 V2.0 新功能。所有功能与数据库迁移 **NOT_RUN**。先读[治理设计](docs/V2.0_ADMIN_DESIGN.md)、[M7 隔离操作指南](docs/V2.0_ADMIN_GUIDE.md)和[审计设计](docs/V2.0_AUDIT_DESIGN.md)。严禁沿用未经核对的旧 H2、Nacos 或策略。下文历史阶段的命令只供 M7 在隔离环境执行。
 
 管理后台使用独立身份。同步 Nacos 后依次设置归属、审核工具、编辑上架和曝光、逐条授权、提交策略、审核和发布。发布后核对 Gateway 加载版本与实际生效状态。旧业务 admin-token 不能访问管理接口。M3 / M4 的目录检查进程和 Gateway 须配置相同的专用 `MERCURY_CATALOG_KEY`。
 
@@ -193,7 +193,7 @@ XINGYUN 模式可以在 Admin 停止时启动。ADMIN 模式运行中拉取失�
 
 ## Admin 管理与发布
 
-M6 替代 Phase 2、3 的直接发布流程。手动启动前在 Admin 设置 `MERCURY_ADMIN_TOKEN`、`MERCURY_ADMIN_PULL_KEY` 和 `MERCURY_CATALOG_KEY`，在 ADMIN Gateway 设置同一拉取与目录凭据、`MERCURY_MCP_PERMISSION_MODE=ADMIN` 及独立的入口凭据、审计密钥文件。前端在 admin-web 下执行 `npm ci` 和 `npm run dev`，仅连接本机服务。详见[接入步骤与接口](docs/V2.0_ADMIN_GUIDE.md)。
+M6 替代 Phase 2、3 的直接发布流程。手动启动前在 Admin 和 Gateway 配置同一受控 `MERCURY_AUDIT_KEY_FILE`，在 Admin 设置 `MERCURY_ADMIN_TOKEN`、`MERCURY_ADMIN_PULL_KEY` 和 `MERCURY_CATALOG_KEY`，在 ADMIN Gateway 设置同一拉取与目录凭据、`MERCURY_MCP_PERMISSION_MODE=ADMIN` 及独立的入口凭据、审计密钥文件。前端在 admin-web 下执行 `npm ci` 和 `npm run dev`，仅连接本机服务。详见[接入步骤与接口](docs/V2.0_ADMIN_GUIDE.md)。
 
 平台全量草稿和受限单工具修改都要求 expectedRevision。提交、审核和发布都要求 draftRevision。历史快捷 lifecycle 只修改已有草稿声明的上架位，后续须提交审核和发布。旧 Gateway enable/disable 写接口返回 405。授权且曝光的下架或离线工具直调返回 -32002，隐藏、未授权或策略失效返回 -32001。XINGYUN 修改本地 published 并递增版本，两种方式均不改 Nacos。
 
@@ -222,3 +222,9 @@ Alibaba Gateway 1.1.2.3 的 `McpGatewayToolManager` 用于操作共享目录，S
 | 业务执行 | 两个业务进程均记录了 `id=demo-001` 的执行日志。客户服务无越权测试 ID 的执行记录 |
 
 停止研发模拟进程后，再次调用研发工具返回官方 Gateway 的无可用实例错误文本，Mercury 记录了 `outcome=failed`。该版本可能给错误文本附带 `isError=false`，Demo 保留原响应并在审计中标记失败。当时白名单只覆盖两个示例工具。
+
+## M6-R1 验收准备
+
+只在隔离 M7 环境执行。管理审计按 RELEASE 查询正式发布差异，按 DRAFT 查看编辑轨迹。原有业务资产跨部门转移及重新拒绝须确认网关已加载撤权版本。前端状态超时后失效，写请求结果不明时按修订号、请求标识和版本复核。已有 M6 库只在备份副本验证升级，详见[审计设计](docs/V2.0_AUDIT_DESIGN.md)。M5、M6 Live 需各自全新 Nacos，禁止并行复用。
+
+M7 保留 `.\m1-checks.ps1` 及其 `-Live`、`-M2`、`-M2Live` 入口。M3、M4、M5、M6 沿用各自 `m数字-checks.ps1` 默认及 `-Live` 入口。M3/M4 共用 Gateway 目录凭据，M2Live 需已完成归属、审核和初始发布的专用环境。M5 补核内外元数据白名单、执行证据、拒绝码和原会话恢复，M6 补核授权、撤权、审计恢复、转移与前端超时。全部 NOT_RUN。

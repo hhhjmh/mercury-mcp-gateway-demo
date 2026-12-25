@@ -32,7 +32,9 @@ function restore(){
 }
 </script>
 <template>
-<section class="card"><div class="bar"><h2>Gateway 同步</h2><span class="pill" :class="{good:stat?.state==='EFFECTIVE'}">{{label(stat?.state??'GATEWAY_DOWN')}}</span></div>
+<section class="card"><div class="bar"><h2>Gateway 同步</h2><span class="pill" :class="{good:stat?.state==='EFFECTIVE'}">{{label(stat?.state??'UNKNOWN')}}</span></div>
+<p>最近取得状态 {{s.lastStatusAt?time(new Date(s.lastStatusAt).toISOString()):'尚未获取'}} · 每 5 秒刷新</p>
+<p v-if="!stat||stat.state==='UNKNOWN'" class="hint">状态尚未确认，已有版本和时间仅供参考。请等待自动刷新或重新加载。</p>
 <dl v-if="stat">
 <div><dt>Admin 最新发布</dt><dd>V{{stat.adminVersion}} · {{time(stat.adminPublishedAt)}}</dd></div>
 <div><dt>Gateway 加载 / 版本下限</dt><dd>{{stat.loadedVersion??'—'}} / {{stat.minimumVersion??'—'}}</dd></div>

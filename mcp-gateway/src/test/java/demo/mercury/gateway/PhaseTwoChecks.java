@@ -173,6 +173,7 @@ public final class PhaseTwoChecks {
                     denied(customer, RESEARCH, -32001);
                 }
             }
+            transferChecks(url);
             System.out.println("PHASE_2_CHECKS PASS");
         } finally {
             stop(adminProcess);
@@ -194,6 +195,37 @@ public final class PhaseTwoChecks {
 
     private static String fixtureUrl;
     private static volatile boolean emptyDirectory;
+    private static volatile String fixtureStatus;
+
+    private static void transferChecks(String url) throws Exception {
+        String path = "/api/admin/servers/mercury-research/owner";
+        String transfer = "{\"department\":\"customer\",\"owner\":\"fixture\"}";
+        status(url, path, "PUT", TOKEN, transfer, 409);
+        long revision = draft(url, "{\"schemaVersion\":2,\"version\":1,\"assets\":[],\"grants\":[]}");
+        check(publish(url, revision) == 4, "close policy");
+        var raw = request(url, INTERNAL, "GET", KEY, null);
+        var confirmed = java.time.Instant.now();
+        var snapshot = JSON.createObjectNode().put("environment","local").put("namespace","public")
+                .put("mode","ADMIN").put("loadedVersion",4).put("effective",true)
+                .put("publishedAt",JSON.readTree(raw.body()).get("publishedAt").asText())
+                .put("validator",raw.headers().firstValue("ETag").orElseThrow())
+                .put("syncResult","IN_SYNC").put("confirmedAt",confirmed.toString())
+                .put("validUntil",confirmed.plusSeconds(60).toString());
+        for (var bad : java.util.List.of(snapshot.deepCopy().put("namespace","elsewhere"),
+                snapshot.deepCopy().put("mode","XINGYUN"), snapshot.deepCopy().put("environment","other"),
+                snapshot.deepCopy().put("validator","different"), snapshot.deepCopy().put("loadedVersion",3),
+                snapshot.deepCopy().put("effective",false), snapshot.deepCopy().put("validUntil","invalid"),
+                snapshot.deepCopy().put("validUntil",confirmed.minusSeconds(1).toString()),
+                snapshot.deepCopy().put("lastFailure","ADMIN_UNAVAILABLE"))) {
+            fixtureStatus = bad.toString();
+            status(url, path, "PUT", TOKEN, transfer, 409);
+            status(url, "/api/admin/tools/mercury-research/queryResult/review", "POST", TOKEN,
+                    "{\"approved\":false}", 409);
+        }
+        fixtureStatus = snapshot.toString();
+        status(url, path, "PUT", TOKEN, transfer, 200);
+    }
+
 
     private static HttpServer fixture() throws Exception {
         var http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -210,6 +242,7 @@ public final class PhaseTwoChecks {
                     {"code":0,"data":{"name":"%s","namespaceId":"public","toolSpec":{"tools":[
                     {"name":"%s","inputSchema":{"type":"object"}}]}}}
                     """.formatted(name, tool);
+            if (fixtureStatus != null && uri.getPath().endsWith("permission-status")) body = fixtureStatus;
             if (emptyDirectory && uri.getPath().endsWith("list")) {
                 body = "{\"code\":0,\"data\":{\"pagesAvailable\":0,\"pageItems\":[]}}";
             }

@@ -53,3 +53,17 @@ CREATE TABLE IF NOT EXISTS management_audit (
 );
 CREATE INDEX IF NOT EXISTS ix_management_time ON management_audit(scope_id,recorded_at);
 CREATE INDEX IF NOT EXISTS ix_management_request ON management_audit(request_id);
+
+-- Nullable additions preserve M6 history. Do not infer publication deltas for older drafts.
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS event_kind VARCHAR(24) DEFAULT 'ACTION' NOT NULL;
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS environment VARCHAR(128);
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS ns VARCHAR(128);
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS previous_version BIGINT;
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS reviewer VARCHAR(80);
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS publisher VARCHAR(80);
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS application VARCHAR;
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS subject_type VARCHAR(24);
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS subject_ref VARCHAR(64);
+ALTER TABLE management_audit ADD COLUMN IF NOT EXISTS key_id VARCHAR(32);
+CREATE INDEX IF NOT EXISTS ix_management_version ON management_audit(policy_version,event_kind,operation);
+CREATE INDEX IF NOT EXISTS ix_management_subject ON management_audit(subject_ref,subject_type);

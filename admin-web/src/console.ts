@@ -7,6 +7,7 @@ const labels: Record<string,string> = {
   research:'研发部', customer:'客户部', platform:'平台', PENDING:'待审核', APPROVED:'已审核', REJECTED:'已拒绝',
   DRAFT:'草稿', PENDING_REVIEW:'待审核', PUBLISHED:'已发布', LOCKED:'其他范围编辑中',
   EFFECTIVE:'已生效', WAITING:'等待同步', FAILED:'同步失败', UNAVAILABLE:'来源不可用', EXPIRED:'策略已过期',
+  UNKNOWN:'状态未知',GRANT_ENABLE:'启用授权',GRANT_DISABLE:'停用授权',GRANT_INTERVAL:'调整授权期限',
   GATEWAY_DOWN:'Gateway 不可用', NOT_APPLICABLE:'当前模式不适用', APPLICATION:'纯应用', DEPARTMENT:'部门', ROLE:'角色', USER:'用户',
   ADMITTED:'已准入', DENIED:'已拒绝', DISPATCHED:'已派发', COMPLETED:'已完成', SUCCESS:'成功', TIMEOUT:'超时',
   RESULT_UNKNOWN:'结果未知', NOT_AUTHORIZED:'未授权或策略无效', TOOL_OFFLINE:'工具下架或离线', SYNC:'服务同步',
@@ -20,47 +21,90 @@ export const key = (a:Asset) => a.serverId+'_tools_'+a.originalToolName
 export const state = reactive({
   me:null as Manager|null, page:0, servers:[] as Server[], tools:[] as Tool[], selected:'',
   draft:null as Draft|null, current:null as Policy|null, versions:[] as Version[], status:null as Status|null,
-  busy:false, error:'', notice:'', generation:0
+  lastStatusAt:0, busy:false, error:'', notice:'', generation:0
 })
 export const platform = computed(()=>state.me?.role==='PLATFORM')
 export const edit = computed(()=>platform.value || state.me?.role==='EDITOR')
 export const review = computed(()=>platform.value || state.me?.role==='REVIEWER')
 export const online = computed(()=> {
   const s=state.status
-  return s?.mode==='ADMIN' && s.environment===s.targetEnvironment && s.namespace===s.targetNamespace
+  return s?.state!=='UNKNOWN' && s?.mode==='ADMIN' && s.environment===s.targetEnvironment && s.namespace===s.targetNamespace
 })
 export const writable = computed(()=>online.value && state.draft?.workflow!=='LOCKED')
 let token=''
-export function request<T>(path:string, method?:string, body?:unknown){return api(token)<T>(path,method,body)}
+let session=new AbortController()
+let sequence=0
+function invalidate(){
+  if(state.status)state.status={...state.status,state:'UNKNOWN',effective:undefined}
+}
+export function tick(){
+  const s=state.status
+  if(!s)return
+  const now=Date.now()
+  if(now<state.lastStatusAt||now-state.lastStatusAt>=12000)return invalidate()
+  const deadline=Date.parse(s.validUntil??'')
+  if(s.effective&&Number.isFinite(deadline)&&now>=deadline){
+    if(s.mode==='ADMIN')s.state='EXPIRED'
+    s.effective=false
+  }
+  if(s.state==='EFFECTIVE'&&(!s.effective||!Number.isFinite(deadline)))invalidate()
+}
+export async function pollStatus(){
+  const id=++sequence
+  try{
+    const status=await request<Status>('/gateway/status')
+    if(id!==sequence)return
+    state.status=status
+    state.lastStatusAt=Date.now()
+    tick()
+  }catch(e){
+    if(id!==sequence)return
+    invalidate()
+    if(e instanceof ApiError&&e.status===401)throw e
+  }
+}
+export function request<T>(path:string, method?:string, body?:unknown){return api(token,session.signal)<T>(path,method,body)}
 export function logout(){
   token=''
+  ++sequence
+  session.abort()
+  session=new AbortController()
+  state.lastStatusAt=0
   Object.assign(state,{me:null,page:0,servers:[],tools:[],selected:'',draft:null,current:null,versions:[],status:null,error:'',notice:''})
   state.generation++
 }
 export function failed(e:unknown){
+  if(e instanceof DOMException&&e.name==='AbortError')return
   if(e instanceof ApiError && e.status===401) logout()
   state.error=e instanceof ApiError?e.message:'连接失败，请检查管理服务后重新加载'
 }
 export async function refresh(){
-  const [me,servers,tools,draft,status,versions]=await Promise.all([
+  const active=session
+  const [me,servers,tools,draft,versions,current]=await Promise.all([
     request<Manager>('/me'),request<Server[]>('/servers'),request<Tool[]>('/tools'),request<Draft>('/policy/draft'),
-    request<Status>('/gateway/status'), request<Version[]>('/policy/versions')
+    request<Version[]>('/policy/versions'),request<Policy>('/policy/current').catch(e=>{
+      if(e instanceof ApiError&&e.status===404)return null
+      throw e
+    }),pollStatus()
   ])
-  const current=status.adminVersion?await request<Policy>('/policy/versions/'+status.adminVersion):null
-  Object.assign(state,{me,servers,tools,draft,current,status,versions})
+  active.signal.throwIfAborted()
+  Object.assign(state,{me,servers,tools,draft,current,versions})
   state.generation++
 }
 export async function run(work:()=>Promise<unknown>,message=''){
   if(state.busy)return false
+  ++sequence
   state.busy=true; state.error='';state.notice=''
   try{
+    const active=session
     await work()
+    active.signal.throwIfAborted()
     await refresh()
     state.notice=message
     return true
-  }catch(e){failed(e);return false}finally{state.busy=false}
+  }catch(e){invalidate();failed(e);return false}finally{state.busy=false}
 }
-export const login = (value:string)=>run(async()=>{token=value})
+export const login = (value:string)=>{logout();return run(async()=>{token=value})}
 export const reload = ()=>run(async()=>{})
 export function publication(tool:Tool, policy:Policy|null|undefined=state.draft?.config){
   return policy?.assets.find(p=>key(p.asset)===tool.gatewayToolName) ?? {asset:tool.asset,published:false,exposure:false}

@@ -11,3 +11,17 @@ def permissions(admin, editor, reader, pull, business):
         assert client.post("/api/admin/policy/publish?draftRevision=0").status_code == 403
         assert client.put("/api/admin/policy/draft?expectedRevision=0", json={}).status_code == 403
     assert admin.put("/api/admin/policy/draft", json={}).status_code == 400
+
+
+def isolated_history(other, server, subject):
+    data = other.post(
+        "/api/admin/audits/management",
+        json={"server": server, "subjectRef": subject, "eventKind": "RELEASE"},
+    )
+    assert data.status_code == 200 and data.json()["items"] == []
+    assert (
+        other.post(
+            "/api/admin/audits/calls", json={"server": server, "subjectRef": subject}
+        ).status_code
+        == 403
+    )
