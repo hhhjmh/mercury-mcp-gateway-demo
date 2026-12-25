@@ -464,7 +464,7 @@ async def api_calls(lab):
         await transfer(lab, 409, "REVOKE_HIDE_AND_UNPUBLISH_FIRST")
         await change(lab, "closed", [], published=False, exposure=False)
         await effective(lab, lab.version)
-        await call(lab, cl, "closed", OFF)
+        await call(lab, cl, "closed", NO)
         for key, fault, result in FAULTS:
             lab.fault = fault
             await transfer(
@@ -472,7 +472,7 @@ async def api_calls(lab):
             )
         lab.fault = None
         await transfer(lab, 200)
-        await call(lab, cl, "transferred", OFF)
+        await call(lab, cl, "transferred", NO)
         await lab.admin(f"/tools/{J}/{Q}/review", "POST", dict(approved=True))
         await change(lab, "new-owner", [("order-demo", "USER", "peer")])
         await call(lab, cl, "old-user", NO)

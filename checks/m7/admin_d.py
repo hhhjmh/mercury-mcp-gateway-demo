@@ -132,9 +132,9 @@ async def legacy(lab):
         if row["stage"] not in ("COMPLETED", "DENIED"):
             continue
         hits = [
-            l
-            for l in logs.splitlines()
-            if "mcp requestId=" in l and row["trace_id"] in l
+            line
+            for line in logs.splitlines()
+            if "mcp requestId=" in line and row["trace_id"] in line
         ]
         assert len(hits) == int(row["outcome"] == "SUCCESS")
         if hits:
