@@ -107,3 +107,78 @@ Set-Location $root
 - desk 使用 Vite preview 运行构建产物，执行五页、原会话、双语言与分页。guard 通过 18105 本地代理延迟真实响应和注入指定状态，另有真实停服。roles 测多窗口和部门权限，额外 Chrome 使用新目录及私有管道验证原生标签切换。
 - 每组保留 events.jsonl，成功组有只读副本白名单 audit.json。d_review.py 要求最新六组均成功，按 traceId、请求、阶段、审批与版本核对并导出至不存在的新目录。保留失败过程，每组只导出最新完整截图和双库。首次失败另补原因、修复提交及复测，输出需人工复核再提交。
 - 每组 finally 回收受管服务。出错先按事件中的 PID、创建时间、命令行和专用目录核对归属，禁止全局停 Java、Node 或 Chrome。确认无监听、无所属进程、所有 mv.db 可独占打开、无重解析点，核实绝对路径与本人创建的空白根一致后仅删除本次临时副本。原日志和密钥不得入库。
+
+## M7-E 故障、迁移与审计
+
+以下是 Windows PowerShell 7 分组复演方式。仅在本人创建的独立空目录中执行，关闭自动重试。记录产品和驱动的完整 SHA，使用 JDK 17、Maven 3.9、Python 3.10、现有离线仓库和 M4 锁定的 Wheel。用本地 Nacos 3.1.0 分发目录作为只读输入。预先确认 7848、8080–8083、8848、9848、9849、18084–18090、18101–18110、19000、19090 无占用，业务和管理接口只用回环。LoopbackProvider 仅在独立 Nacos 进程使用，运行后核对 PID 与全部监听地址。保持断言开启，不附着已有 Nacos。
+
+在干净开发工作树设置 `$b` 为不存在的本轮绝对目录。以下用当前提交重新构建，历史多提交执行顺序见报告。所有原生命令都须检查退出码。失败后先保留输出、核实进程和端口，定位原因后才在新 runId 中复测。不要将原始目录交付。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$src = $PWD.Path
+if (!$b -or (Test-Path -LiteralPath $b) -or (git status --porcelain)) {throw 'need a new lab and clean source'}
+$sha = git rev-parse HEAD
+$n = "$src/.demo-runtime/nacos-3.1.0"
+$s = "$b/s"
+New-Item -ItemType Directory $b,$s,"$b/tmp","$b/repo","$b/schema" | Out-Null
+$env:TMP = $env:TEMP = "$b/tmp"
+$env:PYTHONUTF8 = '1'
+$env:MAVEN_ARGS = "-o -Dmaven.repo.local=$b/repo"
+$env:MAVEN_OPTS = '-Dfile.encoding=UTF-8'
+$env:PIP_NO_INDEX = '1'
+$env:PIP_FIND_LINKS = "$src/.demo-runtime/m4/wheels"
+$env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
+git archive HEAD -o "$b/source.zip"
+tar -xf "$b/source.zip" -C $s
+Get-ChildItem "$src/.demo-runtime/repository" | Where-Object Name -ne 'demo' | Copy-Item -Recurse -Destination "$b/repo"
+git show fc8c269:admin-server/src/main/resources/schema.sql | Set-Content "$b/schema/control.sql" -Encoding utf8
+git show fc8c269:mcp-gateway/src/main/resources/gateway-audit.sql | Set-Content "$b/schema/calls.sql" -Encoding utf8
+git show 27b751d:admin-server/src/main/resources/schema.sql | Set-Content "$b/schema/legacy.sql" -Encoding utf8
+Set-Location $s
+mvn -B -ntp -DskipTests package *> "$b/package.log"
+pwsh -NoProfile -File ./m5-checks.ps1 *> "$b/component5.log"
+mvn -B -ntp -DskipTests install -am -pl mercury-mcp-server-spring-boot-starter *> "$b/install.log"
+mvn -B -ntp -DskipTests -f examples/order-mcp-server/pom.xml package *> "$b/order.log"
+pwsh -NoProfile -File ./m4-checks.ps1 -Python python.exe *> "$b/wheels.log"
+$py = (Get-ChildItem .demo-runtime/m4-*/installed/Scripts/python.exe).FullName
+pwsh -NoProfile -File ./m6-checks.ps1 *> "$b/component6.log"
+mvn -B -ntp -DskipTests -pl mcp-gateway -am package *> "$b/fix-build.log"
+pwsh -NoProfile -File ./m6-checks.ps1 *> "$b/fix-check.log"
+```
+
+M5/M6 组经 accept.original、admin_d.legacy 调用原 Live 入口，各自设置 MERCURY_M5_LIVE 或 MERCURY_M6_LIVE 为 isolated，参数 `-Live -Python $py`。每次只执行一个组。M6 完成后保留停写源，pages 从其独立副本复查管理、调用和部门投影。storage 只对本组副本使用临时 SQL 约束。stall 使用本组路径占位文件，outage 只中断自有注册中心，禁止在两次中断间额外调用预热。migrate 和 xmigrate 的备份由 SQL、合成 v1 文档、清点表和实时技术目录重建。
+
+```powershell
+foreach ($group in 'm5 m6 transfer aj ap xj xp ajfault apfault xjfault xpfault api adual xdual storage stall migrate xmigrate pages outage'.Split(' ')) {
+    & $py -u checks/m7/e_run.py $b $n $group $sha $sha *> "$b/$group.log"
+    & $py -u checks/m7/e_read.py $b
+}
+foreach ($tag in 'journal1','journal2') {
+    $j = "$b/$tag"
+    New-Item -ItemType Directory $j | Out-Null
+    Copy-Item checks/m7/JournalE.java $j
+    $g = "$s/mcp-gateway/target"
+    $zip = [IO.Compression.ZipFile]::OpenRead((Get-ChildItem "$g/*.jar").FullName)
+    try {
+        foreach ($entry in $zip.Entries) {
+            if ($entry.FullName -like 'BOOT-INF/lib/*.jar') {
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,"$j/"+$entry.Name)
+            }
+        }
+    } finally { $zip.Dispose() }
+    Push-Location $j
+    try {
+        $cp = "$j;$g/classes;$j/*"
+        javac -encoding UTF-8 -cp $cp -d . JournalE.java *> compile.log
+        java -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1 -cp $cp demo.mercury.gateway.JournalE *> writer.log
+    } finally { Pop-Location }
+}
+& $py -u checks/m7/e_review.py $b "$b/redacted"
+Set-Location $src
+```
+
+e_read.py 读停写副本，local.json、query 与源库一样仅供本轮。e_review.py 依赖全部分组和 JournalE 输出。`--partial` 仅作中途诊断，不能作为最终通过证据。核对最新运行选择、命令退出码和敏感信息报告，补入首败分析、总耗时及清理事实后才可提交脱敏结果。计数以 traceId 去重，不累计重复运行、交叉引用、pages 读副本及旧库种子行。
+
+每组 finally 按进程标记与目录退出。若仍有活动进程，先核实创建时间、PID、命令行和归属，不能按进程名批量处理。确认注册代理、监听与故障注入均已解除，所有临时 H2 文件可独占打开。留存必要的脱敏证据后，核实绝对路径为本次新建的目录且内无重解析点，再清理该临时目录、密钥、原始日志与备份。
