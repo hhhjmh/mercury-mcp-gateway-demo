@@ -172,8 +172,8 @@ def replace(lab, data):
             time.sleep(0.035)
 
 
-async def change(lab, case, rules, *, draft=None, **opts):
-    data = doc(lab, rules, **opts)
+async def change(lab, case, rules, *, draft=None, document=None, **opts):
+    data = doc(lab, rules, **opts) if document is None else document
     if lab.mode == "ADMIN":
         revision = (await lab.admin("/policy/draft"))["revision"]
         saved = await lab.admin(f"/policy/draft?expectedRevision={revision}", "PUT", data)
@@ -209,7 +209,7 @@ async def change(lab, case, rules, *, draft=None, **opts):
     return s
 
 
-async def check(lab, cl, case, expected=OK, args=None):
+async def check(lab, cl, case, expected=OK, args=None, *, visible=None):
     sdk, wire, sid, who = cl
     s = await status(lab)
     assert s["loadedVersion"] == lab.version
@@ -225,7 +225,8 @@ async def check(lab, cl, case, expected=OK, args=None):
         cursors.append(page.nextCursor)
         page = await sdk.list_tools(cursor=page.nextCursor)
     denied = expected in (NO, OFF)
-    assert tools == ([] if denied else [lab.tool]), (case, tools, expected)
+    wanted = ([] if denied else [lab.tool]) if visible is None else visible
+    assert tools == wanted, (case, tools, expected)
     t = now()
     error = NA
     is_error = NA
