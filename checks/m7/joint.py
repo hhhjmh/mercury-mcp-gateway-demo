@@ -799,8 +799,10 @@ async def lost_response(lab):
                 req.transport.abort()
 
             hooks["tools/call"] = lose
+            offset = len(cl[1])
             result = await cl[0].call_tool(lab.tool, ORDER)
-            trace = cl[1][-1][2]
+            ((_, code, trace, sid),) = [w for w in cl[1][offset:] if w[0] == "tools/call"]
+            assert code == 200 and sid == cl[2]
             assert result.isError and set(result.meta) == {"traceId", "requestId"}
             assert json.loads(result.content[0].text) == dict(code="RESULT_UNKNOWN", **result.meta)
             assert result.structuredContent is None and trace == result.meta["traceId"]
