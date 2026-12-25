@@ -200,7 +200,9 @@ async def browser(lab):
             cwd=ROOT / "admin-web",
             stdout=out,
             stderr=out,
-            env=environment(),
+            env={**environment(), "MERCURY_ADMIN_WEB_PROXY": "http://127.0.0.1:18105"}
+            if lab.name == "guard"
+            else environment(),
             creationflags=0x08000000,
         )
         try:

@@ -3,6 +3,8 @@
 import asyncio
 from contextlib import asynccontextmanager
 import secrets
+import time
+from fnmatch import fnmatchcase
 
 from aiohttp import web
 from cases import PAIR, Q, definition, full, start, state, technical
@@ -27,7 +29,7 @@ from joint import (
 
 @asynccontextmanager
 async def bridge(lab):
-    # Local fixtures intercept only the two service-to-service reads.
+    # Guard also routes the local browser here to delay real responses.
     async def forward(req):
         policy = req.path == "/internal/permissions/current"
         if policy and lab.hold and req.headers.get("If-None-Match") == lab.hold:
@@ -40,7 +42,17 @@ async def bridge(lab):
             and lab.fault == "down"
         ):
             return web.Response(status=503)
-        port = 19090 if policy else 19000
+        ui = lab.name == "guard" and req.path.startswith("/api/admin/")
+        h = lab.delay if ui else None
+        if h and fnmatchcase(req.path_qs, h.path):
+            h.calls += 1
+            if h.calls == 1:
+                h.start = time.monotonic()
+            else:
+                h = None
+        else:
+            h = None
+        port = 19090 if policy or ui else 19000
         headers = {
             k: v
             for k, v in req.headers.items()
@@ -55,7 +67,7 @@ async def bridge(lab):
         try:
             r = await lab.http.request(
                 req.method,
-                f"http://127.0.0.1:{port}" + req.path,
+                f"http://127.0.0.1:{port}" + req.path_qs,
                 headers=headers,
                 content=await req.read(),
             )
@@ -68,6 +80,13 @@ async def bridge(lab):
             and r.status_code == 200
         ):
             return web.json_response({**r.json(), **lab.fault})
+        if h:
+            h.code = r.status_code
+            h.received.set()
+            try:
+                await asyncio.wait_for(h.release.wait(), 35)
+            finally:
+                h.done.set()
         return web.Response(
             status=r.status_code,
             body=r.content,
@@ -78,6 +97,7 @@ async def bridge(lab):
             },
         )
 
+    lab.delay = None
     lab.hold = None
     lab.pause = False
     lab.fault = None

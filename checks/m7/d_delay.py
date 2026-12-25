@@ -21,34 +21,19 @@ class Hold:
         self.done = asyncio.Event()
         self.calls = 0
 
-    async def handle(self, route):
-        self.calls += 1
-        if self.calls > 1:
-            await route.abort()
-            return
-        self.start = time.monotonic()
-        result = await route.fetch(max_retries=0, max_redirects=0)
-        self.code = result.status
-        self.received.set()
-        await self.release.wait()
-        try:
-            await route.fulfill(response=result)
-        finally:
-            self.done.set()
-
 
 @asynccontextmanager
 async def delay(u, path):
     held = Hold()
-    pattern = "**/api/admin/" + path
-    await u.p.route(pattern, held.handle)
+    held.path = "/api/admin/" + path
+    u.lab.delay = held
     try:
         yield held
     finally:
         held.release.set()
         if held.received.is_set():
             await asyncio.wait_for(held.done.wait(), 6)
-        await u.p.unroute(pattern, held.handle)
+        u.lab.delay = None
 
 
 async def guard(u):
@@ -141,6 +126,13 @@ async def timers(u):
     path = "gateway/status"
     await u.nav(3)
     ticks = []
+    cancelled = []
+    p.on(
+        "requestfailed",
+        lambda req: cancelled.append(req.failure)
+        if req.url.endswith("/" + path)
+        else None,
+    )
 
     def request(req):
         if req.url.endswith("/" + path):
@@ -160,11 +152,12 @@ async def timers(u):
         timeout = elapsed(h.start)
         assert 3800 <= timeout < 5500 and h.calls == 1
     await u.reload()
+    assert "net::ERR_ABORTED" in cancelled, cancelled
     await expect(u.bar).to_have_text("已生效")
     async with delay(u, path) as h:
         await asyncio.wait_for(h.received.wait(), 8)
         # Let a newer manual refresh through while holding the older successful response.
-        await p.unroute("**/api/admin/" + path, h.handle)
+        lab.delay = None
         lab.fault = dict(validator="other")
         await u.reload()
         await expect(u.bar).to_have_text("同步失败")
@@ -175,12 +168,19 @@ async def timers(u):
         lab.fault = None
     await u.reload()
     await expect(u.bar).to_have_text("已生效")
-    lab.event("poll", periodMs=interval, timeoutMs=timeout, lateIgnored=True)
+    lab.event(
+        "poll",
+        failures=cancelled,
+        periodMs=interval,
+        timeoutMs=timeout,
+        lateIgnored=True,
+    )
     # A valid but near deadline server observation. No status poll during the manual read stall.
     lab.fault = dict(
         validUntil=(datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat()
     )
     await u.reload()
+    assert "net::ERR_ABORTED" in cancelled, cancelled
     await expect(u.bar).to_have_text("已生效")
     async with delay(u, "servers") as h:
         await button(p, "重新加载").click()
