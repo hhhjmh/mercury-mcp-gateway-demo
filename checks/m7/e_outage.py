@@ -15,12 +15,19 @@ async def cycles(lab):
     lab.mode = "XINGYUN"
     lab.tool = full(P, "describeStatus")
     local(lab, {(s, t): ON for s in (J, P) for t in ("queryOrder", "describeStatus")})
+    # Avoid competing with three JVM boots during initial Python registration.
+    start(lab, P)
+    await lab.ready(P)
+
+    async def registered():
+        from cases import members
+
+        return any(x["healthy"] and x["port"] == 18088 for x in await members(lab, P))
+
+    await until(registered, 30, "initial registration")
     entrance(lab)
     start(lab, J)
-    start(lab, P)
-    await asyncio.gather(
-        gateway(lab), lab.ready("entrance"), lab.ready(J), lab.ready(P)
-    )
+    await asyncio.gather(gateway(lab), lab.ready("entrance"), lab.ready(J))
     await state(lab, P, [18088])
     await state(lab, J, [18086])
 

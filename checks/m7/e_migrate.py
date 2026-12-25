@@ -4,7 +4,7 @@ import asyncio
 import json
 import shutil
 from d_platform import choose, effective
-from host import J, P
+from host import J, P, until
 from cases import PAIR, Q, full, approve, start, state, technical
 from joint import USER, NO, check, doc, client, change, gateway
 from e_cases import entrance, management
@@ -98,12 +98,19 @@ async def migrate(lab):
         lab.event("legacy", workflow="LEGACY", pull=404, unchanged=True)
         management(lab)
         await lab.ready("admin")
+    # Avoid competing with three JVM boots during initial Python registration.
+    start(lab, P)
+    await lab.ready(P)
+
+    async def registered():
+        from cases import members
+
+        return any(x["healthy"] and x["port"] == 18088 for x in await members(lab, P))
+
+    await until(registered, 30, "initial registration")
     entrance(lab)
-    for s in PAIR:
-        start(lab, s)
-    await asyncio.gather(
-        gateway(lab), lab.ready("entrance"), *(lab.ready(s) for s in PAIR)
-    )
+    start(lab, J)
+    await asyncio.gather(gateway(lab), lab.ready("entrance"), lab.ready(J))
     for s, p in PAIR.items():
         await state(lab, s, [p])
     if lab.mode == "ADMIN":
