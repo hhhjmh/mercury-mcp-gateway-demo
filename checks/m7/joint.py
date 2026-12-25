@@ -230,6 +230,7 @@ async def check(lab, cl, case, expected=OK, args=None):
     error = NA
     is_error = NA
     error_obj = None
+    offset = len(wire)
     try:
         r = await sdk.call_tool(
             lab.tool, args if args is not None else ORDER, meta={"mercury/identity": "untrusted"}
@@ -259,7 +260,8 @@ async def check(lab, cl, case, expected=OK, args=None):
         else:
             actual = OK
             assert body == r.structuredContent == dict(**ORDER, status="SHIPPED", source=lab.server)
-    method, code, trace, _ = wire[-1]
+    ((method, code, trace, observed_sid),) = [row for row in wire[offset:] if row[0] == "tools/call"]
+    assert observed_sid == sid
     assert (method, code, trace) == ("tools/call", 200, meta["traceId"]) and actual == expected
 
     async def finished():
@@ -295,7 +297,7 @@ async def check(lab, cl, case, expected=OK, args=None):
     lab.event(
         "call",
         caseId=case,
-        OriginalAcceptanceId="C-02/C-03",
+        OriginalAcceptanceId=getattr(lab, "acceptance", "C-02/C-03"),
         mode=lab.mode,
         serverLanguage="Java" if lab.server == J else "Python",
         clientLanguage="Python",
