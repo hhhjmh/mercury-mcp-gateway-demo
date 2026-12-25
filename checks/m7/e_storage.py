@@ -270,6 +270,8 @@ async def storage(lab):
             all(v.get(k) == value for k, value in row.items()) for v in after[table]
         )
         widths = after["schema-" + table][0]
+        types = after["types-" + table][0]
+        assert all(types[k] == v for k, v in prior["types-" + table][0].items())
         if tag == "calls":
             assert (
                 widths["downstream_id"] == 128
@@ -281,6 +283,7 @@ async def storage(lab):
             "upgrade",
             table=table,
             widths=widths,
+            types=types,
             count=len(after[table]),
             oldPreserved=True,
         )

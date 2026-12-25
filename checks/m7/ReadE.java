@@ -11,6 +11,9 @@ public class ReadE {
             var widths=new TreeMap<String,Integer>();
             for(int i=1;i<=m.getColumnCount();i++)widths.put(m.getColumnName(i).toLowerCase(Locale.ROOT),m.getPrecision(i));
             emit("schema-"+table,widths);
+            var types=new TreeMap<String,String>();
+            for(int i=1;i<=m.getColumnCount();i++)types.put(m.getColumnName(i).toLowerCase(Locale.ROOT),m.getColumnTypeName(i));
+            emit("types-"+table,types);
             while(r.next()){
                 var row=new TreeMap<String,String>();
                 for(int i=1;i<=m.getColumnCount();i++)
