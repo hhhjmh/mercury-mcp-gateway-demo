@@ -18,6 +18,14 @@ public final class ForwardingChecks {
         check(GatewayResults.outcome(out) == Outcome.SUCCESS && plain.equals(out.content().get(0)));
         check(out.content().get(1) instanceof ImageContent i && (i.meta() == null || i.meta().isEmpty()) && i.data().equals("AQID"));
         check(out.meta().equals(Map.of("traceId", "t")));
+        var visible = Map.<String, Object>of("traceId", "trace", "requestId", "child", "parentRequestId", "parent");
+        for (boolean executed : List.of(true, false)) {
+            var internal = new java.util.HashMap<>(visible);
+            internal.put("mercury/executed", executed);
+            internal.put("private", "fixture");
+            var response = GatewayResults.forward(new CallToolResult(List.of(plain), !executed, null, internal), null);
+            check(response.meta().equals(visible) && response.isError() == !executed);
+        }
         for (var code : Outcome.values()) {
             if (code == Outcome.SUCCESS) continue;
             var failed = GatewayResults.failure(code, "t", "r");

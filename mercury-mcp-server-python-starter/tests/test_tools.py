@@ -5,10 +5,18 @@ import json
 import logging
 from pathlib import Path
 import sys
+import time
+from types import SimpleNamespace
+
+import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 import pytest
 import mercury_mcp
 import order_server
+import server as poc
+from mercury_mcp.identity import FIELD, gateway_verifier
 from mercury_mcp import ErrorCode, InvocationContext, MercuryMCP, ToolFailure, TrustedCaller
 from pydantic import BaseModel
 
@@ -20,7 +28,7 @@ def error(result, code):
 
 
 def test_installed_outside_checkout():
-    for module in (mercury_mcp, order_server):
+    for module in (mercury_mcp, order_server, poc):
         assert Path(module.__file__).is_relative_to(sys.prefix)
     assert all(hasattr(mercury_mcp, name) for name in mercury_mcp.__all__)
 
@@ -39,6 +47,8 @@ def test_configuration_and_names():
             MercuryMCP(**({"name": "fixture", "port": 8888} | settings))
     app = MercuryMCP("fixture", 8888, host="0.0.0.0", register_host="127.0.0.1")
     assert app.config.ip == "127.0.0.1"
+    with pytest.raises(ValueError, match="loopback"):
+        app._app()
 
     @app.tool()
     def hello() -> str:
@@ -192,5 +202,88 @@ def test_concurrent_context_and_cancellation():
         error(await server.call_tool("read", {}), "BUSINESS_ERROR")
         error(await server.call_tool("read", {}), "UNAUTHENTICATED")
         assert len(set(seen)) == len(seen) == 4
+
+    asyncio.run(run())
+
+
+def test_signed_order_metadata(tmp_path):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public = tmp_path / "public.pem"
+    public.write_bytes(
+        key.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+    )
+    # Supply only the SDK metadata envelope. Use the installed verifier and order policy.
+    meta = SimpleNamespace(model_extra={})
+    request = SimpleNamespace(meta=meta)
+    orders = order_server.create_server(
+        nacos_enabled=False, gateway_public_key=None, verifier=lambda _, name: verify(request, name)
+    )
+    verify = gateway_verifier(orders.config, public)
+
+    async def run():
+        now = int(time.time())
+        claims = dict(
+            iss=orders.config.gateway_service_id,
+            aud=orders.config.name,
+            serverId=orders.config.name,
+            namespace=orders.config.namespace,
+            environment=orders.config.environment,
+            applicationId="order-demo",
+            kind="USER",
+            userId="buyer",
+            departmentId="orders",
+            roles=["reader"],
+            toolName="queryOrder",
+            traceId="trace",
+            requestId="parent",
+            iat=now,
+            exp=now + 30,
+            policyVersion=7,
+        )
+
+        def sign(body):
+            meta.model_extra[FIELD] = jwt.encode(
+                body, key, algorithm="RS256", headers={"typ": "mercury-call+jwt"}
+            )
+
+        sign(claims)
+        assert verify(request, "queryOrder") == TrustedCaller(
+            service_id=orders.config.gateway_service_id,
+            application_id="order-demo",
+            user_id="buyer",
+            department_id="orders",
+            roles={"reader"},
+            trace_id="trace",
+            parent_request_id="parent",
+            policy_version=7,
+        )
+        for args, code in (
+            ({}, "INVALID_ARGUMENT"),
+            ({"orderId": "DEMO-2"}, "ACCESS_DENIED"),
+            ({"orderId": "DEMO-1"}, None),
+        ):
+            result = await orders.call_tool("queryOrder", args)
+            rid = result.meta["requestId"]
+            assert rid and rid not in ("trace", "parent")
+            fields = dict(requestId=rid, traceId="trace", parentRequestId="parent")
+            assert result.meta == {**fields, "mercury/executed": code is None}
+            assert result.meta["mercury/executed"] is (code is None)
+            assert result.isError is (code is not None)
+            if code:
+                assert result.structuredContent is None
+                assert json.loads(result.content[0].text) == {"code": code, **fields}
+            else:
+                assert result.structuredContent == {
+                    **args,
+                    "source": orders.config.name,
+                    "status": "SHIPPED",
+                }
+        sign({**claims, "aud": "other"})
+        denied = await orders.call_tool("queryOrder", {"orderId": "DEMO-1"})
+        error(denied, "UNAUTHENTICATED")
+        assert set(denied.meta) == {"traceId", "requestId"}
+        assert denied.meta["traceId"] == denied.meta["requestId"] != "trace"
 
     asyncio.run(run())

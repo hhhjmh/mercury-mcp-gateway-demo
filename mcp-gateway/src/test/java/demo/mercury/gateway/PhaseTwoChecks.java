@@ -27,8 +27,11 @@ import org.springframework.boot.web.servlet.context.ServletWebServerApplicationC
 public final class PhaseTwoChecks {
     private static final String RESEARCH = DemoTools.RESEARCH.gatewayName();
     private static final String CUSTOMER = DemoTools.CUSTOMER.gatewayName();
-    private static final String TOKEN = "phase-two-test-admin";
-    private static final String KEY = "phase-two-test-pull";
+    private static final String CHILD = java.util.UUID.randomUUID().toString();
+    private static final String TOKEN = java.util.UUID.randomUUID().toString();
+    private static final String EDITOR = java.util.UUID.randomUUID().toString();
+    private static final String REVIEWER = java.util.UUID.randomUUID().toString();
+    private static final String KEY = java.util.UUID.randomUUID().toString();
     private static final String ADMIN = "/api/admin/policy";
     private static final String INTERNAL = "/internal/permissions/current";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -71,6 +74,9 @@ public final class PhaseTwoChecks {
                 ready(url, adminProcess);
                 status(url, INTERNAL, "GET", TOKEN, null, 401);
                 status(url, ADMIN + "/draft", "GET", KEY, null, 401);
+                status(url, "/api/admin/me", "GET", "admin-token", null, 401);
+                status(url, "/api/admin/me", "GET", EDITOR, null, 200);
+                status(url, INTERNAL, "GET", REVIEWER, null, 401);
                 seed(url);
                 emptyDirectory = true;
                 status(url, "/api/admin/sync", "POST", TOKEN, null, 200);
@@ -114,6 +120,7 @@ public final class PhaseTwoChecks {
 
                 long third = draft(url, BASE);
                 stop(adminProcess);
+                adminProcess = null;
                 checkUnavailable(url);
                 // Give the real scheduled loader time to experience a refused connection.
                 Thread.sleep(350);
@@ -174,12 +181,15 @@ public final class PhaseTwoChecks {
                 }
             }
             transferChecks(url);
-            System.out.println("PHASE_2_CHECKS PASS");
         } finally {
-            stop(adminProcess);
-            directory.stop(0);
+            try {
+                stop(adminProcess);
+            } finally {
+                directory.stop(0);
+            }
             System.out.println("Local H2 and Admin logs: " + path);
         }
+        System.out.println("PHASE_2_CHECKS PASS");
     }
 
     private static ServletWebServerApplicationContext gateway(String mode, String url) {
@@ -263,18 +273,24 @@ public final class PhaseTwoChecks {
             status(url, "/api/admin/servers/mercury-" + dept + "/owner", "PUT", TOKEN,
                     "{\"department\":\"" + dept + "\",\"owner\":\"fixture\"}", 200);
             String name = dept.equals("research") ? "queryResult" : "queryCustomer";
-            status(url, "/api/admin/tools/mercury-" + dept + "/" + name + "/review", "POST", TOKEN,
-                    "{\"approved\":true}", 200);
+            String review = "/api/admin/tools/mercury-" + dept + "/" + name + "/review";
+            String approve = "{\"approved\":true}";
+            status(url, review, "POST", EDITOR, approve, 403);
+            if (dept.equals("customer")) status(url, review, "POST", REVIEWER, approve, 403);
+            status(url, review, "POST", dept.equals("research") ? REVIEWER : TOKEN, approve, 200);
         }
     }
 
     private static Process admin(Path jar, Path folder, int port, Path log) throws Exception {
         var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        var process = new ProcessBuilder(java, "-XX:ActiveProcessorCount=2", "-jar", jar.toAbsolutePath().toString(),
+        var process = new ProcessBuilder(java, "-XX:ActiveProcessorCount=2", "-Dmercury.m5.child=" + CHILD,
+                "-jar", jar.toAbsolutePath().toString(), "--spring.application.admin.enabled=true",
                 "--server.port=" + port, "--spring.datasource.url=jdbc:h2:file:"
                         + folder.resolve("db").toAbsolutePath().toString().replace('\\', '/')
                         + ";DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0");
         process.environment().put("MERCURY_ADMIN_TOKEN", TOKEN);
+        process.environment().put("MERCURY_RESEARCH_EDITOR_TOKEN", EDITOR);
+        process.environment().put("MERCURY_RESEARCH_REVIEWER_TOKEN", REVIEWER);
         process.environment().put("MERCURY_CATALOG_KEY", "fixture-catalog");
         process.environment().put("MERCURY_ADMIN_NACOS_URL", fixtureUrl);
         process.environment().put("MERCURY_ADMIN_GATEWAY_URL", fixtureUrl);
@@ -298,13 +314,13 @@ public final class PhaseTwoChecks {
         throw new AssertionError("Admin did not start");
     }
 
-    private static void stop(Process process) throws InterruptedException {
-        if (process != null && process.isAlive()) {
-            process.destroy();
-            if (!process.waitFor(8, java.util.concurrent.TimeUnit.SECONDS)) {
-                process.destroyForcibly().waitFor();
-            }
-        }
+    private static void stop(Process process) throws Exception {
+        if (process == null) return;
+        check(process.isAlive(), "Admin exited before shutdown");
+        StopM5Child.main(new String[]{Long.toString(process.pid()), CHILD});
+        check(process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS), "Admin shutdown timeout");
+        check(process.exitValue() == 0, "Admin exit " + process.exitValue());
+        System.out.println("Admin shutdown exit=0");
     }
 
     private static void checkUnavailable(String url) throws Exception {

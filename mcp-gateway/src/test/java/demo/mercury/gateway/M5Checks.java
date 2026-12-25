@@ -65,7 +65,8 @@ public final class M5Checks {
             check(!policy.status().effective(), "unprovable 304 accepted");
             mode.set(200);
             policy.poll();
-            check(policy.current().config().equals(local.current().config()), "source mismatch");
+            check(policy.status().effective() && local.current().config().equals(policy.current().config()),
+                    "ADMIN load or source mismatch: " + policy.status().syncResult());
             clock.now = start.plusMillis(500);
             policy.poll();
             check(bodies.get() == 1 && reads.get() == 3 && policy.status().confirmedAt().equals(clock.now), "ETag");

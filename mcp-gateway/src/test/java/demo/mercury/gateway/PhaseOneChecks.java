@@ -176,15 +176,17 @@ public final class PhaseOneChecks {
         throw new AssertionError(reason + " was accepted");
     }
 
-    private static void assertHidden(McpSyncClient admin, PermissionPolicy policy) {
+    private static void assertHidden(Session admin, PermissionPolicy policy) {
         check(policy.current().version() == 2, "last effective version remains v2");
         listed(admin, Set.of(CUSTOMER));
         denied(admin, RESEARCH, -32001);
     }
 
-    static void listed(McpSyncClient client, Set<String> expected) {
-        check(client.listTools().tools().stream().map(McpSchema.Tool::name).collect(Collectors.toSet()).equals(expected),
-                "expected list " + expected);
+    static void listed(Session client, Set<String> expected) {
+        var page = client.sdk().listTools();
+        check(page.nextCursor() == null && page.tools().size() == expected.size()
+                && page.tools().stream().map(McpSchema.Tool::name).collect(Collectors.toSet()).equals(expected),
+                "expected unique single-page list " + expected);
     }
 
     static McpIdentity identity(String user) {
@@ -192,7 +194,7 @@ public final class PhaseOneChecks {
                 "admin".equals(user) ? Set.of("mcp-admin") : Set.of(), "mercury-demo");
     }
 
-    static McpSyncClient client(int port, String user) {
+    static Session client(int port, String user) {
         var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port)
                 .endpoint("/mcp").customizeRequest(request -> {
                     var identity = identity(user);
@@ -204,19 +206,32 @@ public final class PhaseOneChecks {
                     }
                 }).build();
         var client = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(5)).build();
-        client.initialize();
-        return client;
+        try {
+            client.initialize();
+            return new Session(client);
+        } catch (RuntimeException | Error failure) {
+            if (!client.closeGracefully()) failure.addSuppressed(new AssertionError("SDK shutdown failed"));
+            throw failure;
+        }
     }
 
-    static McpSchema.CallToolResult call(McpSyncClient client, String tool) {
+    // Wait for the SDK session DELETE before the surrounding Spring fixture closes its listener.
+    record Session(McpSyncClient sdk) implements AutoCloseable {
+        @Override
+        public void close() {
+            check(sdk.closeGracefully(), "SDK session shutdown failed");
+        }
+    }
+
+    static McpSchema.CallToolResult call(Session client, String tool) {
         return call(client, tool, false);
     }
 
-    private static McpSchema.CallToolResult call(McpSyncClient client, String tool, boolean fail) {
-        return client.callTool(new McpSchema.CallToolRequest(tool, Map.of("fail", fail)));
+    private static McpSchema.CallToolResult call(Session client, String tool, boolean fail) {
+        return client.sdk().callTool(new McpSchema.CallToolRequest(tool, Map.of("fail", fail)));
     }
 
-    static void denied(McpSyncClient client, String tool, int code) {
+    static void denied(Session client, String tool, int code) {
         try {
             call(client, tool);
         } catch (McpError error) {
