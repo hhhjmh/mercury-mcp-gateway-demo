@@ -92,3 +92,11 @@ M7 从 Mercury 仓库根目录执行 `.\m4-checks.ps1`，真实层使用 `.\m4-c
 ## M5 可信调用
 
 将公钥文件 Path 传给 MercuryMCP 的 gateway_public_key，与自定义 verifier 二选一。仅回环监听。私钥只配置到 Gateway。按[身份契约](../docs/V2.0_IDENTITY_CONTEXT.md)隔离部署，受保护工具缺失验证默认拒绝。订单专项使用 order-user-token 或 order-app-token，校验 DEMO-1 的 source、traceId、parentRequestId 和 DEMO-2 的 ACCESS_DENIED。功能 NOT_RUN。
+
+### M7-B 并发首发与故障恢复
+
+同机同账户、共用主目录的本地部署，首次未读到服务时，Starter 用 `~/.mercury-mcp/definitions` 下的操作系统文件锁串行确认定义。首次创建需该目录可写。拿锁后再次检查，已存在的定义只校验。锁文件名按注册中心地址、命名空间和服务名计算，关闭句柄自动解锁，运行期间不要删除文件。POST 后若详情尚不可见，只对缺失的 GET 做至多五次退避重读，不重复写入。版本或 Schema 冲突仍阻止登记。
+
+Nacos 3.1.0 实测允许两个并发首次创建生成同名不同 ID。跨主机、账户、不同容器主目录或注册中心地址别名时，本地锁无法协调。多副本上线请先由单一部署方预发布唯一定义并核对名称、ID、版本及 Schema，再扩容。如果已经重复，保留现场由管理方消解冲突后再部署，网关关闭冲突路由。M1 旧 POC 输入没有禁止额外属性，新版需显式换版，见 [M7-B 记录](../docs/V2.0_M7_B_ACCEPTANCE.md)。
+
+SDK 3.0.4 在 gRPC 流断开时可能留下发送任务。本版本仅为自己创建的 RPC 客户端绑定流结束清理，保留 SDK 的连接、推送与 redo。升级 nacos-sdk-python 或 grpcio 时需重验 startup、watcher、sender、同步 stop 及断线和恢复。注册中心不可达时停止服务无法确认注销，进程会报告清理失败并非零退出。恢复后核对实例集合再重启。定义丢失须重新部署。

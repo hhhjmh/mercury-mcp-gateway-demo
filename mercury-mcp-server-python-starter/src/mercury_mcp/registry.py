@@ -1,10 +1,13 @@
 """Nacos 3.1 definitions are create-only. Instance ownership belongs to one SDK client."""
 
 import asyncio
+import errno
+import hashlib
 import json
 import logging
 import os
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, asynccontextmanager
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import httpx
@@ -45,7 +48,9 @@ def _definitions(spec):
     return json.dumps(indexed, sort_keys=True, allow_nan=False)
 
 
-async def publish(client: httpx.AsyncClient, config: ServerConfig, tools: list[Tool]):
+async def publish(
+    client: httpx.AsyncClient, config: ServerConfig, tools: list[Tool], *, coordinate=False
+):
     url = f"http://{config.server_addr}/nacos/v3/admin/ai/mcp"
     params = {"namespaceId": config.namespace, "mcpName": config.name}
     ref = {"namespaceId": config.namespace, "groupName": config.group, "serviceName": config.service}
@@ -61,6 +66,10 @@ async def publish(client: httpx.AsyncClient, config: ServerConfig, tools: list[T
         return payload["data"]
 
     current = await read()
+    if current is None and coordinate:
+        # Double-check inside the local guard. Existing definitions need no writable cache.
+        async with _definition_guard(config):
+            return await publish(client, config, tools)
     if current is None:
         server = {
             "name": config.name,
@@ -125,7 +134,11 @@ async def _start_naming(proxy):
         sdk.Constants.LABEL_MODULE: sdk.Constants.NAMING_MODULE,
     }
     rpc = await sdk.RpcClientFactory(proxy.logger).create_client(
-        str(proxy.uuid), sdk.ConnectionType.GRPC, labels, proxy.client_config, proxy.nacos_server_connector
+        str(proxy.uuid),
+        sdk.ConnectionType.GRPC,
+        labels,
+        proxy.client_config,
+        proxy.nacos_server_connector,
     )
     proxy.rpc_client = rpc
     await rpc.register_server_request_handler(
@@ -208,6 +221,33 @@ async def _deregister(naming, instance):
         raise RuntimeError("Nacos instance deregistration failed")
 
 
+@asynccontextmanager
+async def _definition_guard(config: ServerConfig):
+    """Serialize same-account local deployments. Across hosts prepublish before scaling."""
+    key = json.dumps([config.server_addr, config.namespace, config.name]).encode()
+    folder = Path.home() / ".mercury-mcp" / "definitions"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Keep the inode stable across successive owners. Closing also unlocks on crash.
+    with (folder / hashlib.sha256(key).hexdigest()).open("a+b") as handle:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                    raise
+                await asyncio.sleep(0.1)
+        yield
+
+
 class Registration:
     def __init__(self, config: ServerConfig):
         self.config = config
@@ -220,7 +260,7 @@ class Registration:
             if self._stack is not None or not cfg.nacos_enabled:
                 return
             async with httpx.AsyncClient(trust_env=False, timeout=5) as client:
-                await publish(client, cfg, tools)
+                await publish(client, cfg, tools, coordinate=True)
 
             from v2.nacos import RegisterInstanceParam
 

@@ -13,7 +13,9 @@ from order_server import create_server
 from mercury_mcp import registry
 
 
-def test_create_race_and_read_only_reuse():
+def test_create_race_and_read_only_reuse(monkeypatch, tmp_path):
+    monkeypatch.setattr(registry.Path, "home", lambda: tmp_path)
+
     async def run():
         server = create_server()
         cfg = server.config
@@ -48,6 +50,34 @@ def test_create_race_and_read_only_reuse():
                 return httpx.Response(409)
             assert req.method == "GET"
             return httpx.Response(200, json={"code": 0, "data": record})
+
+        # Both readers observe absence before either can create a definition.
+        race = []
+        barrier = asyncio.Event()
+
+        async def simultaneous(req):
+            race.append(req.method)
+            if len(race) <= 2:
+                if len(race) == 2:
+                    barrier.set()
+                await barrier.wait()
+                return httpx.Response(404)
+            if req.method == "POST":
+                await asyncio.sleep(0.02)
+                return httpx.Response(200, json={"code": 0})
+            if "POST" not in race:
+                return httpx.Response(404)
+            return httpx.Response(200, json={"code": 0, "data": original})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(simultaneous)) as client:
+            await asyncio.wait_for(
+                asyncio.gather(
+                    registry.publish(client, cfg, tools, coordinate=True),
+                    registry.publish(client, cfg, tools, coordinate=True),
+                ),
+                5,
+            )
+        assert race == ["GET", "GET", "GET", "POST", "GET", "GET"]
 
         delayed = []
 
