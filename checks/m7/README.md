@@ -62,3 +62,48 @@ $env:PYTHONUTF8 = '1'
 ```
 
 末尾可以用本次实际选择的分组替代 all，dual 需写 adual xdual。导出目录必须不存在。每次重跑保留独立 events.jsonl。脚本失败时不将历史成功当作本次结果。仅发布经复核的导出目录，另存首次失败摘要。每组由 Lab.close 清理受管进程和密钥，Windows 脚本按状态文件停机。异常时先核对专用目录、标记、PID 与创建时间。确认无残留进程、端口及文件占用后仅清理本次一次性根目录。禁止把未脱敏目录纳入版本控制。
+
+## M7-D 管理台与双库对账
+
+Windows、PowerShell 7、JDK 17、Maven 3.9、Python 3.10、Node 22 和 npm 10。配置 JAVA_HOME、PATH。下例从已提交工作树启动，使用短路径本地全新副本，环境变量 M7_NACOS_DIST 指向本机未改动的 Nacos 3.1.0 发行目录，M7_BROWSER 指向 Chrome 可执行文件。实测 Chrome 159.0.8154.112，官方 MCP Python 1.30.0，Playwright 1.55.0 仅装入外置 ui。不要传个人浏览器配置、已用 Nacos 数据、外部管理地址或真实凭据。宿主须隔离外部访问，特别是 7848。
+
+```powershell
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$true
+$sha=git rev-parse HEAD
+$root=$PWD.Path
+$b=Join-Path (Split-Path $root) ('d7-'+[guid]::NewGuid().ToString('N').Substring(0,6))
+if(Test-Path -LiteralPath $b){throw 'Use a new directory'}
+New-Item -ItemType Directory $b,"$b/s","$b/tmp","$b/repo" | Out-Null
+$env:TMP=$env:TEMP="$b/tmp"
+$env:PYTHONUTF8='1'
+git archive HEAD -o "$b/source.zip"
+tar -xf "$b/source.zip" -C "$b/s"
+Set-Location "$b/s"
+$env:MAVEN_ARGS="-Dmaven.repo.local=$b/repo"
+$env:MAVEN_OPTS='-Dfile.encoding=UTF-8'
+mvn.cmd -B -ntp -DskipTests package
+pwsh -NoProfile -File ./m6-checks.ps1
+mvn.cmd -B -ntp -DskipTests install -am -pl mercury-mcp-server-spring-boot-starter
+mvn.cmd -B -ntp -DskipTests -f examples/order-mcp-server/pom.xml package
+npm.cmd --prefix admin-web ci --no-audit --no-fund
+npm.cmd --prefix admin-web run build
+pwsh -NoProfile -File ./m4-checks.ps1 -Python python.exe
+$python=(Get-ChildItem .demo-runtime/m4-*/installed/Scripts/python.exe).FullName
+python.exe -m pip install --target "$b/ui" playwright==1.55.0
+$env:PYTHONPATH="$b/ui"
+foreach($group in 'legacy','api','desk','guard','roles','window'){
+  & $python -u checks/m7/admin_d.py $b $env:M7_NACOS_DIST $group $sha
+  if($LASTEXITCODE){throw "Failed $group"}
+}
+pwsh -NoProfile -File ./m1-checks.ps1 -M2
+& $python checks/m7/d_review.py $b "$b-redacted"
+Set-Location $root
+```
+
+实测逐组运行，非外层一键脚本。使用已缓存依赖时，先将 Maven 缓存中除 demo 外的依赖复制到空 repo，MAVEN_ARGS 加 -o。npm 可设 npm_config_offline=true。M4 可设 PIP_NO_INDEX=1 并用 PIP_FIND_LINKS 指向已备齐的 wheel 目录，安装独立 Playwright 时另备其依赖或恢复正常 pip 源。确保没有 PYTHONOPTIMIZE。运行前核对 host.PORTS 加 5173、18105、18106 均空闲。每组独立生成密钥、目录、空白 Nacos 和 H2。legacy 启动独立 Nacos 后设置 MERCURY_M6_LIVE=isolated 并执行 m6-checks.ps1 -Live -Python。该入口的 browser NOT_RUN 不代表独立 Chrome 组结果。
+
+- api 运行凭据矩阵、真实并发、混合实例和转移门禁。window 验证 Python 时间窗和重启。
+- desk 使用 Vite preview 运行构建产物，执行五页、原会话、双语言与分页。guard 通过 18105 本地代理延迟真实响应和注入指定状态，另有真实停服。roles 测多窗口和部门权限，额外 Chrome 使用新目录及私有管道验证原生标签切换。
+- 每组保留 events.jsonl，成功组有只读副本白名单 audit.json。d_review.py 要求最新六组均成功，按 traceId、请求、阶段、审批与版本核对并导出至不存在的新目录。保留失败过程，每组只导出最新完整截图和双库。首次失败另补原因、修复提交及复测，输出需人工复核再提交。
+- 每组 finally 回收受管服务。出错先按事件中的 PID、创建时间、命令行和专用目录核对归属，禁止全局停 Java、Node 或 Chrome。确认无监听、无所属进程、所有 mv.db 可独占打开、无重解析点，核实绝对路径与本人创建的空白根一致后仅删除本次临时副本。原日志和密钥不得入库。

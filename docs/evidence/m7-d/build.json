@@ -1,0 +1,94 @@
+{
+  "base": "4b6653f24feab8daa4cbd7e85c6341b83ec51e92",
+  "timing": "Windows log creation to last write, not installer or test CPU time",
+  "steps": {
+    "package": {
+      "command": "mvn -DskipTests package",
+      "startApprox": "2026-12-25T06:59:26.825865+00:00",
+      "approxMs": 32365,
+      "evidence": [
+        "BUILD SUCCESS"
+      ],
+      "status": "PASS"
+    },
+    "install": {
+      "command": "mvn -DskipTests install -am -pl mercury-mcp-server-spring-boot-starter",
+      "startApprox": "2026-12-25T07:00:25.053988+00:00",
+      "approxMs": 5160,
+      "evidence": [
+        "BUILD SUCCESS"
+      ],
+      "status": "PASS"
+    },
+    "order": {
+      "command": "mvn -DskipTests -f examples/order-mcp-server/pom.xml package",
+      "startApprox": "2026-12-25T07:00:30.315563+00:00",
+      "approxMs": 6992,
+      "evidence": [
+        "BUILD SUCCESS"
+      ],
+      "status": "PASS"
+    },
+    "component": {
+      "command": "m6-checks.ps1",
+      "startApprox": "2026-12-25T06:59:59.301439+00:00",
+      "approxMs": 25720,
+      "evidence": [
+        "M1Checks exit=0 elapsedMs=1628",
+        "PhaseTwoChecks exit=0 elapsedMs=19559",
+        "M6Checks exit=0 elapsedMs=2730",
+        "M6-03 browser NOT_RUN"
+      ],
+      "status": "PASS"
+    },
+    "npm": {
+      "command": "npm ci --no-audit --no-fund",
+      "startApprox": "2026-12-25T07:00:37.426577+00:00",
+      "approxMs": 8530,
+      "evidence": [
+        "added 52 packages"
+      ],
+      "status": "PASS"
+    },
+    "web": {
+      "command": "npm run build",
+      "startApprox": "2026-12-25T07:00:46.386135+00:00",
+      "approxMs": 7070,
+      "evidence": [
+        "vue-tsc --noEmit && vite build",
+        "vite v7.3.8"
+      ],
+      "status": "PASS"
+    },
+    "wheels": {
+      "command": "m4-checks.ps1 -Python python.exe",
+      "startApprox": "2026-12-25T07:00:53.567707+00:00",
+      "approxMs": 142849,
+      "evidence": [
+        "15 passed, 6 skipped, 1 warning"
+      ],
+      "status": "PASS"
+    },
+    "ui": {
+      "command": "pip install --target <isolated> playwright==1.55.0",
+      "startApprox": "2026-12-25T06:59:03.963967+00:00",
+      "approxMs": 38198,
+      "evidence": [
+        "playwright-1.55.0",
+        "playwright-1.55.0",
+        "playwright-1.55.0"
+      ],
+      "status": "PASS"
+    },
+    "m2": {
+      "command": "m1-checks.ps1 -M2",
+      "startApprox": "2026-12-25T07:42:45.438712+00:00",
+      "approxMs": 11235,
+      "evidence": [
+        "M2_LOCAL_CHECKS PASS",
+        "M2Checks exit=0 elapsedMs=7218"
+      ],
+      "status": "PASS"
+    }
+  }
+}

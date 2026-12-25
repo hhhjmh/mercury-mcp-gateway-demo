@@ -1,0 +1,74 @@
+{
+  "environment": "Local disposable Windows / ADMIN / JDK 17.0.12 / Nacos 3.1.0 / Chrome 159 for guard",
+  "failures": [
+    {
+      "run": "api-16f7f921",
+      "status": "FAIL",
+      "commit": "f1fc973dfa2f13365c5cedc35bfee32c81281ac2",
+      "time": "2026-12-25T07:07:09.387+00:00",
+      "category": "test",
+      "cause": "V7 已撤销且隐藏，误期望 -32002。SDK 抛 Tool access denied，Gateway DENIED / NOT_AUTHORIZED，未派发。单独保留有权且曝光的下架断言。",
+      "fix": "0ea96fe",
+      "nextAttempt": "api-d9ed11f1",
+      "finalRun": "api-d9ed11f1",
+      "finalStatus": "PASS",
+      "audit": {
+        "traceId": "2f189213-d3df-4fd3-b4c1-100f3111537e",
+        "requestId": "36019c49-631b-4b4e-88be-4549471fb71e",
+        "stage": "DENIED",
+        "version": 7,
+        "dispatched": false,
+        "outcome": "NOT_AUTHORIZED",
+        "executed": "UNKNOWN",
+        "businessLogHits": 0
+      }
+    },
+    {
+      "run": "guard-018f6feb",
+      "status": "FAIL",
+      "commit": "c295e45c8fc26ab46810e104c945a8e6444db69b",
+      "time": "2026-12-25T07:12:47.247+00:00",
+      "category": "test",
+      "cause": "模拟落后版本为 V1，实际也是 V1，页面正确显示已生效。改用 V0。",
+      "fix": "c800a3d",
+      "nextAttempt": "guard-19f7ccf2",
+      "finalRun": "guard-9a9e71ca",
+      "finalStatus": "PASS"
+    },
+    {
+      "run": "guard-19f7ccf2",
+      "status": "FAIL",
+      "commit": "c800a3ddee34a7357a2d97d86d96d11c7208425f",
+      "time": "2026-12-25T07:15:27.705+00:00",
+      "category": "test",
+      "cause": "取消请求后 Playwright Route.fulfill 重复处理，切换为本地代理延迟真实响应。",
+      "fix": "4866e21",
+      "nextAttempt": "guard-192eacbb",
+      "finalRun": "guard-9a9e71ca",
+      "finalStatus": "PASS"
+    }
+  ],
+  "offlineCheck": "首次离线汇总 legacy 版本为字符串，与数值直接比较失败。按整数规范化后六组全部重算，见 e687af4。",
+  "observations": [
+    {
+      "id": "M7-D-P2-01",
+      "run": "guard-9a9e71ca",
+      "label": "gateway",
+      "pid": 21708,
+      "shutdownRequested": "2026-12-25T15:45:16.426+08:00",
+      "gracefulAborted": "2026-12-25T15:45:46.454+08:00",
+      "phase": "webServerGracefulShutdown",
+      "timeoutMs": 30000,
+      "activeRequest": "UNKNOWN",
+      "exitMs": 31906,
+      "exitCode": 0
+    },
+    {
+      "id": "M7-D-P3-01",
+      "run": "desk-6d719290",
+      "operation": "CURRENT",
+      "reason": "HTTP_404",
+      "rows": 34
+    }
+  ]
+}
