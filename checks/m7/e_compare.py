@@ -188,6 +188,14 @@ def real(events, data):
         tr = e["traceId"]
         if group == "stall" and e.get("caseId") == "undrained":
             assert tr not in rows
+            assert [x["stage"] for x in e["audit"]] == [
+                "ADMITTED",
+                "DISPATCHED",
+                "COMPLETED",
+            ]
+            assert e["audit"][-1]["outcome"] == "SUCCESS"
+            assert [x[-1] for x in e["counter"]] == ["entered", "completed"]
+            counts["requestsWithoutPersistence"] += 1
             counts["unflushed"] += 3
             counts["business"] += 1
             continue

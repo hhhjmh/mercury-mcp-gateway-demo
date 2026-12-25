@@ -180,6 +180,17 @@ def review(base, out, partial):
     if absent:
         print("remaining", sorted(absent))
     assert not absent or partial
+    if not partial:
+        for g in required:
+            last = max(
+                (r for r in attempts if r["group"] == g), key=lambda r: r["start"]
+            )
+            assert last["status"] == "PASS", g
+        for g in ("migrate", "xmigrate"):
+            assert len(select(groups[g], "reconcile")) == 7
+            assert sum(v["published"] for v in select(groups[g], "reconcile")) == 1
+            assert select(groups[g], "restore")[0]["databaseEqual"]
+        assert select(groups["migrate"], "legacy")[0]["workflow"] == "LEGACY"
     totals = Counter()
     seen = set()
     selected = {}
@@ -322,6 +333,7 @@ def review(base, out, partial):
             or "BUILD SUCCESS" in content
             or "15 passed, 6 skipped" in content
         )
+    totals["logicalCalls"] = totals["requests"] + totals["requestsWithoutPersistence"]
     report = dict(
         selected=selected,
         remaining=sorted(absent),
