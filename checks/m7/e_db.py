@@ -38,6 +38,7 @@ async def db(root, path, tag, tables=(), sql=None):
     target = root / (tag + ".query")
     params = [
         JAVA,
+        "-Dfile.encoding=UTF-8",
         "-XX:TieredStopAtLevel=1",
         "-cp",
         f"{tools};{tools}/*",
