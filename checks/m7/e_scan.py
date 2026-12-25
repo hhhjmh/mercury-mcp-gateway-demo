@@ -78,7 +78,10 @@ def scan(base, delivery=None):
                     ".txt",
                     ".gz",
                 )
-                or ".log" in f.name
+                or ".log" in f.name.lower()
+                or f.name == "LOG"
+                or f.name.startswith("LOG.old")
+                or f.suffix == ".0"
                 or f.name in ("counter", "release", "derby.log")
             ):
                 test(

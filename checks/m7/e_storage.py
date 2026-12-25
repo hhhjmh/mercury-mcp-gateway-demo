@@ -45,7 +45,9 @@ async def pages(lab, kind="management", role="platform", **filters):
         for x in result
     ]
     assert len(set(keys)) == len(keys)
-    lab.event("pages", kind=kind, role=role, filters=filters, pages=page, keys=keys)
+    lab.event(
+        "pages", journalType=kind, role=role, filters=filters, pages=page, keys=keys
+    )
     return result
 
 
