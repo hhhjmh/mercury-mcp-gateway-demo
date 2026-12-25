@@ -227,7 +227,7 @@ async def execute(lab):
         emit(kind, **data)
 
     lab.event = capture
-    lab.acceptance = "D-01" if lab.name == "api" else "D-02"
+    lab.acceptance = "D-01" if lab.name in ("api", "window") else "D-02"
     lab.staff = {
         dep + "-" + role: "MERCURY_" + dep.upper() + "_" + role + "_TOKEN"
         for dep in ("research", "customer")
@@ -256,6 +256,10 @@ async def execute(lab):
             await state(lab, s, [p])
         if lab.name == "api":
             await api(lab)
+        elif lab.name == "window":
+            from d_window import window
+
+            await window(lab)
         else:
             from d_web import browser
 
