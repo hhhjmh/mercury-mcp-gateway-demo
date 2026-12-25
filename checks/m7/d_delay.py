@@ -127,12 +127,23 @@ async def timers(u):
     await u.nav(3)
     ticks = []
     cancelled = []
-    p.on(
-        "requestfailed",
-        lambda req: cancelled.append(req.failure)
-        if req.url.endswith("/" + path)
-        else None,
-    )
+    abort_ms = []
+
+    def failed(req):
+        if req.url.endswith("/" + path):
+            cancelled.append(req.failure)
+            abort_ms.append(elapsed(ticks[-1]))
+
+    p.on("requestfailed", failed)
+
+    async def visible(label, timeout):
+        await p.wait_for_function(
+            "label=>document.querySelector('.status')?.textContent===label",
+            arg=label,
+            polling=35,
+            timeout=timeout,
+        )
+        await expect(u.bar).to_have_text(label)
 
     def request(req):
         if req.url.endswith("/" + path):
@@ -148,11 +159,14 @@ async def timers(u):
     assert 4400 < interval < 5700, interval
     async with delay(u, path) as h:
         await asyncio.wait_for(h.received.wait(), 8)
-        await expect(u.bar).to_have_text("状态未知", timeout=6000)
+        await visible("状态未知", 6000)
         timeout = elapsed(h.start)
         assert 3800 <= timeout < 5500 and h.calls == 1
     await u.reload()
-    assert "net::ERR_ABORTED" in cancelled, cancelled
+    assert cancelled == ["net::ERR_ABORTED"] and 3700 <= abort_ms[0] < 4700, (
+        cancelled,
+        abort_ms,
+    )
     await expect(u.bar).to_have_text("已生效")
     async with delay(u, path) as h:
         await asyncio.wait_for(h.received.wait(), 8)
@@ -170,6 +184,7 @@ async def timers(u):
     await expect(u.bar).to_have_text("已生效")
     lab.event(
         "poll",
+        abortMs=abort_ms[0],
         failures=cancelled,
         periodMs=interval,
         timeoutMs=timeout,
@@ -180,13 +195,12 @@ async def timers(u):
         validUntil=(datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat()
     )
     await u.reload()
-    assert "net::ERR_ABORTED" in cancelled, cancelled
     await expect(u.bar).to_have_text("已生效")
     async with delay(u, "servers") as h:
         await button(p, "重新加载").click()
         await asyncio.wait_for(h.received.wait(), 5)
         await expect(button(p, "加载中…")).to_be_disabled()
-        await expect(u.bar).to_have_text("策略已过期", timeout=3400)
+        await visible("策略已过期", 3400)
         lab.event("deadline", ms=elapsed(h.start))
         lab.fault = None
     await expect(button(p, "重新加载")).to_be_enabled()
@@ -196,7 +210,7 @@ async def timers(u):
         await button(p, "重新加载").click()
         await asyncio.wait_for(h.received.wait(), 5)
         await expect(button(p, "加载中…")).to_be_disabled()
-        await expect(u.bar).to_have_text("状态未知", timeout=14500)
+        await visible("状态未知", 14500)
         stale = elapsed(h.start)
         assert 11500 < stale < 13800, stale
         await u.shot("read-stale")
@@ -213,8 +227,8 @@ async def timers(u):
         assert h.code == 200
         await expect(button(u.rows, "撤销")).to_be_disabled()
         await expect(alert).to_contain_text("勿重复提交", timeout=23000)
-        await u.shot("write-unknown")
         duration = elapsed(h.start)
+        await u.shot("write-unknown")
         assert 19500 < duration < 23000 and h.calls == 1
     await u.reload()
     after = await lab.admin("/policy/draft")
