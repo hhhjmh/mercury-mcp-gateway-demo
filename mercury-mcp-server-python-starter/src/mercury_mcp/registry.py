@@ -84,7 +84,14 @@ async def publish(client: httpx.AsyncClient, config: ServerConfig, tools: list[T
                 response.raise_for_status()
         except httpx.TimeoutException:
             pass
+        # The Nacos name index can precede the detail record. Retry only missing
+        # reads, never the write. A visible but conflicting definition fails below.
         current = await read()
+        for delay in (0.1, 0.2, 0.4, 0.8, 1.0):
+            if current is not None:
+                break
+            await asyncio.sleep(delay)
+            current = await read()
         if not current:
             raise RuntimeError("Nacos MCP definition creation not confirmed")
 

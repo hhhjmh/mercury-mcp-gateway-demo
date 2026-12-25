@@ -49,6 +49,20 @@ def test_create_race_and_read_only_reuse():
             assert req.method == "GET"
             return httpx.Response(200, json={"code": 0, "data": record})
 
+        delayed = []
+
+        def handle_delay(req):
+            delayed.append(req.method)
+            if req.method == "POST":
+                return httpx.Response(200, json={"code": 0})
+            if len(delayed) <= 3:
+                return httpx.Response(404)
+            return httpx.Response(200, json={"code": 0, "data": original})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle_delay)) as client:
+            await registry.publish(client, cfg, tools)
+            assert delayed == ["GET", "POST", "GET", "GET"]
+
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
             await registry.publish(client, cfg, tools)
             assert requests == ["GET", "POST", "GET"]
