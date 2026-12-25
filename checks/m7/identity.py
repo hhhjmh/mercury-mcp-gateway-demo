@@ -69,7 +69,11 @@ async def inspect_call(lab, cl, server, allow=True):
     except McpError as e:
         assert not allow and e.error.code == -32001
     else:
-        assert allow and not result.isError and result.content[0].text == "confirmed"
+        # Spring AI DefaultToolCallResultConverter encodes a String as JSON.
+        # The Python Starter uses a plain TextContent for a str return annotation.
+        assert allow and not result.isError and result.structuredContent is None
+        expected_text = json.dumps("confirmed") if server == "c-java" else "confirmed"
+        assert len(result.content) == 1 and result.content[0].text == expected_text
         assert set(result.meta) == {"traceId", "parentRequestId", "requestId"}
     trace = wire[-1][2]
 
@@ -141,6 +145,7 @@ async def inspect_call(lab, cl, server, allow=True):
             requestId=last["requestId"],
             parentRequestId=last["parentRequestId"],
             public=result.meta,
+            publicText=result.content[0].text,
             downstreamExecutionCount=len(b),
             testStatus="PASS",
         )
