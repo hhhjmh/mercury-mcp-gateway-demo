@@ -1,0 +1,250 @@
+{
+  "failures": [
+    {
+      "issue": "M7-C-P3-01",
+      "run": "m5-260ad1ab",
+      "status": "FAIL",
+      "event": {
+        "time": "2026-12-25T05:45:43.909+00:00",
+        "group": "m5",
+        "event": "failure",
+        "error": "AssertionError"
+      },
+      "observations": {
+        "stopHelper": "StopM5Child",
+        "helperExit": 1,
+        "targetPid": 8412,
+        "gracefulShutdown": "2026-12-25T13:45:38.438+08:00",
+        "helperStderr": "UNKNOWN"
+      },
+      "commit": "2dc8d6c",
+      "retest": "m5-fa618ff4",
+      "retestStatus": "PASS"
+    },
+    {
+      "issue": "M7-C-P3-02",
+      "run": "apython-8f29f682",
+      "status": "FAIL",
+      "event": {
+        "time": "2026-12-25T05:47:27.865+00:00",
+        "group": "apython",
+        "event": "failure",
+        "error": "AssertionError"
+      },
+      "observations": {
+        "stopHelper": "StopM5Child",
+        "error": "java.lang.ClassNotFoundException",
+        "cleanupFailure": "admin"
+      },
+      "commit": "f658c3d",
+      "retest": "apython-08a1f2b8",
+      "retestStatus": "PASS"
+    },
+    {
+      "issue": "M7-C-P3-03",
+      "run": "adual-938a18ce",
+      "status": "FAIL",
+      "event": {
+        "time": "2026-12-25T05:49:35.368+00:00",
+        "group": "adual",
+        "event": "failure",
+        "error": "ExceptionGroup"
+      },
+      "observations": {
+        "bytes": 1048577,
+        "expected": 400,
+        "httpStatus": 422
+      },
+      "commit": "f658c3d",
+      "retest": "adual-8a2bc417",
+      "retestStatus": "PASS"
+    },
+    {
+      "issue": "M7-C-P3-04",
+      "run": "xdual-67880c68",
+      "status": "FAIL",
+      "event": {
+        "time": "2026-12-25T05:50:59.654+00:00",
+        "group": "xdual",
+        "event": "failure",
+        "error": "ExceptionGroup"
+      },
+      "observations": {
+        "action": "next.tmp -> policy.yml",
+        "error": "PermissionError",
+        "winerror": 5
+      },
+      "commit": "f658c3d",
+      "retest": "xdual-838ee4f2",
+      "retestStatus": "PASS"
+    },
+    {
+      "issue": "M7-C-P3-05",
+      "run": "identity-639192f3",
+      "status": "FAIL",
+      "event": {
+        "time": "2026-12-25T06:04:17.010+00:00",
+        "group": "identity",
+        "event": "failure",
+        "error": "ExceptionGroup"
+      },
+      "observations": {
+        "assertion": "result.content[0].text == \"confirmed\"",
+        "completed": [
+          {
+            "traceId": "7a05a6dc-3fe2-40ad-bae2-26bc9d46a29e",
+            "requestId": "40ea2b2c-fb04-4a3f-ad25-41ddc9fa2790",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "ed2431c7-6ddb-41cf-8992-039f8f4d9ccf",
+            "requestId": "06049415-c79f-474d-9d36-1a28e8daa286",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "554deb2d-1056-41ab-95bb-8689a3c8b20d",
+            "requestId": "cb3035bf-675f-4806-95ee-e9268d048fc9",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "65d99ab6-558e-43d6-9301-eb67a9099048",
+            "requestId": "3ba47ba0-7f9a-4d97-be98-c056b09698d6",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "cabb9e05-bf99-49ce-be9f-becb82e3aec6",
+            "requestId": "47ce15ea-33f5-4b85-9692-0c869fad49e7",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "de286024-4251-40a8-b230-e73be14d2b29",
+            "requestId": "0d4a95f8-250a-4ba3-bad9-8fe353879fd3",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          }
+        ]
+      },
+      "commit": "2e3c00c",
+      "retest": "identity-c6341977",
+      "retestStatus": "PASS"
+    },
+    {
+      "issue": "M7-C-P3-06",
+      "run": "identity-a1e82a8f",
+      "status": "FAIL",
+      "event": {
+        "time": "2026-12-25T06:13:01.851+00:00",
+        "group": "identity",
+        "event": "failure",
+        "error": "ExceptionGroup"
+      },
+      "observations": {
+        "assertion": "No convergence: audit",
+        "timeoutSeconds": 5,
+        "completed": [
+          {
+            "traceId": "3b11da77-6a68-4dcd-ab18-7bc0b55015a1",
+            "requestId": "e5c6a733-8d39-48ad-bba4-ebec860cef19",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "d8c7f362-c5c0-45f4-97ac-8ee0087237d9",
+            "requestId": "644cc16f-a227-4847-960f-743a0504a1d5",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "3e938e2a-005a-45ad-81f1-00b7ddeca0ff",
+            "requestId": "18982de9-7dd1-40dc-81e7-b27be5586fbe",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "ac4eb194-f41e-43c4-8706-023bf1ab64c8",
+            "requestId": "243a27e7-aee1-4294-b0c4-e20ca716e859",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "e85e7851-4480-49d2-9e09-7f184d5b9ba2",
+            "requestId": "c601ee6b-8a3b-4939-bcc8-7bc31c440ba1",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          },
+          {
+            "traceId": "f5feb866-b645-4017-bed0-63acc935d3bf",
+            "requestId": "8da7c36c-f7e7-4212-9e71-da05387bd283",
+            "server": "c-java",
+            "policyVersion": "1",
+            "stage": "COMPLETED",
+            "dispatched": "true",
+            "outcome": "SUCCESS",
+            "executed": "true"
+          }
+        ]
+      },
+      "commit": "109f6d9",
+      "retest": "identity-c6341977",
+      "retestStatus": "PASS"
+    }
+  ],
+  "observations": [
+    {
+      "run": "m5-fa618ff4",
+      "phase": "after registry-stop",
+      "callback": "_ProactorBasePipeTransport._call_connection_lost",
+      "winerror": 10054,
+      "driverExit": 0
+    }
+  ]
+}

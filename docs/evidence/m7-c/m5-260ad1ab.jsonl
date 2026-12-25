@@ -1,0 +1,8 @@
+{"time":"2026-12-25T05:42:19.385+00:00","group":"m5","event":"dependencies","javaSDK":"0.17.0","pythonSDK":"1.30.0","nacosSDK":"3.0.4"}
+{"time":"2026-12-25T05:42:19.505+00:00","group":"m5","event":"start","label":"nacos","pid":8944,"cwd":"nacos","port":8848}
+{"time":"2026-12-25T05:42:54.825+00:00","group":"m5","event":"listen","label":"nacos","ports":{"7848":8944,"9848":8944,"9849":8944,"8848":8944},"ms":35313}
+{"time":"2026-12-25T05:42:55.539+00:00","group":"m5","event":"nacos-ready","ports":{"7848":8944,"9848":8944,"9849":8944,"8848":8944},"ms":36032}
+{"time":"2026-12-25T05:45:43.909+00:00","group":"m5","event":"failure","error":"AssertionError"}
+{"time":"2026-12-25T05:45:44.056+00:00","group":"m5","event":"exit","label":"nacos","pid":8944,"mode":"registry-stop","code":15,"ms":140,"lifeMs":204547}
+{"time":"2026-12-25T05:45:44.074+00:00","group":"m5","event":"cleanup","portsRemaining":[],"errors":[]}
+{"time":"2026-12-25T05:45:44.075+00:00","group":"m5","event":"durations","cleanupMs":156,"wallMs":204688}
