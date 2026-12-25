@@ -167,17 +167,21 @@ class MercuryMCP:
     def run(self, *, stop_file: Path | None = None):
         handler = None
         previous = log.level
+        propagate = log.propagate
         if not log.isEnabledFor(logging.INFO):
             log.setLevel(logging.INFO)
         if not log.hasHandlers():
             handler = logging.StreamHandler()
             log.addHandler(handler)
+            # SDKs may configure the root logger after registration. Keep a single sink.
+            log.propagate = False
         try:
             asyncio.run(self.serve(stop_file=stop_file))
         finally:
             log.setLevel(previous)
             if handler is not None:
                 log.removeHandler(handler)
+                log.propagate = propagate
                 handler.close()
 
 

@@ -287,3 +287,23 @@ def test_signed_order_metadata(tmp_path):
         assert denied.meta["traceId"] == denied.meta["requestId"] != "trace"
 
     asyncio.run(run())
+
+
+def test_cli_late_root_handler(monkeypatch, capsys):
+    app = order_server.create_server()
+    logger = logging.getLogger("mercury_mcp")
+    root = logging.getLogger()
+    previous = (logger.level, logger.propagate)
+    monkeypatch.setattr(root, "handlers", [])
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(logger, "propagate", True)
+
+    async def serve(**kwargs):
+        # A registration dependency configures the root logger after startup.
+        root.addHandler(logging.StreamHandler())
+        logger.info("one execution")
+
+    monkeypatch.setattr(app, "serve", serve)
+    app.run()
+    assert capsys.readouterr().err.count("one execution") == 1
+    assert logger.level == previous[0] and logger.propagate and not logger.handlers
