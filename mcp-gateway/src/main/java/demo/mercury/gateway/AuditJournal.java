@@ -172,8 +172,22 @@ final class AuditJournal {
         values.add(request.namespace());
         if (request.ownedSince() != null) {
             if (request.filter().server() == null || request.filter().server().isBlank()) throw new IllegalArgumentException();
-            where += " AND recorded_at>=?";
-            values.add(request.ownedSince().atOffset(ZoneOffset.UTC));
+            // A late completion belongs to the admission, not to the server's new owner.
+            // Missing admission evidence (e.g. queue overflow) fails closed for departments.
+            where += """
+                     AND recorded_at>=? AND (stage IN ('DENIED','ADMITTED') OR
+                         (stage IN ('DISPATCHED','COMPLETED') AND EXISTS (
+                             SELECT 1 FROM call_audit admission
+                             WHERE admission.request_id=call_audit.request_id AND admission.stage='ADMITTED'
+                               AND admission.trace_id=call_audit.trace_id
+                               AND admission.environment=call_audit.environment AND admission.ns=call_audit.ns
+                               AND admission.server_id=call_audit.server_id AND admission.tool_name=call_audit.tool_name
+                               AND admission.policy_version=call_audit.policy_version AND admission.recorded_at>=?
+                         )))
+                    """;
+            var since = request.ownedSince().atOffset(ZoneOffset.UTC);
+            values.add(since);
+            values.add(since);
         } else {
             where = " WHERE ((environment=? AND ns=?) OR environment IS NULL)";
         }
