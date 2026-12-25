@@ -12,7 +12,9 @@ async def sweep(base):
     for path in sorted(base.glob("*-????????/events.jsonl")):
         folder = path.parent
         events = [json.loads(line) for line in path.read_text("utf8").splitlines()]
-        if (folder / "local.json").exists() or events[-1]["event"] != "done":
+        if (folder / "local.json").exists() or not any(
+            e["event"] == "cleanup" and not e["portsRemaining"] for e in events
+        ):
             continue
         group = events[0]["group"]
         if group in ("m5", "m6"):
@@ -54,7 +56,8 @@ async def sweep(base):
                 else:
                     batch = await inspect(out, file, name, tables)
                 data.update(batch)
-        assert "schema-call_audit" in data, group
+        if events[-1]["event"] == "done":
+            assert "schema-call_audit" in data, group
         (folder / "local.json").write_text(json.dumps(data), "utf8")
         print(
             folder.name,
