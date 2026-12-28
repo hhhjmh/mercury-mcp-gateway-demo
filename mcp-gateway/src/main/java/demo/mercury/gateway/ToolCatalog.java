@@ -129,6 +129,14 @@ class ToolCatalog {
         return index(server, instances);
     }
 
+    // Use the same non-subscribed view as discovery. After a registry restart a
+    // cached subscription can still be empty when live discovery reports ready.
+    com.alibaba.nacos.api.naming.pojo.Instance select(Snapshot registered) throws NacosException {
+        var ref = registered.server().getRemoteServerConfig().getServiceRef();
+        if (!namespace.equals(ref.getNamespaceId())) throw new IllegalStateException("WRONG_SCOPE");
+        return naming.selectOneHealthyInstance(ref.getServiceName(), ref.getGroupName(), false);
+    }
+
     Snapshot live(ToolAsset asset, Snapshot registered) throws NacosException {
         if (!environment.equals(asset.environment()) || !namespace.equals(asset.namespace())) {
             throw new IllegalStateException("WRONG_SCOPE");

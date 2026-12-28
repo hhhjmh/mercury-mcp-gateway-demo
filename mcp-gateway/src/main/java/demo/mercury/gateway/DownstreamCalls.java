@@ -6,7 +6,6 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
-import com.alibaba.cloud.ai.mcp.nacos.service.NacosMcpOperationService;
 import demo.mercury.permission.CallAudit.Outcome;
 import demo.mercury.permission.GatewayToken;
 import demo.mercury.permission.ToolAsset;
@@ -25,19 +24,17 @@ import org.springframework.stereotype.Component;
 /** One selection and one independent SDK session per admitted invocation. */
 @Component
 final class DownstreamCalls {
-    private final NacosMcpOperationService nacos;
     private final ToolCatalog catalog;
     private final Duration timeout;
     private final java.security.interfaces.RSAPrivateKey signingKey;
     private final String issuer;
 
-    DownstreamCalls(NacosMcpOperationService nacos, ToolCatalog catalog,
+    DownstreamCalls(ToolCatalog catalog,
                     @Value("${mercury.mcp.call-timeout-ms:10000}") long timeoutMs,
                     @Value("${MERCURY_GATEWAY_PRIVATE_KEY:}") String file,
                     @Value("${spring.ai.mcp.server.name}") String issuer) throws Exception {
         this.issuer = issuer;
         this.signingKey = file.isBlank() ? null : GatewayToken.privateKey(java.nio.file.Path.of(file));
-        this.nacos = nacos;
         this.catalog = catalog;
         if (timeoutMs <= 0) throw new IllegalArgumentException("INVALID_CALL_TIMEOUT");
         this.timeout = Duration.ofMillis(timeoutMs);
@@ -60,12 +57,12 @@ final class DownstreamCalls {
         long dispatched = 0, replied = 0, closed = 0;
         try {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            var endpoint = nacos.selectEndpoint(state.server().getRemoteServerConfig().getServiceRef());
+            var endpoint = catalog.select(state);
             if (endpoint == null) throw new IllegalStateException("NO_ENDPOINT");
             selected = System.nanoTime();
             phase = "firstCheck";
             var current = catalog.live(asset, state);
-            int port = ToolCatalog.choose(current, endpoint.getAddress(), endpoint.getPort());
+            int port = ToolCatalog.choose(current, endpoint.getIp(), endpoint.getPort());
             checked = System.nanoTime();
             selectedPort = port;
             phase = "create";
