@@ -1,0 +1,236 @@
+{
+  "b-1d36fb4c": [
+    {
+      "file": "admin-server/target/admin-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "c77824828d3752d68f7e300845f9bb93160efe56c07a24c0f7d42dcaffad0e72"
+    },
+    {
+      "file": "customer-mcp-server/target/customer-mcp-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "b992e357b7cf3b5e582d35cc512718d032d1d57d6d853ebd37da4edcdcc74718"
+    },
+    {
+      "file": "entrance-gateway/target/entrance-gateway-0.1.0-SNAPSHOT.jar",
+      "sha256": "c5ecced8b398507313e0c0f2a652fe77973c01bf61a133fc610a0e4e833b3732"
+    },
+    {
+      "file": "mcp-client-demo/target/mcp-client-demo-0.1.0-SNAPSHOT.jar",
+      "sha256": "f48f007159bf8eeab01d0838868f55a838d81eb7dca9f59223c4ea83e43cdac2"
+    },
+    {
+      "file": "mcp-gateway/target/mcp-gateway-0.1.0-SNAPSHOT.jar",
+      "sha256": "804a010a46c87a69b880a5b71b0cd440ed974a524110096b6e75fedb0e1b1290"
+    },
+    {
+      "file": "mercury-mcp-server-spring-boot-starter/target/mercury-mcp-server-spring-boot-starter-0.1.0-SNAPSHOT.jar",
+      "sha256": "242552137a2a131f868165c8e83c535309eed4aa2327830c63c245a2583ec0b1"
+    },
+    {
+      "file": "permission-model/target/permission-model-0.1.0-SNAPSHOT.jar",
+      "sha256": "99fb35fe59ec54f6b425dd9e78bc40cad49a83715be5ec39558c135f67efd3f1"
+    },
+    {
+      "file": "research-mcp-server/target/research-mcp-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "8e2f33580387f564bc0f80e9e6a72d09b69686294ea48deaf80c55c2abee8cf9"
+    },
+    {
+      "file": "examples/order-mcp-server/target/order-mcp-server-1.0.0.jar",
+      "sha256": "44e0fe19f4488f45ad5e2ac50b818a0a180e236e227de3419f191b910b0a8775"
+    },
+    {
+      "file": ".demo-runtime/m4-35fcf7c1372c415fbff4509a5d5b0f76/dist/example_order_mcp_server-1.0.0-py3-none-any.whl",
+      "sha256": "265207323c8de8d0196c095e80ffb2750088a2e1454eb1bc9de8f7bc8ec25d5b"
+    },
+    {
+      "file": ".demo-runtime/m4-35fcf7c1372c415fbff4509a5d5b0f76/dist/mercury_mcp_server-0.1.0-py3-none-any.whl",
+      "sha256": "797683c47d4c80f0c6db3ec3fe36f81ec9a115f8e7ac8c4a441e67b4185be723"
+    },
+    {
+      "file": ".demo-runtime/m4-35fcf7c1372c415fbff4509a5d5b0f76/dist/mercury_mcp_server-0.1.0.tar.gz",
+      "sha256": "5013e9aa39769d4e90968a2183ed5f3f6bd3406a05d586f174b9c59e64f66143"
+    },
+    {
+      "file": ".demo-runtime/m4-35fcf7c1372c415fbff4509a5d5b0f76/dist/mercury_python_demo-1.0.0-py3-none-any.whl",
+      "sha256": "e8a523746b6f3ee4ce8ff47e7132c2a5409f8f9390c47ce07a0c4f9da5121ae2"
+    },
+    {
+      "file": ".demo-runtime/m4-58f3950350714179901c0a925296c1db/dist/example_order_mcp_server-1.0.0-py3-none-any.whl",
+      "sha256": "cb399d318d15c9ac51acff0cd32714a68a5338e90091796017d2af3f9f6f7601"
+    },
+    {
+      "file": ".demo-runtime/m4-58f3950350714179901c0a925296c1db/dist/mercury_mcp_server-0.1.0-py3-none-any.whl",
+      "sha256": "8e06719815633e0a81503cce3de1912cc5e9b2e56be809849e3aa6fe9e78209b"
+    },
+    {
+      "file": ".demo-runtime/m4-58f3950350714179901c0a925296c1db/dist/mercury_mcp_server-0.1.0.tar.gz",
+      "sha256": "3154330a10b07ce33bf21e4fbde6d3edf47c3ab2fdfe10f9c2edf5f83c0074b8"
+    },
+    {
+      "file": ".demo-runtime/m4-58f3950350714179901c0a925296c1db/dist/mercury_python_demo-1.0.0-py3-none-any.whl",
+      "sha256": "09dbabfd1f20d304e9ca44feaf412726262412c4130412cd32e160626afd7e05"
+    },
+    {
+      "file": ".demo-runtime/m4-b6ca316b3be14c948f42d16dca3a0d0e/dist/example_order_mcp_server-1.0.0-py3-none-any.whl",
+      "sha256": "63aada04d11eacdf84ec9b264f4def021683a9c0e5341dc1c134c0b084a6fd34"
+    },
+    {
+      "file": ".demo-runtime/m4-b6ca316b3be14c948f42d16dca3a0d0e/dist/mercury_mcp_server-0.1.0-py3-none-any.whl",
+      "sha256": "360395cb7aed97770a2e9c39e7e706e574989d8ade3f3c5106bfd45462d6a8cf"
+    },
+    {
+      "file": ".demo-runtime/m4-b6ca316b3be14c948f42d16dca3a0d0e/dist/mercury_mcp_server-0.1.0.tar.gz",
+      "sha256": "c1d51a66cdb48dadb08b9178d8dd6fd5f71c850c73c4ee1d08fa4dfa28cb605b"
+    },
+    {
+      "file": ".demo-runtime/m4-b6ca316b3be14c948f42d16dca3a0d0e/dist/mercury_python_demo-1.0.0-py3-none-any.whl",
+      "sha256": "f8898c409fc38734956fecd8115cf4842331d3b7002c67c97b6a644c9b4499c6"
+    },
+    {
+      "file": "admin-web/package-lock.json",
+      "sha256": "a41a53bc510056a28f88facf9ba117568ce02b21064f6346dbf42beafceee980"
+    }
+  ],
+  "c-ed51de53": [
+    {
+      "file": "admin-server/target/admin-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "1f30e00cc9b338bce8f66d6d31a26c9355b86f61a73a527552bc5ed718cedbbf"
+    },
+    {
+      "file": "customer-mcp-server/target/customer-mcp-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "7919529c5fbe01eb26930560aa46a4b07cc974102261cc13d6dcf059cfbe22dd"
+    },
+    {
+      "file": "entrance-gateway/target/entrance-gateway-0.1.0-SNAPSHOT.jar",
+      "sha256": "592ebf95da6cc3dcf6492baa9f0e3f9d7248a3fd98bc6daa0b60e7c1269ebb2b"
+    },
+    {
+      "file": "mcp-client-demo/target/mcp-client-demo-0.1.0-SNAPSHOT.jar",
+      "sha256": "5181b93724db198178593adcb16cf7abfaf2cf3df5ab4c14a69975e44582ba82"
+    },
+    {
+      "file": "mcp-gateway/target/mcp-gateway-0.1.0-SNAPSHOT.jar",
+      "sha256": "39e5a45218d7b2ad6b878d3cf689442d9209f7e6f46c237ae257c8238533b488"
+    },
+    {
+      "file": "mercury-mcp-server-spring-boot-starter/target/mercury-mcp-server-spring-boot-starter-0.1.0-SNAPSHOT.jar",
+      "sha256": "702196a9f79d68ef1c565aebe5551947d4d0ee4edc0dcd91918da3fe930c9e63"
+    },
+    {
+      "file": "permission-model/target/permission-model-0.1.0-SNAPSHOT.jar",
+      "sha256": "46b570ec74cb342da08fcd3952b702294bbca05e3aec0aaed4f95dddd686421b"
+    },
+    {
+      "file": "research-mcp-server/target/research-mcp-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "cd84d78b0af296b70d843ac0a293b038743f46f8d67d8cd0aa0069b11097d73b"
+    },
+    {
+      "file": "examples/order-mcp-server/target/order-mcp-server-1.0.0.jar",
+      "sha256": "2ac59f8d5df190e5a99d0fe0fcda5b82ed37fd2954dff5dee66c04b385399594"
+    },
+    {
+      "file": ".demo-runtime/m4-0b00dbd539224616b285d844ca8ab052/dist/example_order_mcp_server-1.0.0-py3-none-any.whl",
+      "sha256": "0c08dff4d90934060b53273b2cbfab520abce4ece572bca9a6868a1f371c3c6d"
+    },
+    {
+      "file": ".demo-runtime/m4-0b00dbd539224616b285d844ca8ab052/dist/mercury_mcp_server-0.1.0-py3-none-any.whl",
+      "sha256": "3d1b5fd940348dcc128262cc7db40207bcc740d516879984a65bb6cff3b24c3d"
+    },
+    {
+      "file": ".demo-runtime/m4-0b00dbd539224616b285d844ca8ab052/dist/mercury_mcp_server-0.1.0.tar.gz",
+      "sha256": "dcd6d9dc167eb066fe76e63ba5b8a15a60414428d6abd5e136fa17bd60b08728"
+    },
+    {
+      "file": ".demo-runtime/m4-0b00dbd539224616b285d844ca8ab052/dist/mercury_python_demo-1.0.0-py3-none-any.whl",
+      "sha256": "f022581674b91b6aa8b84dc8810fb9d06b7f7c3a6ff651c040d0aaead7284843"
+    },
+    {
+      "file": "admin-web/package-lock.json",
+      "sha256": "a41a53bc510056a28f88facf9ba117568ce02b21064f6346dbf42beafceee980"
+    }
+  ],
+  "l": [
+    {
+      "file": "admin-server/target/admin-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "587222a00155e4f5257b7f259294bf22815a0f026e28432012c692a262c6b747"
+    },
+    {
+      "file": "customer-mcp-server/target/customer-mcp-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "b17c5f3344c56b0ec7ffe4b65bdc9cd871509f7ee2038302a29689cf705eff65"
+    },
+    {
+      "file": "entrance-gateway/target/entrance-gateway-0.1.0-SNAPSHOT.jar",
+      "sha256": "59358decb561cbbc001f9af62b9e4d51a5d3b5c828e31e267c4ae52eaa213531"
+    },
+    {
+      "file": "mcp-client-demo/target/mcp-client-demo-0.1.0-SNAPSHOT.jar",
+      "sha256": "555aaf664ce535dd00ea0aa0cebb52490060075de4e46981ed4fbdfabcb754aa"
+    },
+    {
+      "file": "mcp-gateway/target/mcp-gateway-0.1.0-SNAPSHOT.jar",
+      "sha256": "3998adb2eeaa1f5c353dc0cdbd1485cc67d0ba1d13443ffbb6d11167bb3250d0"
+    },
+    {
+      "file": "mercury-mcp-server-spring-boot-starter/target/mercury-mcp-server-spring-boot-starter-0.1.0-SNAPSHOT.jar",
+      "sha256": "cf54446882cd8117ada56cfa1a700b201a097536c9b452746fb2062625994ac0"
+    },
+    {
+      "file": "permission-model/target/permission-model-0.1.0-SNAPSHOT.jar",
+      "sha256": "54f2ad1ffdb0fc5394a2978be14e9afdcbe7d7761f41e610b88a3a9aff9d3f40"
+    },
+    {
+      "file": "research-mcp-server/target/research-mcp-server-0.1.0-SNAPSHOT.jar",
+      "sha256": "d4b1a55296362e08de59b49f3c512eb66f10e8868207b1d76abb5f97dcd582b5"
+    },
+    {
+      "file": "examples/order-mcp-server/target/order-mcp-server-1.0.0.jar",
+      "sha256": "c6d1b1193b7cb87284de4bc8469c9616cc81b9bbc8f3a5071e8b6d8054e12915"
+    },
+    {
+      "file": ".demo-runtime/m4-000b5f6d388c42bab3a7dcedd9735327/dist/example_order_mcp_server-1.0.0-py3-none-any.whl",
+      "sha256": "8b8b7b0acf815db8a6082ff4893d20634799fad2fc36aadbef82e0461ea70ab1"
+    },
+    {
+      "file": ".demo-runtime/m4-000b5f6d388c42bab3a7dcedd9735327/dist/mercury_mcp_server-0.1.0-py3-none-any.whl",
+      "sha256": "0d5d606fc28c19383d6a20d14a785d95e72fb0aaf041c6d057cd629c24e3f1a0"
+    },
+    {
+      "file": ".demo-runtime/m4-000b5f6d388c42bab3a7dcedd9735327/dist/mercury_mcp_server-0.1.0.tar.gz",
+      "sha256": "4a5c07528ebcdb2f5fcd744b4d128a5e335474a1b260b2c2b77072285d5e1e12"
+    },
+    {
+      "file": ".demo-runtime/m4-000b5f6d388c42bab3a7dcedd9735327/dist/mercury_python_demo-1.0.0-py3-none-any.whl",
+      "sha256": "4c767671e609fa07e20fb9d84ea9f03ca193e9122bed0dac2e9a9e40cd781cdd"
+    },
+    {
+      "file": ".demo-runtime/m4-29e56c57b4b941029142cb09ca50537f/dist/example_order_mcp_server-1.0.0-py3-none-any.whl",
+      "sha256": "4e1e2d9ada402a433887bae5ea7edf3671dae474394e1d98f573ecd4eb859ca6"
+    },
+    {
+      "file": ".demo-runtime/m4-29e56c57b4b941029142cb09ca50537f/dist/mercury_mcp_server-0.1.0-py3-none-any.whl",
+      "sha256": "3e488ac40bfae3e176b1244fd82dc3d4f847ac20a5b0c4156e675937f1fc33cd"
+    },
+    {
+      "file": ".demo-runtime/m4-29e56c57b4b941029142cb09ca50537f/dist/mercury_mcp_server-0.1.0.tar.gz",
+      "sha256": "a7eb004194c65516f8fa78b23bcb16013a3b91f1de0a8d44b985112f1caf6336"
+    },
+    {
+      "file": ".demo-runtime/m4-29e56c57b4b941029142cb09ca50537f/dist/mercury_python_demo-1.0.0-py3-none-any.whl",
+      "sha256": "0ed472374fba5ef88dffdb98060624117aa22c8da5817b3c28f7a4ae95565876"
+    },
+    {
+      "file": "admin-web/dist/assets/index-BMzSMTdW.css",
+      "sha256": "4d1afb026217c63a95a435ca1cb6b9f5f59bde7a4224664d4aa312a0e0ad8453"
+    },
+    {
+      "file": "admin-web/dist/assets/index-DGaxTvCL.js",
+      "sha256": "ed526841e21069fc432c905899bb474ac57c406d028111899a73b276a5590942"
+    },
+    {
+      "file": "admin-web/dist/index.html",
+      "sha256": "1c302c535e60cc642bf1ebe11c8b92247f96ee72df81107d3a9b2f253a094afd"
+    },
+    {
+      "file": "admin-web/package-lock.json",
+      "sha256": "a41a53bc510056a28f88facf9ba117568ce02b21064f6346dbf42beafceee980"
+    }
+  ]
+}
