@@ -20,6 +20,7 @@ __pycache__/
 .venv/
 .ruff_cache/
 .venv-install/
+/python-mcp-server-poc/build/
 /mercury-mcp-server-python-starter/build/
 /examples/order-mcp-server-python/build/
 /mercury-mcp-server-python-starter/dist/

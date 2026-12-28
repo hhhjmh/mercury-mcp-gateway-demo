@@ -13,6 +13,8 @@
 
 以下 PowerShell 7.4+ 命令在仓库根目录运行。需要 JDK 17、Maven 3.9。ADMIN 构建界面需要 Node 22 和 npm。开发 Python 订单服务需要 Python 3.10+。
 
+先用 `java -version` 和 `mvn -v` 确认命令可用且 Maven 使用 JDK 17。如果只有 IDEA 内置 Maven，把其 Maven 的 bin 目录加入当前终端 PATH，再运行下面的命令。
+
 ```powershell
 # 仅 LOCAL 可省略前两行。前端 dist 由 Maven 打入 admin-server.jar
 npm --prefix admin-web ci

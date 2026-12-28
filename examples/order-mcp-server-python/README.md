@@ -4,6 +4,8 @@
 
 ```powershell
 python -m venv .venv
+$env:PYTHONUTF8 = '1'
+$env:PIP_CACHE_DIR = Join-Path $PWD '.demo-runtime/pip-cache'
 $py = (Resolve-Path .venv/Scripts/python.exe).Path
 & $py -m pip wheel --no-deps ./mercury-mcp-server-python-starter -w .demo-runtime/wheels
 & $py -m pip install .demo-runtime/wheels/mercury_mcp_server-0.1.0-py3-none-any.whl ./examples/order-mcp-server-python
