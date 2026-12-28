@@ -1,7 +1,7 @@
 # Windows only. Run from a clean Git worktree, using a new, short absolute Work path.
 param([Parameter(Mandatory)][string]$Work,[Parameter(Mandatory)][string]$NacosHome,
     [Parameter(Mandatory)][string]$Repository,[Parameter(Mandatory)][string]$Wheels,
-    [Parameter(Mandatory)][string]$Ui,[Parameter(Mandatory)][string]$Chrome,[switch]$Resume)
+    [Parameter(Mandatory)][string]$Ui,[Parameter(Mandatory)][string]$Chrome,[string]$BuildSettings,[switch]$Resume)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $src=(Resolve-Path "$PSScriptRoot/../..").Path
@@ -10,6 +10,8 @@ if (!$IsWindows -or !$env:JAVA_HOME -or (git status --porcelain) -or $env:PYTHON
 $sha=git rev-parse HEAD
 $python=(Get-Command python.exe).Source
 $mvn=(Get-Command mvn.cmd).Source
+$cleanArgs=@('-B','-ntp','-DskipTests','-o')
+if ($BuildSettings) {$cleanArgs+='-s',(Resolve-Path $BuildSettings).Path}
 $n=(Resolve-Path $NacosHome).Path
 $env:M7_NACOS_DIST=$n
 $env:M7_BROWSER=(Resolve-Path $Chrome).Path
@@ -66,9 +68,9 @@ function Invoke-MercuryStep([string]$name,[string]$exe,[string[]]$argv,[switch]$
     }
 }
 Set-Location $s
-Invoke-MercuryStep package $mvn @('-B','-ntp','-DskipTests','clean','package')
+Invoke-MercuryStep package $mvn ($cleanArgs+@('clean','package'))
 Invoke-MercuryStep install $mvn @('-B','-ntp','-DskipTests','install','-am','-pl','mercury-mcp-server-spring-boot-starter')
-Invoke-MercuryStep order $mvn @('-B','-ntp','-DskipTests','-f','examples/order-mcp-server/pom.xml','clean','package')
+Invoke-MercuryStep order $mvn ($cleanArgs+@('-f','examples/order-mcp-server/pom.xml','clean','package'))
 Invoke-MercuryStep node npm.cmd @('--prefix','admin-web','ci','--no-audit','--no-fund')
 Invoke-MercuryStep ui npm.cmd @('--prefix','admin-web','run','build')
 $ps=@('-NoProfile','-File')

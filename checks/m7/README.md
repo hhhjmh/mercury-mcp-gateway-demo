@@ -185,7 +185,7 @@ e_read.py 读停写副本，local.json、query 与源库一样仅供本轮。e_r
 
 ## M7-F 单机复演
 
-仅在独立 Git 工作树和全新隔离目录运行。先读 [执行清单](../../docs/V2.0_M7_F_RUNS.md) 与 [交付说明](../../docs/V2.0_DELIVERY.md)。关闭其他演示进程，手工核对 PID，禁止结束非本轮服务。安装本项目指定的 JDK、Maven、Python、Node 和 Chrome，设置 JAVA_HOME 与 PATH。准备已缓存第三方 Maven 仓库、第三方 Wheel 目录、npm 离线缓存、单独安装的 Playwright 1.55 目录和未使用数据的本机 Nacos 3.1.0 发行目录。不要设置服务覆盖变量、F_PILOT、F_ROUNDS 或 PYTHONOPTIMIZE。保持 Windows PowerShell 7 同一用户运行。
+仅在独立 Git 工作树和全新隔离目录运行。先读 [执行清单](../../docs/V2.0_M7_F_RUNS.md) 与 [交付说明](../../docs/V2.0_DELIVERY.md)。关闭其他演示进程，手工核对 PID，禁止结束非本轮服务。安装本项目指定的 JDK、Maven、Python、Node 和 Chrome，设置 JAVA_HOME 与 PATH。准备包含 maven-clean-plugin 3.4.1 的已缓存第三方 Maven 仓库、第三方 Wheel 目录、npm 离线缓存、单独安装的 Playwright 1.55 目录和未使用数据的本机 Nacos 3.1.0 发行目录。不要设置服务覆盖变量、F_PILOT、F_ROUNDS 或 PYTHONOPTIMIZE。保持 Windows PowerShell 7 同一用户运行。
 
 ```powershell
 # 给以下变量传入已核实的本地绝对路径。Work 和 Export 均须不存在
@@ -198,7 +198,7 @@ if ($LASTEXITCODE) { throw 'Reconciliation blocked' }
 python checks/m7/f_stats.py $export
 ```
 
-- 工作树须干净，候选为启动时 HEAD。脚本从 Git 导出，独立运行 A 正反序、B 默认入口、C all、D 六组及 ux、E 二十组、两轮 JournalE、JournalF、专项和两个接入组。M7-B 与 C 子脚本各自重新构建，候选及其他阶段共同使用本轮导出构建的制品。迁移夹具固定 fc8c269、27b751d，B 旧版服务为 fe108e6。运行源码与业务制品不可替换。
+- 工作树须干净，候选为启动时 HEAD。若插件来自单独镜像，用 -BuildSettings 传入本地 settings.xml，在激活的 profile 内声明同 ID 的 pluginRepository，保留 central，离线校验后执行。脚本从 Git 导出，独立运行 A 正反序、B 默认入口、C all、D 六组及 ux、E 二十组、两轮 JournalE、JournalF、专项和两个接入组。M7-B 与 C 子脚本各自重新构建，候选及其他阶段共同使用本轮导出构建的制品。迁移夹具固定 fc8c269、27b751d，B 旧版服务为 fe108e6。运行源码与业务制品不可替换。
 - 逐条查看 start.jsonl、end.jsonl、各组 events.jsonl 和退出码。missingJar 与 invalidM4 预期非零并检查具体报错。其他非零必须保留并排查。仅在步骤之间中断且已完成步骤全部成功时使用 -Resume。若中途退出，先按 PID、创建时刻、标记和监听清理自有进程，封存原目录。失败轮不得覆盖。改动产品或驱动后重新冻结并完整复验。
 - 诊断时可用本次 installed 解释器运行 `-u checks/m7/f_run.py <新工作根> <Nacos发行目录> <组名> <候选SHA>`。在该 SHA 的导出构建根目录调用，确保已有项目 JAR、独立订单 JAR 和安装到本轮 Maven 仓库的 Starter。组名为 xroute、aroute、outage、stop、apolicy、xpolicy、history、aload、xload、ateam、xteam。F_PILOT=1 仅做单会话预跑，不计正式负载。浏览器复演是 `admin_d.py` 的 ux 组，真实 Vite preview 要先完成 npm ci 和 build。
 - 性能分组在本机串行执行。JVM 开关 `-Dmercury.measure=true` 记录各跳的数值时间和链路标识，默认关闭。f_stats 按档位和请求类型重算，分别保存开始数、窗口内完成数、尾部完成、拒绝、成功 QPS 和最近秩 P50/P95/P99。遇到断言、资源不足、超时或结果未知时停止对应负载，原始失败不能并入成功分位。诊断 Nacos 未使用第二次业务请求修复第一次请求的结果。
