@@ -1,5 +1,6 @@
 """M7-B local-only process ownership and redacted observation."""
 
+from zipfile import ZipFile
 import asyncio
 import base64
 import json
@@ -46,7 +47,11 @@ def text(f):
 
 
 def listeners():
-    return {c.laddr.port: c.pid for c in psutil.net_connections("tcp") if c.status == "LISTEN"}
+    return {
+        c.laddr.port: c.pid
+        for c in psutil.net_connections("tcp")
+        if c.status == "LISTEN"
+    }
 
 
 PORTS = {
@@ -87,7 +92,11 @@ def environment():
             )
         )
     }
-    env.update(PYTHONUTF8="1", no_grpc_proxy="127.0.0.1,localhost", NO_PROXY="127.0.0.1,localhost")
+    env.update(
+        PYTHONUTF8="1",
+        no_grpc_proxy="127.0.0.1,localhost",
+        NO_PROXY="127.0.0.1,localhost",
+    )
     return env
 
 
@@ -111,6 +120,32 @@ async def command(cmd, cwd, log, env=None, timeout=180):
         )
         code = await asyncio.wait_for(p.wait(), timeout)
         assert code == 0, (log.name, code)
+
+
+async def isolate(lab):
+    spi = lab.dir / "local-spi"
+    spi.mkdir()
+    with ZipFile(lab.release / "target/nacos-server.jar") as z:
+        for n in z.namelist():
+            if n.startswith("BOOT-INF/lib/grpc-") and n.endswith(".jar"):
+                (spi / Path(n).name).write_bytes(z.read(n))
+    await command(
+        [
+            BIN / "javac.exe",
+            "-cp",
+            "*",
+            "-d",
+            ".",
+            Path(__file__).resolve().parent / "LoopbackProvider.java",
+        ],
+        spi,
+        spi / "compile.log",
+    )
+    services = spi / "META-INF/services"
+    services.mkdir(parents=True)
+    (services / "io.grpc.ServerProvider").write_text("LoopbackProvider\n", "ascii")
+    for f in spi.glob("*.jar"):
+        f.unlink()
 
 
 class Lab:
@@ -138,14 +173,22 @@ class Lab:
             (
                 "MERCURY_GATEWAY_PRIVATE_KEY",
                 "sign.pem",
-                key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()),
+                key.private_bytes(
+                    ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()
+                ),
             ),
             (
                 "MERCURY_GATEWAY_PUBLIC_KEY",
                 "verify.pem",
-                key.public_key().public_bytes(ser.Encoding.PEM, ser.PublicFormat.SubjectPublicKeyInfo),
+                key.public_key().public_bytes(
+                    ser.Encoding.PEM, ser.PublicFormat.SubjectPublicKeyInfo
+                ),
             ),
-            ("MERCURY_AUDIT_KEY_FILE", "audit.key", base64.b64encode(secrets.token_bytes(32))),
+            (
+                "MERCURY_AUDIT_KEY_FILE",
+                "audit.key",
+                base64.b64encode(secrets.token_bytes(32)),
+            ),
         ]:
             path = self.dir / file
             path.write_bytes(data)
@@ -202,7 +245,13 @@ class Lab:
         self.jobs[label] = (p, marker, stop, log, port, start, python)
         self.logs.append((label, log))
         self.event(
-            "start", label=label, pid=p.pid, created=p.create_time(), cwd=label, marker=marker, port=port
+            "start",
+            label=label,
+            pid=p.pid,
+            created=p.create_time(),
+            cwd=label,
+            marker=marker,
+            port=port,
         )
         return p
 
@@ -220,7 +269,13 @@ class Lab:
                     for c in psutil.net_connections("tcp")
                     if c.status == "LISTEN" and c.pid in owners
                 ]
-                self.event("listen", label=label, ports=ports, addresses=bound, ms=elapsed(start))
+                self.event(
+                    "listen",
+                    label=label,
+                    ports=ports,
+                    addresses=bound,
+                    ms=elapsed(start),
+                )
                 return True
 
         await until(check, 110, label)
@@ -239,7 +294,11 @@ class Lab:
             if mode in ("crash", "registry-stop"):
                 # Explicit fault injection on the owned instance, including venv launcher's interpreter.
                 children = (
-                    [c for c in p.children(recursive=True) if c.name().lower() == "python.exe"]
+                    [
+                        c
+                        for c in p.children(recursive=True)
+                        if c.name().lower() == "python.exe"
+                    ]
                     if py
                     else []
                 )
@@ -258,13 +317,22 @@ class Lab:
                     assert f"-Dmercury.m5.child={marker}" in p.cmdline()
                     try:
                         await command(
-                            [JAVA, "-cp", TEST, "demo.mercury.gateway.StopM5Child", str(p.pid), marker],
+                            [
+                                JAVA,
+                                "-cp",
+                                TEST,
+                                "demo.mercury.gateway.StopM5Child",
+                                str(p.pid),
+                                marker,
+                            ],
                             stop.parent,
                             log.with_suffix(".shutdown"),
                             timeout=45,
                         )
                     except AssertionError:
-                        if "java.rmi.UnmarshalException" not in text(log.with_suffix(".shutdown")):
+                        if "java.rmi.UnmarshalException" not in text(
+                            log.with_suffix(".shutdown")
+                        ):
                             raise
                         labrc = await asyncio.to_thread(p.wait, 8)
                         assert labrc == 0
@@ -274,14 +342,22 @@ class Lab:
         rc = await asyncio.to_thread(p.wait, 65)
         del self.jobs[label]
         self.event(
-            "exit", label=label, pid=p.pid, mode=mode, code=rc, ms=elapsed(t), lifeMs=elapsed(start)
+            "exit",
+            label=label,
+            pid=p.pid,
+            mode=mode,
+            code=rc,
+            ms=elapsed(t),
+            lifeMs=elapsed(start),
         )
         assert (rc == 0) == (mode == "normal"), (label, rc)
         if mode == "disconnected":
             # Registration.close propagates a failed deregistration even after local cleanup.
             assert rc == 1 and elapsed(t) < 20000
             assert "RuntimeError: Instance cleanup failed (NacosException)" in text(log)
-            self.event("deregistration-failure", label=label, reason="NacosException", code=rc)
+            self.event(
+                "deregistration-failure", label=label, reason="NacosException", code=rc
+            )
         assert port not in listeners(), label
         if py:
             assert not re.search(
@@ -293,7 +369,9 @@ class Lab:
         errors = []
         # On recovery Nacos is the newest child but must still close last.
         rank = {"gateway": 1, "entrance": 2, "admin": 3, "nacos": 4}
-        for label in sorted(reversed(list(self.jobs)), key=lambda name: rank.get(name, 0)):
+        for label in sorted(
+            reversed(list(self.jobs)), key=lambda name: rank.get(name, 0)
+        ):
             try:
                 await self.stop(label)
             except Exception as e:
@@ -311,7 +389,11 @@ class Lab:
                         pass
                     p.wait(20)
         await self.http.aclose()
-        for k in ("MERCURY_GATEWAY_PRIVATE_KEY", "MERCURY_GATEWAY_PUBLIC_KEY", "MERCURY_AUDIT_KEY_FILE"):
+        for k in (
+            "MERCURY_GATEWAY_PRIVATE_KEY",
+            "MERCURY_GATEWAY_PUBLIC_KEY",
+            "MERCURY_AUDIT_KEY_FILE",
+        ):
             Path(self.keys[k]).unlink(missing_ok=True)
         left = sorted(PORTS.intersection(listeners()))
         self.event("cleanup", portsRemaining=left, errors=errors)
@@ -320,6 +402,7 @@ class Lab:
     async def nacos(self):
         home = self.dir / "nacos"
         if not home.exists():
+            await isolate(self)
             for file in ("conf/nacos-logback.xml", "target/nacos-server.jar"):
                 dest = home / file
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -335,7 +418,8 @@ class Lab:
                         "nacos.core.auth.admin.enabled=false",
                         "nacos.core.auth.console.enabled=false",
                         "nacos.core.auth.server.identity.key=m7",
-                        "nacos.core.auth.server.identity.value=" + secrets.token_hex(20),
+                        "nacos.core.auth.server.identity.value="
+                        + secrets.token_hex(20),
                         "nacos.core.auth.plugin.nacos.token.secret.key="
                         + base64.b64encode(secrets.token_bytes(36)).decode(),
                     ]
@@ -346,6 +430,7 @@ class Lab:
             "nacos",
             8848,
             [
+                f"-Dloader.path={(self.dir / 'local-spi').as_posix()}/",
                 "-Dnacos.standalone=true",
                 "-Dnacos.deployment.type=merged",
                 "-Dnacos.remote.grpc.listen.ip=127.0.0.1",
@@ -366,7 +451,9 @@ class Lab:
                 and r.json()["data"]["version"] == "3.1.0"
                 and 9848 in listeners()
                 and (
-                    await self.http.get(N + "/ai/mcp/list?namespaceId=public&pageNo=1&pageSize=10")
+                    await self.http.get(
+                        N + "/ai/mcp/list?namespaceId=public&pageNo=1&pageSize=10"
+                    )
                 ).status_code
                 == 200
             )
@@ -374,12 +461,27 @@ class Lab:
         await until(check, 90, "Nacos 3.1.0")
         self.event(
             "nacos-ready",
-            ports={k: v for k, v in listeners().items() if v == self.jobs["nacos"][0].pid},
+            ports={
+                k: v for k, v in listeners().items() if v == self.jobs["nacos"][0].pid
+            },
             ms=elapsed(self.jobs["nacos"][5]),
         )
 
+        pid = self.jobs["nacos"][0].pid
+        bound = {
+            c.laddr.port: c.laddr.ip
+            for c in psutil.net_connections("tcp")
+            if c.pid == pid and c.status == "LISTEN"
+        }
+        self.event("isolation", bound=bound)
+        assert bound.get(7848) == "127.0.0.1" and set(bound.values()) == {"127.0.0.1"}
+
     async def catalog(self):
-        return (await self.http.get(G + "/tools", headers=self.gheaders)).raise_for_status().json()
+        return (
+            (await self.http.get(G + "/tools", headers=self.gheaders))
+            .raise_for_status()
+            .json()
+        )
 
     async def admin(self, path, method="GET", body=None):
         r = await self.http.request(
@@ -425,5 +527,12 @@ class Lab:
                 "MERCURY_AUDIT_KEY_FILE",
             ],
         )
-        self.spawn("entrance", 8080, ["-jar", jar("entrance-gateway")], ["MERCURY_INTERNAL_KEY"])
-        await asyncio.gather(self.ready("admin"), self.ready("entrance"), self.gateway(mode))
+        self.spawn(
+            "entrance",
+            8080,
+            ["-jar", jar("entrance-gateway")],
+            ["MERCURY_INTERNAL_KEY"],
+        )
+        await asyncio.gather(
+            self.ready("admin"), self.ready("entrance"), self.gateway(mode)
+        )

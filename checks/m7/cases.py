@@ -35,17 +35,27 @@ async def session(who="order-user", port=8080):
     traces = []
 
     async def capture(r):
-        if r.request.method == "POST":
+        if (
+            r.request.method == "POST"
+            and json.loads(r.request.content)["method"] == "tools/call"
+        ):
+            if port == 8080:
+                assert r.request.headers.get("mcp-session-id") == session_id()
             traces.append(r.headers.get("X-Mercury-Trace-Id"))
 
     headers = {"Authorization": "Bearer " + who + "-token"} if port == 8080 else {}
     async with httpx.AsyncClient(
-        trust_env=False, headers=headers, event_hooks={"response": [capture]}, timeout=35
+        trust_env=False,
+        headers=headers,
+        event_hooks={"response": [capture]},
+        timeout=35,
     ) as http:
-        async with streamable_http_client(f"http://127.0.0.1:{port}/mcp", http_client=http) as (
+        async with streamable_http_client(
+            f"http://127.0.0.1:{port}/mcp", http_client=http
+        ) as (
             rx,
             tx,
-            _,
+            session_id,
         ):
             async with ClientSession(rx, tx) as sdk:
                 init = await sdk.initialize()
@@ -65,7 +75,9 @@ async def tools(sdk):
 
 
 async def definition(lab, name):
-    r = await lab.http.get(N + "/ai/mcp", params=dict(namespaceId="public", mcpName=name))
+    r = await lab.http.get(
+        N + "/ai/mcp", params=dict(namespaceId="public", mcpName=name)
+    )
     if r.status_code == 404:
         return None
     return r.raise_for_status().json()["data"]
@@ -108,7 +120,9 @@ async def state(lab, name, ports, version="1.0.0", tool=Q):
             i["enabled"] and i["healthy"] and i["weight"] > 0 for i in rows
         ):
             return
-        catalog = [i for i in await lab.catalog() if i["gatewayToolName"] == full(name, tool)]
+        catalog = [
+            i for i in await lab.catalog() if i["gatewayToolName"] == full(name, tool)
+        ]
         if (
             len(catalog) == 1
             and catalog[0]["gatewayRegistered"] == bool(ports)
@@ -146,7 +160,9 @@ async def approve(lab):
     for row in servers:
         if not row.get("department"):
             await lab.admin(
-                "/servers/" + row["name"] + "/owner", "PUT", dict(department="research", owner="fixture")
+                "/servers/" + row["name"] + "/owner",
+                "PUT",
+                dict(department="research", owner="fixture"),
             )
     rows = await lab.admin("/tools")
     for row in rows:
@@ -207,7 +223,9 @@ async def record(lab, name, tool, trace, expected, info, lang="Python", version=
     denied = expected in ("NOT_AUTHORIZED", "TOOL_OFFLINE")
     sent = expected not in ("NOT_AUTHORIZED", "TOOL_OFFLINE", "DOWNSTREAM_ERROR")
     assert [r["stage"] for r in a] == (
-        ["DENIED"] if denied else ["ADMITTED"] + (["DISPATCHED"] if sent else []) + ["COMPLETED"]
+        ["DENIED"]
+        if denied
+        else ["ADMITTED"] + (["DISPATCHED"] if sent else []) + ["COMPLETED"]
     )
     assert all(r["requestId"] == last["requestId"] for r in a)
     assert len(b) == int(sent), (len(b), expected)
@@ -218,17 +236,27 @@ async def record(lab, name, tool, trace, expected, info, lang="Python", version=
             and b[0]["parentRequestId"] == last["requestId"]
         )
         if expected != "RESULT_UNKNOWN":
-            assert b[0]["requestId"] == info["meta"]["requestId"] == last["downstreamRequestId"]
+            assert (
+                b[0]["requestId"]
+                == info["meta"]["requestId"]
+                == last["downstreamRequestId"]
+            )
             assert info["meta"]["parentRequestId"] == last["requestId"]
     assert any(
-        "traceId=" + trace + " " in line and "requestId=" + last["parentRequestId"] + " " in line
+        "traceId=" + trace + " " in line
+        and "requestId=" + last["parentRequestId"] + " " in line
         for line in text(lab.jobs["entrance"][3]).splitlines()
     )
-    assert count == int(expected in ("SUCCESS", "BUSINESS_ERROR", "INTERNAL_ERROR", "RESULT_UNKNOWN"))
+    assert count == int(
+        expected in ("SUCCESS", "BUSINESS_ERROR", "INTERNAL_ERROR", "RESULT_UNKNOWN")
+    )
     lab.event(
         "call",
         sdk=next(
-            (p.stem.removeprefix("mcp-core-") for p in (lab.dir / "lib").glob("mcp-core-*.jar")),
+            (
+                p.stem.removeprefix("mcp-core-")
+                for p in (lab.dir / "lib").glob("mcp-core-*.jar")
+            ),
             "UNKNOWN",
         )
         if lang == "Java"
@@ -238,7 +266,9 @@ async def record(lab, name, tool, trace, expected, info, lang="Python", version=
         executed={"true": True, "false": False}.get(last["executed"], "UNKNOWN"),
         caseId=lab.name + "-" + trace[:8],
         clientLanguage=lang,
-        serverLanguage="Java" if name in (J, R, C) or name.startswith("b-java") else "Python",
+        serverLanguage="Java"
+        if name in (J, R, C) or name.startswith("b-java")
+        else "Python",
         gatewayToolName=full(name, tool),
         expectedServer=name,
         actualServer=b[0]["server"] if b else None,
@@ -268,10 +298,12 @@ async def call(lab, name, expected="SUCCESS", tool=Q, args=None, who="order-user
                 assert item.inputSchema["required"] == ["orderId"] and set(
                     item.outputSchema["required"]
                 ) == {"orderId", "status", "source"}
+        offset = len(traces)
         try:
             r = await sdk.call_tool(key, ORDER if args is None else args)
         except McpError as e:
             assert e.error.code == fail[expected]
+            expected_trace = e.error.data["traceId"]
             info.update(errorCode=e.error.code, actualResult=expected)
         else:
             assert expected not in fail
@@ -281,11 +313,16 @@ async def call(lab, name, expected="SUCCESS", tool=Q, args=None, who="order-user
                 r.isError,
                 r.content[0].text[:100],
             )
-            assert r.meta["traceId"] == traces[-1]
-            info.update(meta=r.meta, isError=r.isError, structuredContent=r.structuredContent)
+            expected_trace = r.meta["traceId"]
+            info.update(
+                meta=r.meta, isError=r.isError, structuredContent=r.structuredContent
+            )
             if r.isError:
                 value = json.loads(r.content[0].text)["code"]
-                assert value == expected and r.structuredContent is None, (value, expected)
+                assert value == expected and r.structuredContent is None, (
+                    value,
+                    expected,
+                )
             else:
                 value = r.structuredContent or r.content[0].text
                 if name in PAIR and tool == Q:
@@ -295,7 +332,8 @@ async def call(lab, name, expected="SUCCESS", tool=Q, args=None, who="order-user
                 if name == POC:
                     assert value["source"] == name
             info["actualResult"] = value
-        trace = traces[-1]
+        (trace,) = traces[offset:]
+        assert expected_trace == trace and trace
     await record(lab, name, tool, trace, expected, info)
     return info
 
@@ -304,7 +342,11 @@ def start(lab, name, port=None, label=None, simulate=False):
     port = port or PORT[name]
     label = label or name
     if name in (J, R, C):
-        mod = {J: "examples/order-mcp-server", R: "research-mcp-server", C: "customer-mcp-server"}[name]
+        mod = {
+            J: "examples/order-mcp-server",
+            R: "research-mcp-server",
+            C: "customer-mcp-server",
+        }[name]
         extra = (
             [
                 "--spring.profiles.active=local-simulation",
@@ -344,11 +386,21 @@ async def team(lab, name):
         (pkg / "OrderTools.java").unlink()
         shutil.copy(HERE / "BatchTools.java", pkg)
         await command(
-            ["pwsh", "-NoProfile", "-Command", "& $env:M7_MVN -B package; exit $LASTEXITCODE"],
+            [
+                "pwsh",
+                "-NoProfile",
+                "-Command",
+                "& $env:M7_MVN -B package; exit $LASTEXITCODE",
+            ],
             cwd,
             cwd / "build.log",
         )
-        args = ["-jar", jar(cwd), "--server.port=18101", "--spring.ai.mcp.server.name=" + new]
+        args = [
+            "-jar",
+            jar(cwd),
+            "--server.port=18101",
+            "--spring.ai.mcp.server.name=" + new,
+        ]
     else:
         args = [shutil.copy(HERE / "batch.py", cwd)]
     lab.spawn(new, port, args, ["MERCURY_GATEWAY_PUBLIC_KEY"], python=not java)
@@ -407,7 +459,8 @@ async def timing(lab, name, fresh=False):
 
     async def catalog():
         return any(
-            i["gatewayToolName"] == full(name) and i["gatewayRegistered"] for i in await lab.catalog()
+            i["gatewayToolName"] == full(name) and i["gatewayRegistered"]
+            for i in await lab.catalog()
         )
 
     async def use():
@@ -486,10 +539,14 @@ async def m1(lab):
         for who, names in (("research", [R]), ("customer", [C]), ("admin", None)):
             async with session(who) as (sdk, _, _):
                 keys = set(await tools(sdk))
-                assert keys == {full(s, k) for s, k in assets if not names or s in names}, keys
+                assert keys == {
+                    full(s, k) for s, k in assets if not names or s in names
+                }, keys
                 lab.event("list", subject=who, tools=sorted(keys))
         await call(lab, R, tool="queryResult", args={"taskId": "B7"}, who="research")
-        await call(lab, C, tool="queryCustomer", args={"customerId": "C7"}, who="customer")
+        await call(
+            lab, C, tool="queryCustomer", args={"customerId": "C7"}, who="customer"
+        )
 
     await original()
     start(lab, POC)
@@ -522,7 +579,9 @@ async def m1(lab):
                 and b[0]["requestId"] == r["downstreamRequestId"]
                 and b[0]["dispatched"].lower() == "true"
             )
-            assert r["outcome"] == "SUCCESS" and b[0]["parentRequestId"] == r["requestId"]
+            assert (
+                r["outcome"] == "SUCCESS" and b[0]["parentRequestId"] == r["requestId"]
+            )
             lab.event(
                 "M1-live",
                 run=i,
@@ -569,8 +628,16 @@ async def cross(lab):
             if path.startswith("BOOT-INF/lib/") and path.endswith(".jar"):
                 (cp / Path(path).name).write_bytes(z.read(path))
     out = lab.dir / "cross.log"
-    await command([JAVA, "-cp", str(cp / "*"), HERE / "Cross.java", *map(full, PAIR)], lab.dir, out)
-    results = [json.loads(line[6:]) for line in text(out).splitlines() if line.startswith("CROSS ")]
+    await command(
+        [JAVA, "-cp", str(cp / "*"), HERE / "Cross.java", *map(full, PAIR)],
+        lab.dir,
+        out,
+    )
+    results = [
+        json.loads(line[6:])
+        for line in text(out).splitlines()
+        if line.startswith("CROSS ")
+    ]
     assert len(results) == 2
     for s, info in zip(PAIR, results):
         assert info.pop("name") == full(s) and info["isError"] is False
@@ -593,15 +660,25 @@ async def m2(lab):
     audit = [
         dict(re.findall(r"(\w+)=([^\s]+)", line))
         for line in text(lab.jobs["gateway"][3]).splitlines()
-        if "mcp audit " in line and ("stage=DENIED" in line or "stage=COMPLETED" in line)
+        if "mcp audit " in line
+        and ("stage=DENIED" in line or "stage=COMPLETED" in line)
     ]
     assert [r["outcome"] for r in audit] == ["TOOL_OFFLINE", "SUCCESS"]
     for i, r in enumerate(audit):
         a, b = logs(lab, r["traceId"])
         assert len(b) == i and int(r["policyVersion"]) == i + 2
         if i:
-            assert b[0]["dispatched"] == "true" and b[0]["requestId"] == r["downstreamRequestId"]
-        lab.event("M2Live", trace=r["traceId"], version=i + 2, count=len(b), outcome=r["outcome"])
+            assert (
+                b[0]["dispatched"] == "true"
+                and b[0]["requestId"] == r["downstreamRequestId"]
+            )
+        lab.event(
+            "M2Live",
+            trace=r["traceId"],
+            version=i + 2,
+            count=len(b),
+            outcome=r["outcome"],
+        )
 
 
 async def technical(lab, s):

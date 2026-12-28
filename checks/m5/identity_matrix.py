@@ -45,11 +45,15 @@ async def session(token=None, port=8080):
         method = response.request.method
         wire.append(
             (
-                json.loads(response.request.content)["method"] if method == "POST" else method,
+                json.loads(response.request.content)["method"]
+                if method == "POST"
+                else method,
                 response.status_code,
             )
         )
-        if method == "POST":
+        if wire[-1][0] == "tools/call":
+            if port == 8080:
+                assert response.request.headers.get("mcp-session-id") == session_id()
             traces.append(response.headers.get("X-Mercury-Trace-Id"))
 
     async with httpx.AsyncClient(
@@ -58,7 +62,9 @@ async def session(token=None, port=8080):
         timeout=30,
         event_hooks={"response": [capture]},
     ) as http:
-        async with streamable_http_client(f"http://127.0.0.1:{port}/mcp", http_client=http) as (
+        async with streamable_http_client(
+            f"http://127.0.0.1:{port}/mcp", http_client=http
+        ) as (
             rx,
             tx,
             session_id,
@@ -104,7 +110,11 @@ async def listed(sdk):
             if tool.name in TOOLS:
                 assert tool.inputSchema["required"] == ["orderId"]
                 assert tool.outputSchema["type"] == "object"
-                assert set(tool.outputSchema["required"]) == {"orderId", "status", "source"}
+                assert set(tool.outputSchema["required"]) == {
+                    "orderId",
+                    "status",
+                    "source",
+                }
         if not page.nextCursor:
             return names
         assert page.nextCursor not in cursors
@@ -120,17 +130,31 @@ async def wait_list(sdk, expected):
     raise AssertionError("Directory did not converge")
 
 
+def only_trace(traces, offset):
+    (trace,) = traces[offset:]
+    assert trace
+    return trace
+
+
 async def denied(sdk, name, traces, code, evidence):
     try:
+        offset = len(traces)
         await sdk.call_tool(
-            name, ORDER, meta={"applicationId": "order-demo", "mercury/identity": CANARY}
+            name,
+            ORDER,
+            meta={"applicationId": "order-demo", "mercury/identity": CANARY},
         )
     except McpError as error:
-        assert error.error.code == code and error.error.data["traceId"] == traces[-1]
+        assert error.error.code == code and error.error.data["traceId"] == only_trace(
+            traces, offset
+        )
         assert set(error.error.data) == {"traceId", "requestId"}
-        assert error.error.message == {-32001: "Tool access denied", -32002: "Tool is offline"}[code]
+        assert (
+            error.error.message
+            == {-32001: "Tool access denied", -32002: "Tool is offline"}[code]
+        )
         reason = {-32001: "NOT_AUTHORIZED", -32002: "TOOL_OFFLINE"}[code]
-        evidence.append((traces[-1], name, reason, False))
+        evidence.append((only_trace(traces, offset), name, reason, False))
         return
     raise AssertionError("Gateway granted a forbidden call")
 
@@ -159,7 +183,12 @@ def check_error(result, code):
     assert "mercury/executed" not in error
     if MODE == "fixture":
         OBS.append(
-            dict(event="direct", requestId=result.meta["requestId"], code=code, meta=sorted(result.meta))
+            dict(
+                event="direct",
+                requestId=result.meta["requestId"],
+                code=code,
+                meta=sorted(result.meta),
+            )
         )
     if code == "UNAUTHENTICATED":
         assert set(result.meta) == {"requestId", "traceId"}
@@ -187,7 +216,9 @@ def signed(key, name, **changes):
         requestId=str(uuid4()),
     )
     claims.update(changes)
-    return jwt.encode(claims, key, algorithm="RS256", headers={"typ": "mercury-call+jwt"})
+    return jwt.encode(
+        claims, key, algorithm="RS256", headers={"typ": "mercury-call+jwt"}
+    )
 
 
 async def direct(name, port, key):
@@ -199,7 +230,9 @@ async def direct(name, port, key):
             {"serviceId": "mercury-gateway", "applicationId": "order-demo"},
             {"mercury/identity": CANARY},
         ):
-            check_error(await sdk.call_tool("queryOrder", ORDER, meta=meta), "UNAUTHENTICATED")
+            check_error(
+                await sdk.call_tool("queryOrder", ORDER, meta=meta), "UNAUTHENTICATED"
+            )
         for changes in (
             dict(iat=now - 60, exp=now - 30),
             dict(iat=now + 60, exp=now + 90),
@@ -217,7 +250,11 @@ async def direct(name, port, key):
             result = await sdk.call_tool(
                 "queryOrder",
                 ORDER,
-                meta={"mercury/identity": signed(key, name, traceId=trace, requestId=parent, **changes)},
+                meta={
+                    "mercury/identity": signed(
+                        key, name, traceId=trace, requestId=parent, **changes
+                    )
+                },
             )
             check_error(result, "UNAUTHENTICATED")
             assert result.meta["traceId"] not in (trace, parent)
@@ -226,7 +263,9 @@ async def direct(name, port, key):
         signature = ("A" if signature[0] != "A" else "B") + signature[1:]
         tampered = ".".join((head, payload, signature))
         check_error(
-            await sdk.call_tool("queryOrder", ORDER, meta={"mercury/identity": tampered}),
+            await sdk.call_tool(
+                "queryOrder", ORDER, meta={"mercury/identity": tampered}
+            ),
             "UNAUTHENTICATED",
         )
         trace, parent = str(uuid4()), str(uuid4())
@@ -244,7 +283,12 @@ async def direct(name, port, key):
         assert not raw.isError and raw.meta["parentRequestId"]
         check_internal(raw, True, trace, parent)
         OBS.append(
-            dict(event="direct", requestId=raw.meta["requestId"], code="SUCCESS", meta=sorted(raw.meta))
+            dict(
+                event="direct",
+                requestId=raw.meta["requestId"],
+                code="SUCCESS",
+                meta=sorted(raw.meta),
+            )
         )
         assert json.loads(raw.content[0].text) == raw.structuredContent
         failures = []
@@ -278,7 +322,11 @@ async def direct(name, port, key):
             app_error = await sdk.call_tool(
                 "queryOrder",
                 args,
-                meta={"mercury/identity": signed(key, name, traceId=trace, requestId=parent)},
+                meta={
+                    "mercury/identity": signed(
+                        key, name, traceId=trace, requestId=parent
+                    )
+                },
             )
             check_error(app_error, code)
             check_internal(app_error, False, trace, parent)
@@ -311,7 +359,11 @@ async def matrix(baselines, update):
             assert sid
             await wait_list(sdk, TOOLS)
             await probe(http, sid, CANARY, 401)
-            for token in ("order-peer-token", "order-other-token", "order-app-token"):  # ID-11,12
+            for token in (
+                "order-peer-token",
+                "order-other-token",
+                "order-app-token",
+            ):  # ID-11,12
                 await probe(http, sid, token, 404)
             for name, port in SERVICES.items():
                 tool = name + "_tools_queryOrder"
@@ -324,7 +376,10 @@ async def matrix(baselines, update):
                     ({"orderId": 42}, "INVALID_ARGUMENT"),
                     ({**ORDER, "applicationId": "order-demo"}, "INVALID_ARGUMENT"),
                 ):
-                    result = await sdk.call_tool(tool, args, meta={"mercury/identity": CANARY})
+                    offset = len(traces)
+                    result = await sdk.call_tool(
+                        tool, args, meta={"mercury/identity": CANARY}
+                    )
                     if code == "SUCCESS":
                         assert not result.isError and result.structuredContent == raw
                         assert raw == {**ORDER, "source": name, "status": "SHIPPED"}
@@ -339,14 +394,20 @@ async def matrix(baselines, update):
                             == json.loads(result.content[0].text)["code"]
                         )
                         assert set(baseline.meta) == INTERNAL
-                        assert baseline.structuredContent == result.structuredContent is None
-                    check_public(result, traces[-1])
+                        assert (
+                            baseline.structuredContent
+                            == result.structuredContent
+                            is None
+                        )
+                    check_public(result, only_trace(traces, offset))
                     meta = result.meta
                     assert set(meta) == {"traceId", "requestId", "parentRequestId"}
-                    assert meta["traceId"] == traces[-1] != CANARY
-                    assert len(set(meta.values())) == 3 and seen.isdisjoint(meta.values())
+                    assert meta["traceId"] == only_trace(traces, offset) != CANARY
+                    assert len(set(meta.values())) == 3 and seen.isdisjoint(
+                        meta.values()
+                    )
                     seen.update(meta.values())
-                    evidence.append((traces[-1], tool, code, True))
+                    evidence.append((only_trace(traces, offset), tool, code, True))
             # ID-10, then grant again and unpublish on the SAME session.
             for state, code in (("revoked", -32001), ("offline", -32002)):
                 await update(state)
@@ -373,14 +434,18 @@ async def matrix(baselines, update):
                 if expected == "DENIED":
                     await denied(sdk, tool, traces, -32001, evidence)
                     continue
-                result = await sdk.call_tool(tool, ORDER, meta={"applicationId": "order-demo"})
+                offset = len(traces)
+                result = await sdk.call_tool(
+                    tool, ORDER, meta={"applicationId": "order-demo"}
+                )
                 if expected == "SUCCESS":
                     assert (
                         not result.isError
-                        and result.structuredContent["source"] == tool.split("_tools_")[0]
+                        and result.structuredContent["source"]
+                        == tool.split("_tools_")[0]
                     )
                 else:
                     check_error(result, expected)
-                check_public(result, traces[-1])
-                evidence.append((traces[-1], tool, expected, True))
+                check_public(result, only_trace(traces, offset))
+                evidence.append((only_trace(traces, offset), tool, expected, True))
     return results, evidence

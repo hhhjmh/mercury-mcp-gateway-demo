@@ -40,7 +40,7 @@ try {
         if ($Outage) { $env:MERCURY_M4_OUTAGE = 'isolated' }
     }
     Invoke-M4Python $installed @('-I','-m','pytest','-s','-ra','-c',"$starter/pyproject.toml",
-        "--basetemp=$run/pytest","$starter/tests","$poc/tests")
+        "--junitxml=$run/results.xml","--basetemp=$run/pytest","$starter/tests","$poc/tests")
 } finally {
     $env:MERCURY_M4_LIVE = $oldLive
     $env:MERCURY_M4_OUTAGE = $oldOutage

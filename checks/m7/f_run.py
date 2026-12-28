@@ -5,7 +5,7 @@ import sys
 import time
 import hashlib
 from pathlib import Path
-from e_run import ELab, isolate
+from e_run import ELab
 from host import J, P, jar, until, elapsed, listeners
 from cases import start, state, members, approve, publish, full, PAIR
 from launch import ON, local
@@ -53,7 +53,6 @@ async def setup(lab, servers=(P, J), items=None, refresh=100):
 
 
 async def execute(lab):
-    await isolate(lab)
     await lab.nacos()
     if lab.name.endswith("route"):
         from f_route import test

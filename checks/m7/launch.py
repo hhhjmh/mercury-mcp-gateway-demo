@@ -15,7 +15,12 @@ from host import BIN, POC, ROOT, C, Lab, R, command, elapsed, environment, text
 def policy(version, items):
     doc = dict(schemaVersion=2, version=version, assets=[], grants=[])
     for (name, tool), (published, exposure, grant) in items.items():
-        asset = dict(environment="local", namespace="public", serverId=name, originalToolName=tool)
+        asset = dict(
+            environment="local",
+            namespace="public",
+            serverId=name,
+            originalToolName=tool,
+        )
         doc["assets"].append(dict(asset=asset, published=published, exposure=exposure))
         if grant:
             rules = [("mercury-demo", "ROLE", "mcp-admin")]
@@ -25,7 +30,13 @@ def policy(version, items):
                 rules.append(("order-demo", "DEPARTMENT", "orders"))
             for app, kind, subject in rules:
                 doc["grants"].append(
-                    dict(asset=asset, application=app, subjectType=kind, subjectId=subject, enabled=True)
+                    dict(
+                        asset=asset,
+                        application=app,
+                        subjectType=kind,
+                        subjectId=subject,
+                        enabled=True,
+                    )
                 )
     return doc
 
@@ -45,7 +56,9 @@ async def script(lab, n, flag="-Live", run=1):
     log = lab.dir / f"m{n}-{run}.log"
     env = environment()
     env["USERPROFILE"] = str(lab.dir) if n == 4 else env["USERPROFILE"]
-    env.update({k: lab.keys[k] for k in ("MERCURY_CATALOG_KEY", "MERCURY_GATEWAY_PUBLIC_KEY")})
+    env.update(
+        {k: lab.keys[k] for k in ("MERCURY_CATALOG_KEY", "MERCURY_GATEWAY_PUBLIC_KEY")}
+    )
     if flag == "-M2Live":
         env.update(MERCURY_ADMIN_TOKEN=lab.keys["MERCURY_ADMIN_TOKEN"])
     env.update(
@@ -71,15 +84,26 @@ async def script(lab, n, flag="-Live", run=1):
             stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
-        lab.event("script-start", script=n, flag=flag, pid=proc.pid, run=run, cwd=ROOT.name)
+        lab.event(
+            "script-start", script=n, flag=flag, pid=proc.pid, run=run, cwd=ROOT.name
+        )
         while proc.poll() is None:
             if elapsed(t) > 900000:
                 lab.event("timeout", script=n, pid=proc.pid, marks=marks)
-                raise TimeoutError("Script still active. Preserve JVM for diagnosis: " + str(proc.pid))
+                raise TimeoutError(
+                    "Script still active. Preserve JVM for diagnosis: " + str(proc.pid)
+                )
             lines = text(log)
-            for key in ("initialize ", "M1_CHECKS PASS", "M2_LIVE_CHECKS PASS", "M3_LIVE PASS"):
+            for key in (
+                "initialize ",
+                "M1_CHECKS PASS",
+                "M2_LIVE_CHECKS PASS",
+                "M3_LIVE PASS",
+            ):
                 if (
-                    re.search(r"(?m)^initialize [0-9]", lines) if key == "initialize " else key in lines
+                    re.search(r"(?m)^initialize [0-9]", lines)
+                    if key == "initialize "
+                    else key in lines
                 ) and key not in marks:
                     marks[key] = elapsed(t)
             if "M7: stop only" in lines and not stopped:
@@ -92,7 +116,10 @@ async def script(lab, n, flag="-Live", run=1):
                 for p in proc.children(recursive=True):
                     if p not in known:
                         cmd = p.cmdline()
-                        check = next((v.split(".")[-1] for v in cmd if v.endswith("Checks")), p.name())
+                        check = next(
+                            (v.split(".")[-1] for v in cmd if v.endswith("Checks")),
+                            p.name(),
+                        )
                         known[p] = check
                         if check == "M1Checks":
                             marks["M1start"] = elapsed(t)
@@ -155,13 +182,53 @@ async def script(lab, n, flag="-Live", run=1):
         )
         assert proc.returncode == 0 and not active, log.name
         if n == 1 and flag == "-Live":
-            assert all(k in marks for k in ("M1start", "M1_CHECKS PASS", "initialize ", "M1exit"))
+            assert all(
+                k in marks
+                for k in ("M1start", "M1_CHECKS PASS", "initialize ", "M1exit")
+            )
             assert "M1Checks exit=0 " in lines
         if n == 4:
-            passed, skipped = (21, 0) if "Outage" in flag else (20, 1)
-            assert str(passed) + " passed" in lines and (
-                ("1 skipped" in lines) if skipped else " skipped" not in lines
+            from xml.etree import ElementTree
+
+            (folder,) = re.findall(r"M4 isolated build and logs: (.+)", lines)
+            tests = ElementTree.parse(Path(folder.strip()) / "results.xml").findall(
+                ".//testcase"
             )
+            names = [t.attrib["name"] for t in tests]
+            required = {
+                name
+                for root in (
+                    "mercury-mcp-server-python-starter",
+                    "python-mcp-server-poc",
+                )
+                for path in (ROOT / root / "tests").glob("test_*.py")
+                for name in re.findall(
+                    r"^(?:async )?def (test_\w+)\(", path.read_text("utf8"), re.M
+                )
+            }
+            assert required and required <= {k.split("[")[0] for k in names}
+            assert (
+                sum(
+                    n.startswith("test_m3_p1_01_gateway_preserves_failure[")
+                    for n in names
+                )
+                == 2
+            )
+            assert not any(
+                t.find("error") is not None or t.find("failure") is not None
+                for t in tests
+            )
+            skips = {
+                t.attrib["name"]: t.find("skipped").attrib["message"]
+                for t in tests
+                if t.find("skipped") is not None
+            }
+            assert skips == (
+                {}
+                if "Outage" in flag
+                else {"test_outage_and_recovery": "separate controlled M7 outage"}
+            )
+            lab.event("pytestCases", names=names, skipped=skips)
         if "Outage" in flag:
             assert stopped and restarted
 
@@ -190,4 +257,6 @@ if __name__ == "__main__":
         raise RuntimeError("Assertions required")
     sys.modules["launch"] = sys.modules[__name__]
     for name in sys.argv[3:]:
-        asyncio.run(execute(name, Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()))
+        asyncio.run(
+            execute(name, Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+        )

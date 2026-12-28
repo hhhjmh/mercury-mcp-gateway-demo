@@ -7,48 +7,10 @@ import time
 from pathlib import Path
 from zipfile import ZipFile
 from importlib.metadata import version
-import psutil
-from host import Lab, BIN, command, elapsed, jar, listeners
-
-HERE = Path(__file__).parent.resolve()
-
-
-async def isolate(lab):
-    spi = lab.dir / "local-spi"
-    spi.mkdir()
-    with ZipFile(lab.release / "target/nacos-server.jar") as z:
-        for n in z.namelist():
-            if n.startswith("BOOT-INF/lib/grpc-") and n.endswith(".jar"):
-                (spi / Path(n).name).write_bytes(z.read(n))
-    await command(
-        [BIN / "javac.exe", "-cp", "*", "-d", ".", HERE / "LoopbackProvider.java"],
-        spi,
-        spi / "compile.log",
-    )
-    services = spi / "META-INF/services"
-    services.mkdir(parents=True)
-    (services / "io.grpc.ServerProvider").write_text("LoopbackProvider\n", "ascii")
-    for f in spi.glob("*.jar"):
-        f.unlink()
+from host import Lab, elapsed, jar, listeners
 
 
 class ELab(Lab):
-    def spawn(self, label, port, args, *other, **kwargs):
-        if label == "nacos":
-            args = [f"-Dloader.path={(self.dir / 'local-spi').as_posix()}/", *args]
-        return super().spawn(label, port, args, *other, **kwargs)
-
-    async def nacos(self):
-        await super().nacos()
-        pid = self.jobs["nacos"][0].pid
-        bound = {
-            c.laddr.port: c.laddr.ip
-            for c in psutil.net_connections("tcp")
-            if c.pid == pid and c.status == "LISTEN"
-        }
-        self.event("isolation", bound=bound)
-        assert bound.get(7848) == "127.0.0.1" and set(bound.values()) == {"127.0.0.1"}
-
     def event(self, kind, **fields):
         self.history.append({"event": kind, **fields})
         super().event(kind, **fields)
@@ -83,7 +45,6 @@ async def run(base, release, name, product, driver):
         },
     )
     try:
-        await isolate(lab)
         if name == "m5":
             from accept import original
 

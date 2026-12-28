@@ -83,7 +83,12 @@ def child(work, label, port, command, env):
     clean["USERPROFILE"] = str(work)
     with (work / f"{label}.log").open("wb") as log:
         proc = subprocess.Popen(
-            command, cwd=work, env=clean, stdout=log, stderr=subprocess.STDOUT, creationflags=HIDDEN
+            command,
+            cwd=work,
+            env=clean,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            creationflags=HIDDEN,
         )
         try:
             end = time.monotonic() + 90
@@ -91,7 +96,13 @@ def child(work, label, port, command, env):
                 time.sleep(0.25)
             assert proc.poll() is None and occupied(port), f"{label} unavailable"
             im.OBS.append(
-                dict(event="listen", label=label, pid=proc.pid, port=port, observed=time.time())
+                dict(
+                    event="listen",
+                    label=label,
+                    pid=proc.pid,
+                    port=port,
+                    observed=time.time(),
+                )
             )
             yield proc
         finally:
@@ -114,15 +125,27 @@ def child(work, label, port, command, env):
                         if helper.returncode:
                             # JMX can lose the shutdown reply when the child has already exited.
                             assert (
-                                b"java.rmi.UnmarshalException" in helper.stderr and proc.wait(8) == 0
+                                b"java.rmi.UnmarshalException" in helper.stderr
+                                and proc.wait(8) == 0
                             ), label
                             im.OBS.append(
-                                dict(event="jmx-close-race", label=label, exit=proc.returncode)
+                                dict(
+                                    event="jmx-close-race",
+                                    label=label,
+                                    exit=proc.returncode,
+                                )
                             )
                     else:
                         stop.touch()
                     assert proc.wait(65) == 0, f"{label} did not stop cleanly"
-                    im.OBS.append(dict(event="exit", label=label, pid=proc.pid, code=proc.returncode))
+                    im.OBS.append(
+                        dict(
+                            event="exit",
+                            label=label,
+                            pid=proc.pid,
+                            code=proc.returncode,
+                        )
+                    )
                 finally:
                     if proc.poll() is None:
                         proc.kill()
@@ -147,7 +170,10 @@ def policy(version, state):
             entry["published"] = False
     for name in ("perform", "rejectCaller"):
         asset = dict(
-            environment="local", namespace="public", serverId="mercury-m5-probe", originalToolName=name
+            environment="local",
+            namespace="public",
+            serverId="mercury-m5-probe",
+            originalToolName=name,
         )
         doc["assets"].append(dict(asset=asset, published=True, exposure=True))
         if state == "block-probe":
@@ -170,7 +196,10 @@ async def faults(evidence, work, update):
         entered, release = work / "entered", work / "release"
         entered.unlink(missing_ok=True)
         release.unlink(missing_ok=True)
-        pending = asyncio.create_task(sdk.call_tool(PROBE, {"action": "inflight", "marker": CANARY}))
+        offset = len(traces)
+        pending = asyncio.create_task(
+            sdk.call_tool(PROBE, {"action": "inflight", "marker": CANARY})
+        )
         try:
             for _ in range(200):
                 if entered.exists() and entered.stat().st_size:
@@ -184,9 +213,14 @@ async def faults(evidence, work, update):
             release.touch()
             completed = await pending
         assert completed.meta["traceId"] == trace and not completed.isError
+        assert sorted(traces[offset:]) == sorted([trace, evidence[-1][0]])
         check_public(completed, trace)
         evidence.append((trace, PROBE, "SUCCESS", True))
-        im.OBS.append(dict(event="inflight", mode=im.MODE, traceId=trace, nextTrace=evidence[-2][0]))
+        im.OBS.append(
+            dict(
+                event="inflight", mode=im.MODE, traceId=trace, nextTrace=evidence[-2][0]
+            )
+        )
         await update("active")
         await wait_list(sdk, {PROBE, REJECT})
         for action, expected in (
@@ -196,20 +230,24 @@ async def faults(evidence, work, update):
             ("serialize", "INTERNAL_ERROR"),
             ("timeout", "TIMEOUT"),
         ):
+            offset = len(traces)
             result = await sdk.call_tool(PROBE, {"action": action, "marker": CANARY})
             if expected == "SUCCESS":
                 assert not result.isError and result.content[0].text == CANARY
             else:
                 check_error(result, expected)
-            assert traces[-1] == result.meta["traceId"]
+            assert im.only_trace(traces, offset) == result.meta["traceId"]
             if expected == "TIMEOUT":
                 assert set(result.meta) == {"traceId", "requestId"}
             else:
-                check_public(result, traces[-1])
-            evidence.append((traces[-1], PROBE, expected, True))
+                check_public(result, im.only_trace(traces, offset))
+            evidence.append((im.only_trace(traces, offset), PROBE, expected, True))
+        offset = len(traces)
         rejected = await sdk.call_tool(REJECT, {"marker": CANARY})
         check_error(rejected, "UNAUTHENTICATED")
-        evidence.append((traces[-1], REJECT, "UNAUTHENTICATED", True))
+        evidence.append(
+            (im.only_trace(traces, offset), REJECT, "UNAUTHENTICATED", True)
+        )
     async with session("order-user-token") as (sdk, _, traces):
         await denied(sdk, PROBE, traces, -32001, evidence)
 
@@ -241,7 +279,11 @@ def verify_logs(work, evidence, private):
         assert record["result"] == ("OK" if row["code"] == "SUCCESS" else row["code"])
         count = int(record["dispatched"].lower() == "true")
         assert count == int(row["code"] == "SUCCESS")
-        row.update(server=record["server"], downstreamExecutionCount=count, phase=record["phase"])
+        row.update(
+            server=record["server"],
+            downstreamExecutionCount=count,
+            phase=record["phase"],
+        )
     for mode, events in evidence.items():
         for trace, name, expected, dispatched in events:
             lines = [
@@ -250,13 +292,19 @@ def verify_logs(work, evidence, private):
                 if "mcp audit " in line and f"traceId={trace} " in line
             ]
             stages = [row["stage"] for row in lines]
-            assert stages == (["ADMITTED", "DISPATCHED", "COMPLETED"] if dispatched else ["DENIED"])
+            assert stages == (
+                ["ADMITTED", "DISPATCHED", "COMPLETED"] if dispatched else ["DENIED"]
+            )
             final = lines[-1]
             assert final["dispatched"] == str(dispatched).lower()
-            assert len({row["policyVersion"] for row in lines}) == 1 and int(final["policyVersion"]) > 0
+            assert (
+                len({row["policyVersion"] for row in lines}) == 1
+                and int(final["policyVersion"]) > 0
+            )
             assert len({row["requestId"] for row in lines}) == 1
             assert any(
-                f"requestId={final['parentRequestId']}" in line and f"traceId={trace}" in line
+                f"requestId={final['parentRequestId']}" in line
+                and f"traceId={trace}" in line
                 for line in app["entrance.log"]
             )
             assert final["server"] + "_tools_" + final["tool"] == name
@@ -267,9 +315,14 @@ def verify_logs(work, evidence, private):
                 for f in ("python.log", "java.log", "probe.log")
                 for line in app[f]
                 if "mcp requestId=" in line
-                and (f"traceId={trace} " in line or f"requestId={final['downstreamRequestId']} " in line)
+                and (
+                    f"traceId={trace} " in line
+                    or f"requestId={final['downstreamRequestId']} " in line
+                )
             ]
-            (client,) = [r for r in im.OBS if r["event"] == "session" and trace in r["traces"]]
+            (client,) = [
+                r for r in im.OBS if r["event"] == "session" and trace in r["traces"]
+            ]
             im.OBS.append(
                 dict(
                     event="verified",
@@ -285,7 +338,9 @@ def verify_logs(work, evidence, private):
                     parentRequestId=final["parentRequestId"],
                     downstream=final["downstreamRequestId"],
                     dispatched=dispatched,
-                    executed={"true": True, "false": False}.get(final["executed"], "UNKNOWN"),
+                    executed={"true": True, "false": False}.get(
+                        final["executed"], "UNKNOWN"
+                    ),
                     downstreamExecutionCount=count
                     if name == PROBE
                     else sum(r["dispatched"].lower() == "true" for r in rows),
@@ -304,7 +359,10 @@ def verify_logs(work, evidence, private):
             assert row["requestId"] == final["downstreamRequestId"]
             assert row["server"] == final["server"] and row["tool"] == final["tool"]
             if expected != "UNAUTHENTICATED":
-                assert row["traceId"] == trace and row["parentRequestId"] == final["requestId"]
+                assert (
+                    row["traceId"] == trace
+                    and row["parentRequestId"] == final["requestId"]
+                )
                 assert row["policyVersion"] == final["policyVersion"]
             assert row["result"] == ("OK" if expected == "SUCCESS" else expected)
             executed = expected in ("SUCCESS", "BUSINESS_ERROR", "INTERNAL_ERROR")
@@ -355,7 +413,8 @@ async def run():
         )
         pub.write_bytes(
             key.public_key().public_bytes(
-                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+                serialization.Encoding.PEM,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
             )
         )
         del key
@@ -363,7 +422,8 @@ async def run():
         testpub = Path(secure) / "fixture.pem"
         testpub.write_bytes(
             fixture.public_key().public_bytes(
-                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+                serialization.Encoding.PEM,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
             )
         )
         fixture_env = dict(MERCURY_GATEWAY_PUBLIC_KEY=str(testpub))
@@ -386,7 +446,14 @@ async def run():
                     work,
                     "direct-python",
                     18088,
-                    [sys.executable, "-I", "-m", "order_server", "--no-nacos", "--stop-file"],
+                    [
+                        sys.executable,
+                        "-I",
+                        "-m",
+                        "order_server",
+                        "--no-nacos",
+                        "--stop-file",
+                    ],
                     fixture_env,
                 )
             )
@@ -394,7 +461,9 @@ async def run():
                 baselines[name] = await im.direct(name, port, fixture)
         del fixture
         server_env = dict(MERCURY_GATEWAY_PUBLIC_KEY=str(pub))
-        stack.enter_context(child(work, "java", 18086, jar("examples/order-mcp-server"), server_env))
+        stack.enter_context(
+            child(work, "java", 18086, jar("examples/order-mcp-server"), server_env)
+        )
         stack.enter_context(
             child(
                 work,
@@ -405,9 +474,17 @@ async def run():
             )
         )
         stack.enter_context(
-            child(work, "probe", 18089, [sys.executable, "-I", HERE / "probe_server.py"], server_env)
+            child(
+                work,
+                "probe",
+                18089,
+                [sys.executable, "-I", HERE / "probe_server.py"],
+                server_env,
+            )
         )
-        stack.enter_context(child(work, "entrance", 8080, jar("entrance-gateway"), common))
+        stack.enter_context(
+            child(work, "entrance", 8080, jar("entrance-gateway"), common)
+        )
         local = work / "permissions.yml"
         for mode in ("ADMIN", "XINGYUN"):
             with ExitStack() as services:
@@ -453,14 +530,25 @@ async def run():
                         root = ADMIN.removesuffix("/policy")
                         if version == 1:
                             (await http.post(root + "/sync")).raise_for_status()
-                            for server in (await http.get(root + "/servers")).raise_for_status().json():
+                            for server in (
+                                (await http.get(root + "/servers"))
+                                .raise_for_status()
+                                .json()
+                            ):
                                 (
                                     await http.put(
                                         root + "/servers/" + server["name"] + "/owner",
-                                        json={"department": "research", "owner": "fixture"},
+                                        json={
+                                            "department": "research",
+                                            "owner": "fixture",
+                                        },
                                     )
                                 ).raise_for_status()
-                            for tool in (await http.get(root + "/tools")).raise_for_status().json():
+                            for tool in (
+                                (await http.get(root + "/tools"))
+                                .raise_for_status()
+                                .json()
+                            ):
                                 asset = tool["asset"]
                                 (
                                     await http.post(
@@ -474,35 +562,47 @@ async def run():
                                     )
                                 ).raise_for_status()
                         revision = (
-                            (await http.get(ADMIN + "/draft")).raise_for_status().json()["revision"]
+                            (await http.get(ADMIN + "/draft"))
+                            .raise_for_status()
+                            .json()["revision"]
                         )
                         draft = (
                             (
                                 await http.put(
-                                    ADMIN + "/draft", params={"expectedRevision": revision}, json=doc
+                                    ADMIN + "/draft",
+                                    params={"expectedRevision": revision},
+                                    json=doc,
                                 )
                             )
                             .raise_for_status()
                             .json()
                         )
                         q = {"draftRevision": draft["revision"]}
-                        (await http.post(ADMIN + "/submit", params=q)).raise_for_status()
+                        (
+                            await http.post(ADMIN + "/submit", params=q)
+                        ).raise_for_status()
                         (
                             await http.post(
-                                ADMIN + "/review", params=q, json={"approved": True, "note": "fixture"}
+                                ADMIN + "/review",
+                                params=q,
+                                json={"approved": True, "note": "fixture"},
                             )
                         ).raise_for_status()
                         result = (
                             (
                                 await http.post(
-                                    ADMIN + "/publish", params={"draftRevision": draft["revision"]}
+                                    ADMIN + "/publish",
+                                    params={"draftRevision": draft["revision"]},
                                 )
                             )
                             .raise_for_status()
                             .json()
                         )
                         assert result["version"] == version
-                        assert result["assets"] == doc["assets"] and result["grants"] == doc["grants"]
+                        assert (
+                            result["assets"] == doc["assets"]
+                            and result["grants"] == doc["grants"]
+                        )
 
                 if mode == "XINGYUN":
                     await update("active")
@@ -540,10 +640,20 @@ async def run():
                         await denied(sdk, sorted(TOOLS)[0], traces, -32001, events)
                         start_admin("admin-recovered")
                         await wait_list(sdk, TOOLS)
-                        result = await sdk.call_tool(sorted(TOOLS)[0], {"orderId": "DEMO-1"})
-                        check_public(result, traces[-1])
+                        offset = len(traces)
+                        result = await sdk.call_tool(
+                            sorted(TOOLS)[0], {"orderId": "DEMO-1"}
+                        )
+                        check_public(result, im.only_trace(traces, offset))
                         assert not result.isError
-                        events.append((traces[-1], sorted(TOOLS)[0], "SUCCESS", True))
+                        events.append(
+                            (
+                                im.only_trace(traces, offset),
+                                sorted(TOOLS)[0],
+                                "SUCCESS",
+                                True,
+                            )
+                        )
                         await update("revoked")
                         await wait_list(sdk, set())
                         await denied(sdk, sorted(TOOLS)[0], traces, -32001, events)
@@ -553,13 +663,24 @@ async def run():
     for row in [r for r in im.OBS if r["event"] == "inflight"]:
         audit = [
             fields(line)
-            for line in (work / (row["mode"] + ".log")).read_text("utf8", errors="replace").splitlines()
-            if "mcp audit " in line and fields(line)["traceId"] in (row["traceId"], row["nextTrace"])
+            for line in (work / (row["mode"] + ".log"))
+            .read_text("utf8", errors="replace")
+            .splitlines()
+            if "mcp audit " in line
+            and fields(line)["traceId"] in (row["traceId"], row["nextTrace"])
         ]
-        assert [r["stage"] for r in audit] == ["ADMITTED", "DISPATCHED", "DENIED", "COMPLETED"]
+        assert [r["stage"] for r in audit] == [
+            "ADMITTED",
+            "DISPATCHED",
+            "DENIED",
+            "COMPLETED",
+        ]
         assert audit[0]["policyVersion"] == audit[3]["policyVersion"]
         assert int(audit[2]["policyVersion"]) > int(audit[0]["policyVersion"])
-        row.update(order=[r["stage"] for r in audit], versions=[int(r["policyVersion"]) for r in audit])
+        row.update(
+            order=[r["stage"] for r in audit],
+            versions=[int(r["policyVersion"]) for r in audit],
+        )
     (work / "observations.json").write_text(json.dumps(im.OBS), encoding="utf8")
     (work / "evidence.json").write_text(json.dumps(evidence, indent=2), encoding="utf8")
 
