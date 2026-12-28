@@ -27,7 +27,18 @@ async def publish(lab, count, allow):
     data = doc(lab, rules)
     raw = compact(data)
     if count > 1000:
-        raw = raw.ljust(LIMIT)
+        # Keep space for Admin's generated UTC publication time. Unlike trailing
+        # spaces the distinct synthetic subject IDs survive canonicalization.
+        remaining = LIMIT - 48 - len(raw)
+        assert remaining >= 0
+        for grant in data["grants"][1:]:
+            extra = min(24, remaining)
+            grant["subjectId"] += "x" * extra
+            remaining -= extra
+            if remaining == 0:
+                break
+        assert remaining == 0
+        raw = compact(data).ljust(LIMIT)
     assert len(raw) <= LIMIT
     if lab.mode == "ADMIN":
         revision = (await lab.admin("/policy/draft"))["revision"]
@@ -91,7 +102,7 @@ async def test(lab):
                 await state(lab, J, [18086])
                 await synced(lab)
             async with monitoring(lab), client(lab) as cl:
-                for count in [1, 120, 3900]:
+                for count in [1, 120, 5100]:
                     for i in [1, 2]:
                         for allow in (True, False):
                             lab.window = f"{refresh}/{count}/{i}/{int(allow)}"
