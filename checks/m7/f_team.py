@@ -145,7 +145,7 @@ async def test(lab):
             await put([s], "revoke")
             await attempt(cl, s, "NOT_AUTHORIZED")
             await put([s], "delist")
-            await attempt(cl, s, "TOOL_OFFLINE")
+            await attempt(cl, s, "NOT_AUTHORIZED")
             await put([s], "allow")
             await lab.stop(s)
             await state(lab, s, [], tool=TOOL)

@@ -78,7 +78,13 @@ async def shutdown(lab, phase):
         graceful="Graceful shutdown complete" in data,
         timeout="Graceful shutdown aborted" in data,
         undrained="shutdown before drain completed" in data,
+        accounting=[line.split("MCP audit shutdown ")[-1] for line in data.splitlines() if "MCP audit shutdown queued=" in line],
     )
+    if lab.name=="stall":
+        assert "Graceful shutdown complete" in data and "Graceful shutdown aborted" not in data
+        expected=3 if phase=="backlog" else 0
+        assert f"MCP audit shutdown queued={expected} inFlight=false overflow=0 rejectedClosing=0" in data
+        assert "writerAlive=false" in data
 
 
 async def storage(lab):
@@ -438,6 +444,8 @@ async def stall(lab):
             sessions="server stop before client teardown",
             wire=wire,
         )
+    assert "Graceful shutdown complete" in text(log) and "Graceful shutdown aborted" not in text(log)
+    assert all(code in (200,202,503) for _,code,_ in wire)
     await gateway(lab)
     await state(lab, lab.server, [18088])
     await effective(lab, 1)

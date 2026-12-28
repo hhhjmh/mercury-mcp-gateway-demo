@@ -432,6 +432,8 @@ class Lab:
             [
                 f"-Dloader.path={(self.dir / 'local-spi').as_posix()}/",
                 "-Dnacos.standalone=true",
+                "-Dnacos.server.ip=127.0.0.1",
+                "-Dnacos.inetutils.ip-address=127.0.0.1",
                 "-Dnacos.deployment.type=merged",
                 "-Dnacos.remote.grpc.listen.ip=127.0.0.1",
                 f"-Dnacos.home={home}",

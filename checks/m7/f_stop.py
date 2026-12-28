@@ -54,6 +54,15 @@ async def test(lab):
                 ),
             )
 
+            assert (
+                "Graceful shutdown complete" in body
+                and "Graceful shutdown aborted" not in body
+            )
+            assert (
+                "MCP audit shutdown queued=0 inFlight=false" in body
+                and "writerAlive=false" in body
+            )
+
         if case == "idle":
             await stop()
         elif case == "closed":
@@ -88,6 +97,8 @@ async def test(lab):
                         await asyncio.sleep(0.3)
                         await stop()
             lab.event("wire", case=case, sessionRef=sid, methods=wire)
+            assert all(code in (200, 202, 503) for _, code, _ in wire)
+            assert any(method == "DELETE" and code == 503 for method, code, _ in wire)
         await gateway(lab, refresh=100)
         await state(lab, J, [18086])
         await synced(lab)
