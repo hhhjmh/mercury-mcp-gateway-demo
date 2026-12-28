@@ -56,6 +56,8 @@ async def execute(lab):
     await lab.nacos()
     if lab.name.endswith("route"):
         from f_route import test
+    elif lab.name == "outage":
+        from e_outage import cycles as test
     elif lab.name == "stop":
         from f_stop import test
     elif lab.name.endswith("load"):
