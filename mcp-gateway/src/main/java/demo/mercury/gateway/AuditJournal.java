@@ -25,6 +25,8 @@ final class AuditJournal {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AuditJournal.class);
     private final ArrayBlockingQueue<CallAudit> queue = new ArrayBlockingQueue<>(4096);
     private final AtomicLong dropped = new AtomicLong();
+    private final AtomicLong rejectedClosing = new AtomicLong();
+    private final AtomicLong persisted = new AtomicLong();
     private final AtomicLong failures = new AtomicLong();
     private final String url;
     private final AuditSubjects subjects;
@@ -56,8 +58,10 @@ final class AuditJournal {
         writer.start();
     }
 
-    void append(CallAudit event) {
-        if ((closing || !queue.offer(event)) && dropped.incrementAndGet() == 1) {
+    synchronized void append(CallAudit event) {
+        if (!closing && queue.offer(event)) return;
+        if (closing) rejectedClosing.incrementAndGet();
+        if (dropped.incrementAndGet() == 1) {
             lastFailure = "QUEUE_FULL_OR_CLOSING";
             LOG.warn("MCP audit queue overflow or closing");
         }
@@ -148,6 +152,7 @@ final class AuditJournal {
                     asset == null ? null : asset.serverId(), asset == null ? null : asset.originalToolName(),
                     e.policyVersion(), e.stage().name(), e.dispatched(), Objects.toString(e.outcome(), null), e.elapsedUs(), e.executed()));
             ps.executeUpdate();
+            persisted.incrementAndGet();
         } catch (SQLException error) {
             if (!"23505".equals(error.getSQLState())) throw error;
             duplicates.incrementAndGet();
@@ -213,11 +218,16 @@ final class AuditJournal {
 
     @PreDestroy
     void close() throws InterruptedException {
-        closing = true;
+        synchronized (this) { closing = true; }
         writer.join(3000);
         if (writer.isAlive()) {
             writer.interrupt();
             LOG.warn("MCP audit shutdown before drain completed");
+            writer.join(200);
         }
+        LOG.info("MCP audit shutdown queued={} inFlight={} overflow={} rejectedClosing={} persisted={} "
+                        + "duplicates={} permanent={} writerAlive={}",
+                queue.size(), inFlight, dropped.get() - rejectedClosing.get(), rejectedClosing.get(),
+                persisted.get(), duplicates.get(), permanentFailures.get(), writer.isAlive());
     }
 }
