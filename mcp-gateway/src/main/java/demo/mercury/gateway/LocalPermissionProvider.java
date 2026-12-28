@@ -35,8 +35,18 @@ final class LocalPermissionProvider implements PermissionProvider {
         this.namespace = namespace;
     }
 
+    private void sample(int status, int size, long start, long read, long compared) {
+        if (Boolean.getBoolean("mercury.measure")) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).info(
+                    "source timing code={} bytes={} read={} compare={} parse={} epoch={}",
+                    status, size, (read - start) / 1000, (compared - read) / 1000,
+                    (System.nanoTime() - compared) / 1000, System.currentTimeMillis());
+        }
+    }
+
     @Override
     public synchronized PermissionConfig load() {
+        long start = System.nanoTime();
         if (file == null && cached != null) return cached;
         try (InputStream input = file == null ? new ClassPathResource("mercury-permissions.yml").getInputStream()
                 : Files.newInputStream(file)) {
@@ -45,7 +55,13 @@ final class LocalPermissionProvider implements PermissionProvider {
                 throw new IllegalArgumentException("POLICY_TOO_LARGE");
             }
             // Timestamp and size alone cannot confirm source health or same-size replacements.
-            if (java.util.Arrays.equals(bytes, lastBytes)) return cached;
+            long read = System.nanoTime();
+            boolean same = java.util.Arrays.equals(bytes, lastBytes);
+            long compared = System.nanoTime();
+            if (same) {
+                sample(304, bytes.length, start, read, compared);
+                return cached;
+            }
             var options = new LoaderOptions();
             options.setAllowDuplicateKeys(false);
             options.setMaxAliasesForCollections(0);
@@ -54,6 +70,7 @@ final class LocalPermissionProvider implements PermissionProvider {
             var root = map(yaml.load(new java.io.ByteArrayInputStream(bytes)));
             cached = root.containsKey("schemaVersion") ? PermissionConfigDocument.parse(root) : migrate(root);
             lastBytes = bytes;
+            sample(200, bytes.length, start, read, compared);
             return cached;
         } catch (IOException exception) {
             throw new IllegalArgumentException("SOURCE_UNAVAILABLE");

@@ -241,12 +241,27 @@ class PermissionStore {
         // A never-governed asset has no older Admin grant to revoke.
         if (s.publishedVersion() <= 1) return;
         boolean previous;
+        long start = System.nanoTime();
+        int[] scanned = {0};
         try (var history = jdbc.sql("""
                 SELECT payload FROM permission_versions WHERE version < ? ORDER BY version DESC
                 """).param(s.publishedVersion()).query(String.class).stream()) {
-            previous = history.anyMatch(payload -> governs(decode(payload), match));
+            previous = history.anyMatch(payload -> {
+                scanned[0]++;
+                return governs(decode(payload), match);
+            });
         }
-        if (previous) directory.confirmRevocation(latest());
+        long read = System.nanoTime();
+        try {
+            if (previous) directory.confirmRevocation(latest());
+        } finally {
+            if (Boolean.getBoolean("mercury.measure")) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).info(
+                        "history timing version={} scanned={} scanUs={} confirm={} confirmUs={}",
+                        s.publishedVersion(), scanned[0], (read - start) / 1000,
+                        previous, (System.nanoTime() - read) / 1000);
+            }
+        }
     }
 
     @Transactional
@@ -302,9 +317,23 @@ class PermissionStore {
     }
 
     private State state(boolean lock) {
+        long start = System.nanoTime();
         var state = jdbc.sql(lock ? STATE + " FOR UPDATE" : STATE)
                 .query((row, index) -> new State(row.getLong(1), row.getString(2), row.getLong(3), row.getLong(4),
                         row.getString(5), row.getString(6), row.getString(7))).single();
+        if (lock && Boolean.getBoolean("mercury.measure")
+                && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            long acquired = System.nanoTime();
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        public void afterCompletion(int status) {
+                            org.slf4j.LoggerFactory.getLogger(PermissionStore.class).info(
+                                    "state timing version={} acquireUs={} heldUs={} completion={} epoch={}",
+                                    state.publishedVersion(), (acquired - start) / 1000,
+                                    (System.nanoTime() - acquired) / 1000, status, System.currentTimeMillis());
+                        }
+                    });
+        }
         if ("LEGACY".equals(state.workflow())) throw conflict("LEGACY_DATABASE");
         return state;
     }

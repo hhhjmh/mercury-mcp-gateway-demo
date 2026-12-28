@@ -41,8 +41,18 @@ final class AdminPermissionProvider implements PermissionProvider {
     @Override
     public synchronized String validator() { return tag; }
 
+    private void sample(int status, int size, long start, long read, long compared) {
+        if (Boolean.getBoolean("mercury.measure")) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).info(
+                    "source timing code={} bytes={} read={} compare={} parse={} epoch={}",
+                    status, size, (read - start) / 1000, (compared - read) / 1000,
+                    (System.nanoTime() - compared) / 1000, System.currentTimeMillis());
+        }
+    }
+
     @Override
     public synchronized PermissionConfig load() {
+        long start = System.nanoTime();
         try {
             return client.get().uri(endpoint).headers(headers -> {
                         headers.setBearerAuth(key);
@@ -56,6 +66,8 @@ final class AdminPermissionProvider implements PermissionProvider {
                                 tag = null;
                                 throw new IllegalArgumentException("INVALID_SOURCE_CONFIRMATION");
                             }
+                            long read = System.nanoTime();
+                            sample(304, 0, start, read, read);
                             return cached;
                         }
                         if (response.getStatusCode().value() == 404) {
@@ -65,10 +77,13 @@ final class AdminPermissionProvider implements PermissionProvider {
                             throw new IllegalArgumentException("ADMIN_HTTP_" + response.getStatusCode().value());
                         }
                         byte[] bytes = response.getBody().readNBytes(PermissionConfigDocument.MAX_BYTES + 1);
+                        long read = System.nanoTime();
                         if (returned != null && !returned.equals(PermissionConfigDocument.entityTag(bytes))) {
                             throw new IllegalArgumentException("INVALID_SOURCE_CONFIRMATION");
                         }
+                        long compared = System.nanoTime();
                         var parsed = PermissionConfigDocument.fromJson(new java.io.ByteArrayInputStream(bytes));
+                        sample(200, bytes.length, start, read, compared);
                         cached = parsed;
                         tag = returned;
                         return parsed;

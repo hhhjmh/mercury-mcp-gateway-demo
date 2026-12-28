@@ -73,7 +73,14 @@ public class EntranceApplication {
                 headers.set(McpIdentity.REQUEST_HEADER, id);
             }).build();
 
+            long begin = System.nanoTime();
             return chain.filter(exchange.mutate().request(request).build())
+                    .doFinally(signal -> {
+                        if (Boolean.getBoolean("mercury.measure")) {
+                            log.info("entrance timing trace={} request={} us={} signal={}", trace, id,
+                                    (System.nanoTime() - begin) / 1000, signal);
+                        }
+                    })
                     .doOnError(error -> log.warn("entrance traceId={} requestId={} outcome=failed error={}",
                             trace, id, error.getClass().getSimpleName()))
                     .onErrorResume(java.net.ConnectException.class, error -> {

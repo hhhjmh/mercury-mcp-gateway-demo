@@ -17,7 +17,7 @@ class Lab(ELab):
     def spawn(self, label, port, args, *rest, **kwargs):
         if label == "gateway":
             args = ["-Dmercury.measure=true", *args]
-        if label == "admin":
+        if label in ("admin", "entrance"):
             args = ["-Dmercury.measure=true", *args]
         return super().spawn(label, port, args, *rest, **kwargs)
 
