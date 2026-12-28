@@ -42,7 +42,7 @@ async def bridge(lab):
             and lab.fault == "down"
         ):
             return web.Response(status=503)
-        ui = lab.name == "guard" and req.path.startswith("/api/admin/")
+        ui = lab.name in ("guard","ux") and req.path.startswith("/api/admin/")
         h = lab.delay if ui else None
         if h and fnmatchcase(req.path_qs, h.path):
             h.calls += 1

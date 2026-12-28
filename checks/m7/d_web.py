@@ -201,7 +201,7 @@ async def browser(lab):
             stdout=out,
             stderr=out,
             env={**environment(), "MERCURY_ADMIN_WEB_PROXY": "http://127.0.0.1:18105"}
-            if lab.name == "guard"
+            if lab.name in ("guard","ux")
             else environment(),
             creationflags=0x08000000,
         )
@@ -255,6 +255,9 @@ async def browser(lab):
                         from d_roles import roles
 
                         await roles(u)
+                    elif lab.name == "ux":
+                        from f_ui import test
+                        await test(u)
                     else:
                         assert lab.name == "guard"
                         from d_delay import guard

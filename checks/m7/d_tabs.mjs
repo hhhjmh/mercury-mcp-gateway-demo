@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import fs from 'node:fs'
 
 const {D_TEST_READER,...childEnv}=process.env
 const chrome=spawn(process.env.M7_BROWSER, [
@@ -63,12 +64,31 @@ try{
     await evaluate("document.querySelector('form').requestSubmit()")
     await until("document.querySelector('.status')?.textContent==='已生效'")
   }
+  const scenario=process.env.F_CASE
+  if(scenario)await evaluate(`
+    window.ticks=[]
+    const record=kind=>ticks.push({kind,time:Date.now(),visibility:document.visibilityState,state:document.querySelector('.status')?.textContent})
+    document.addEventListener('visibilitychange',()=>{record('visibilitychange');queueMicrotask(()=>record('after-local-tick'))})
+    new MutationObserver(()=>record('change')).observe(document.querySelector('.status'),{subtree:true,characterData:true,childList:true})
+    performance.clearResourceTimings()
+  `)
   await evaluate("window.states=[];document.addEventListener('visibilitychange',()=>window.states.push(document.visibilityState))")
   await send('Target.createTarget',{url:'about:blank',background:false})
   await until('document.hidden')
-  await wait(live?2200:250)
+  if(scenario){
+    if(scenario==='stale')await send('Page.setWebLifecycleState',{state:'frozen'},sessionId)
+    fs.writeFileSync('hidden','')
+    for(let i=0;i<500&&!fs.existsSync('resume');i++)await wait(100)
+    assert(fs.existsSync('resume'))
+    if(scenario==='stale')await send('Page.setWebLifecycleState',{state:'active'},sessionId)
+  }else await wait(live?2200:250)
   await send('Target.activateTarget',{targetId})
   await until("!document.hidden")
+  if(scenario){
+    await wait(5500)
+    console.log(JSON.stringify(await evaluate(`({ticks, network:performance.getEntriesByType('resource')
+       .filter(r=>r.name.endsWith('/gateway/status')).map(r=>[performance.timeOrigin+r.startTime,performance.timeOrigin+r.responseEnd])})`)))
+  }
   const events=await evaluate('window.states')
   console.log(JSON.stringify({pid:chrome.pid,events,state:await evaluate("document.querySelector('.status')?.textContent")}))
   assert.deepEqual(events,['hidden','visible'])
