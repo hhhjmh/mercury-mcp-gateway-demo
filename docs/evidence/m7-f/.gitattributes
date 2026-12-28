@@ -1,0 +1,2 @@
+# Keep exact evidence bytes for the SHA-256 manifest on Windows and Linux.
+candidate/** -text
