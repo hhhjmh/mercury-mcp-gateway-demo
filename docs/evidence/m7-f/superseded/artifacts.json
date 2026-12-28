@@ -1,0 +1,82 @@
+[
+  {
+    "Hash": "A5570FA270819C1F8494DD5CFBF2893125D1AC10D3590AD8D1ECC5084150EBC9",
+    "name": "admin-server\\target\\admin-server-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "AC29E16A7879C56C197A985B0DA8E40CE9DF8D507C0517F448E574DAAA7E2BE3",
+    "name": "customer-mcp-server\\target\\customer-mcp-server-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "F1E15A84C49131A052627987FF989F88AFA6E0C3C6DAD07B7968F6382E75BB61",
+    "name": "entrance-gateway\\target\\entrance-gateway-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "A5C5720382AE49941759AB34DC4B6F5423D90D7496023432D005567CAE16C798",
+    "name": "mcp-client-demo\\target\\mcp-client-demo-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "C28740F7B75C85F3B804F88A4C138499E3EAF92BB3266492456B3E09CF4B4206",
+    "name": "mcp-gateway\\target\\mcp-gateway-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "6D64DBDA014108DAD0AED41A4547AABF456AB795A9056C34BB73304C183EDBBB",
+    "name": "mercury-mcp-server-spring-boot-starter\\target\\mercury-mcp-server-spring-boot-starter-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "8381E30B415D45D57E388D703679F9A4151C8647BAE675793C1FECB2327B9D34",
+    "name": "permission-model\\target\\permission-model-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "CD7D6F4A03493B5D77C060A7E8DB60FA05D82E0B1B91343E3CD13B58EDAB9AFA",
+    "name": "research-mcp-server\\target\\research-mcp-server-0.1.0-SNAPSHOT.jar"
+  },
+  {
+    "Hash": "013F3BCA792805B453D3BADE65EB837AF0602AA3CBFFA3B4043AB7C94AAFF054",
+    "name": "examples\\order-mcp-server\\target\\order-mcp-server-1.0.0.jar"
+  },
+  {
+    "Hash": "14A3AD80A5904CB031D1787F28DF9B9E0CFBD17ADF0B708BFDCF3B9242C87CDC",
+    "name": ".demo-runtime\\m4-299dd7b602144a6c8748297a676e44e1\\dist\\example_order_mcp_server-1.0.0-py3-none-any.whl"
+  },
+  {
+    "Hash": "84193619595632F72666C66637EA03E80D64E62485ED162DED1855572C508094",
+    "name": ".demo-runtime\\m4-299dd7b602144a6c8748297a676e44e1\\dist\\mercury_mcp_server-0.1.0-py3-none-any.whl"
+  },
+  {
+    "Hash": "42BE78251F245C214D007D80F48EE1D3D1C4828EA1EEE81A6E062E7F48890A02",
+    "name": ".demo-runtime\\m4-299dd7b602144a6c8748297a676e44e1\\dist\\mercury_mcp_server-0.1.0.tar.gz"
+  },
+  {
+    "Hash": "AA114019334C1D8278EC7155D1F41D17BE15ACF24EA5DB81EBB1BF17C8717DB8",
+    "name": ".demo-runtime\\m4-299dd7b602144a6c8748297a676e44e1\\dist\\mercury_python_demo-1.0.0-py3-none-any.whl"
+  },
+  {
+    "Hash": "114467ACA1363472EBFBB1666C1D56826D74B52BA08AFEF6025EC99FBC55019C",
+    "name": ".demo-runtime\\m4-aed1284fb86c415c91ce62614055d613\\dist\\example_order_mcp_server-1.0.0-py3-none-any.whl"
+  },
+  {
+    "Hash": "9D1629E9E06E224EDEBAD626864B93538AB91D251B8540435E194F074D28F02E",
+    "name": ".demo-runtime\\m4-aed1284fb86c415c91ce62614055d613\\dist\\mercury_mcp_server-0.1.0-py3-none-any.whl"
+  },
+  {
+    "Hash": "67DC9D59522B816E179453824FFC0DE171663C1CD57234928527DC8845267B31",
+    "name": ".demo-runtime\\m4-aed1284fb86c415c91ce62614055d613\\dist\\mercury_mcp_server-0.1.0.tar.gz"
+  },
+  {
+    "Hash": "1DD150869C2F08A32C008AE8DB57659749D90E7392600FDF28F9AF7E0A03FF9D",
+    "name": ".demo-runtime\\m4-aed1284fb86c415c91ce62614055d613\\dist\\mercury_python_demo-1.0.0-py3-none-any.whl"
+  },
+  {
+    "Hash": "4D1AFB026217C63A95A435CA1CB6B9F5F59BDE7A4224664D4AA312A0E0AD8453",
+    "name": "admin-web\\dist\\assets\\index-BMzSMTdW.css"
+  },
+  {
+    "Hash": "ED526841E21069FC432C905899BB474AC57C406D028111899A73B276A5590942",
+    "name": "admin-web\\dist\\assets\\index-DGaxTvCL.js"
+  },
+  {
+    "Hash": "1C302C535E60CC642BF1EBE11C8B92247F96EE72DF81107D3A9B2F253A094AFD",
+    "name": "admin-web\\dist\\index.html"
+  }
+]

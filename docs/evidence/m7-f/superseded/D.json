@@ -1,0 +1,82 @@
+[
+  {
+    "run": "api-d32a32ba",
+    "start": "2026-12-28T02:40:24.632+00:00",
+    "last": "2026-12-28T02:41:35.797+00:00",
+    "status": "PASS",
+    "cleanup": [
+      {
+        "time": "2026-12-28T02:41:35.797+00:00",
+        "group": "api",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": []
+      }
+    ]
+  },
+  {
+    "run": "desk-4e95b417",
+    "start": "2026-12-28T02:41:36.719+00:00",
+    "last": "2026-12-28T02:42:58.792+00:00",
+    "status": "FAIL",
+    "cleanup": [
+      {
+        "time": "2026-12-28T02:42:58.787+00:00",
+        "group": "desk",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": []
+      }
+    ]
+  },
+  {
+    "run": "guard-31801eb7",
+    "start": "2026-12-28T02:42:59.660+00:00",
+    "last": "2026-12-28T02:46:10.413+00:00",
+    "status": "PASS",
+    "cleanup": [
+      {
+        "time": "2026-12-28T02:46:10.413+00:00",
+        "group": "guard",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": []
+      }
+    ]
+  },
+  {
+    "run": "legacy-2b06a72b",
+    "start": "2026-12-28T02:38:07.591+00:00",
+    "last": "2026-12-28T02:40:23.908+00:00",
+    "status": "PASS",
+    "cleanup": [
+      {
+        "time": "2026-12-28T02:40:23.907+00:00",
+        "group": "legacy",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": []
+      }
+    ]
+  },
+  {
+    "run": "roles-aafdb8e9",
+    "start": "2026-12-28T02:46:11.377+00:00",
+    "last": "2026-12-28T02:48:26.908+00:00",
+    "status": "FAIL",
+    "cleanup": [
+      {
+        "time": "2026-12-28T02:48:26.908+00:00",
+        "group": "roles",
+        "event": "cleanup",
+        "portsRemaining": [],
+        "errors": [
+          [
+            "mercury-orders-python",
+            "AssertionError"
+          ]
+        ]
+      }
+    ]
+  }
+]

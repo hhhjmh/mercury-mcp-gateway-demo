@@ -1,0 +1,70 @@
+{
+  "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+  "exit": 1,
+  "stop": "Candidate moved",
+  "m4": {
+    "scriptExit": 0,
+    "passed": 20,
+    "skipped": [
+      "test_outage_and_recovery"
+    ],
+    "outer": "FileNotFoundError: results.xml",
+    "encoding": "CP936 vs UTF-8",
+    "fix": "ed6301c"
+  },
+  "desk": {
+    "line": 291,
+    "actual": "Locator expected to be visible: .empty first, 5000 ms",
+    "fix": "ed6301c"
+  },
+  "roles": {
+    "nacosAccess": [
+      [
+        "28/Dec/2026:10:46:48 +0800",
+        "GET",
+        "404",
+        "36858"
+      ],
+      [
+        "28/Dec/2026:10:46:48 +0800",
+        "GET",
+        "404",
+        "5616"
+      ],
+      [
+        "28/Dec/2026:10:46:51 +0800",
+        "POST",
+        "200",
+        "3400234"
+      ],
+      [
+        "28/Dec/2026:10:46:51 +0800",
+        "GET",
+        "404",
+        "15408"
+      ],
+      [
+        "28/Dec/2026:10:46:51 +0800",
+        "GET",
+        "404",
+        "5265"
+      ],
+      [
+        "28/Dec/2026:10:46:51 +0800",
+        "GET",
+        "400",
+        "28515"
+      ]
+    ],
+    "fields": [
+      "time",
+      "method",
+      "http",
+      "accessDuration"
+    ],
+    "serverError": "argument \"content\" is null",
+    "python": "HTTPStatusError",
+    "cleanup": "server exited before stop, portsRemaining empty",
+    "fix": "130c54b"
+  }
+}

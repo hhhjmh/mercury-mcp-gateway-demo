@@ -1,0 +1,471 @@
+[
+  {
+    "name": "package",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:52:33.7902133+08:00",
+    "exe": "mvn.cmd",
+    "argv": [
+      "-B",
+      "-ntp",
+      "-DskipTests",
+      "-o",
+      "-s",
+      "mixed.xml",
+      "clean",
+      "package"
+    ],
+    "end": "2026-12-28T09:52:56.8599275+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "install",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:52:56.9215159+08:00",
+    "exe": "mvn.cmd",
+    "argv": [
+      "-B",
+      "-ntp",
+      "-DskipTests",
+      "install",
+      "-am",
+      "-pl",
+      "mercury-mcp-server-spring-boot-starter"
+    ],
+    "end": "2026-12-28T09:53:02.2971139+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "order",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:53:02.3461619+08:00",
+    "exe": "mvn.cmd",
+    "argv": [
+      "-B",
+      "-ntp",
+      "-DskipTests",
+      "-o",
+      "-s",
+      "mixed.xml",
+      "-f",
+      "examples/order-mcp-server/pom.xml",
+      "clean",
+      "package"
+    ],
+    "end": "2026-12-28T09:53:11.7702705+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "node",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:53:11.8204742+08:00",
+    "exe": "npm.cmd",
+    "argv": [
+      "--prefix",
+      "admin-web",
+      "ci",
+      "--no-audit",
+      "--no-fund"
+    ],
+    "end": "2026-12-28T09:53:26.7828647+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "ui",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:53:26.8306061+08:00",
+    "exe": "npm.cmd",
+    "argv": [
+      "--prefix",
+      "admin-web",
+      "run",
+      "build"
+    ],
+    "end": "2026-12-28T09:53:33.9369949+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "component1",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:53:33.9868476+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m1-checks.ps1"
+    ],
+    "end": "2026-12-28T09:54:03.1475682+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "component2",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:54:03.2032726+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m1-checks.ps1",
+      "-M2"
+    ],
+    "end": "2026-12-28T09:54:12.2791412+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "component3",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:54:12.3315211+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m3-checks.ps1"
+    ],
+    "end": "2026-12-28T09:54:30.9570857+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "component5",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:54:31.0178236+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m5-checks.ps1"
+    ],
+    "end": "2026-12-28T09:55:14.6046124+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "component6",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:55:14.6807368+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m6-checks.ps1"
+    ],
+    "end": "2026-12-28T09:55:45.2683983+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "wheels",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:55:45.3314056+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m4-checks.ps1",
+      "-Python",
+      "python.exe"
+    ],
+    "end": "2026-12-28T09:58:20.2246528+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "reverse6",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:58:20.2746899+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m6-checks.ps1"
+    ],
+    "end": "2026-12-28T09:58:55.3427022+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "reverse5",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:58:55.4256956+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m5-checks.ps1"
+    ],
+    "end": "2026-12-28T09:59:31.5822873+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "reverse3",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:59:31.6342853+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m3-checks.ps1"
+    ],
+    "end": "2026-12-28T09:59:47.4171151+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "reverse2",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:59:47.4693787+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m1-checks.ps1",
+      "-M2"
+    ],
+    "end": "2026-12-28T09:59:55.5680763+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "reverse1",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T09:59:55.6223779+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m1-checks.ps1"
+    ],
+    "end": "2026-12-28T10:00:29.8949996+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "wheels2",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:00:29.9498518+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m4-checks.ps1",
+      "-Python",
+      "python.exe"
+    ],
+    "end": "2026-12-28T10:02:52.6640616+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "missingJar",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:02:52.7281211+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "m1-checks.ps1"
+    ],
+    "end": "2026-12-28T10:02:53.9937606+08:00",
+    "rc": 1,
+    "negative": true
+  },
+  {
+    "name": "invalidM4",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:02:54.0591580+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m4-checks.ps1",
+      "-Outage"
+    ],
+    "end": "2026-12-28T10:02:54.6225014+08:00",
+    "rc": 1,
+    "negative": true
+  },
+  {
+    "name": "fix-build",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:02:54.6763998+08:00",
+    "exe": "mvn.cmd",
+    "argv": [
+      "-B",
+      "-ntp",
+      "-DskipTests",
+      "-pl",
+      "mcp-gateway",
+      "-am",
+      "package"
+    ],
+    "end": "2026-12-28T10:03:00.9122581+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "fix-check",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:03:00.9706705+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "./m6-checks.ps1"
+    ],
+    "end": "2026-12-28T10:03:32.7448649+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "outer-b",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:03:35.1885235+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "m7-b-checks.ps1",
+      "-NacosHome",
+      "nacos-3.1.0",
+      "-Python",
+      "python.exe",
+      "-Work",
+      "b",
+      "-OfflineRepository",
+      "repo"
+    ],
+    "end": "2026-12-28T10:19:42.3531257+08:00",
+    "rc": 1,
+    "negative": false
+  },
+  {
+    "name": "b-review",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:19:42.4159465+08:00",
+    "exe": "python.exe",
+    "argv": [
+      "checks/m7/evidence.py",
+      "b-c5269c4c",
+      "export"
+    ],
+    "end": "2026-12-28T10:19:42.6061676+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "outer-c",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:19:42.6572619+08:00",
+    "exe": "pwsh",
+    "argv": [
+      "-NoProfile",
+      "-File",
+      "m7-c-checks.ps1",
+      "-NacosHome",
+      "nacos-3.1.0",
+      "-Python",
+      "python.exe",
+      "-Work",
+      "c",
+      "-OfflineRepository",
+      "repo",
+      "-Group",
+      "all"
+    ],
+    "end": "2026-12-28T10:38:06.0242869+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "d-legacy",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:38:06.0853442+08:00",
+    "exe": "python.exe",
+    "argv": [
+      "-u",
+      "checks/m7/admin_d.py",
+      "D",
+      "nacos-3.1.0",
+      "legacy",
+      "2b56c0b84e6b21daf67a6db4458c96cb262afbfe"
+    ],
+    "end": "2026-12-28T10:40:23.9455359+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "d-api",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:40:24.0114717+08:00",
+    "exe": "python.exe",
+    "argv": [
+      "-u",
+      "checks/m7/admin_d.py",
+      "D",
+      "nacos-3.1.0",
+      "api",
+      "2b56c0b84e6b21daf67a6db4458c96cb262afbfe"
+    ],
+    "end": "2026-12-28T10:41:36.0364079+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "d-desk",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:41:36.0841897+08:00",
+    "exe": "python.exe",
+    "argv": [
+      "-u",
+      "checks/m7/admin_d.py",
+      "D",
+      "nacos-3.1.0",
+      "desk",
+      "2b56c0b84e6b21daf67a6db4458c96cb262afbfe"
+    ],
+    "end": "2026-12-28T10:42:58.9427607+08:00",
+    "rc": 1,
+    "negative": false
+  },
+  {
+    "name": "d-guard",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:42:59.0004021+08:00",
+    "exe": "python.exe",
+    "argv": [
+      "-u",
+      "checks/m7/admin_d.py",
+      "D",
+      "nacos-3.1.0",
+      "guard",
+      "2b56c0b84e6b21daf67a6db4458c96cb262afbfe"
+    ],
+    "end": "2026-12-28T10:46:10.6019060+08:00",
+    "rc": 0,
+    "negative": false
+  },
+  {
+    "name": "d-roles",
+    "sha": "2b56c0b84e6b21daf67a6db4458c96cb262afbfe",
+    "started": "2026-12-28T10:46:10.6843967+08:00",
+    "exe": "python.exe",
+    "argv": [
+      "-u",
+      "checks/m7/admin_d.py",
+      "D",
+      "nacos-3.1.0",
+      "roles",
+      "2b56c0b84e6b21daf67a6db4458c96cb262afbfe"
+    ],
+    "end": "2026-12-28T10:48:27.0521029+08:00",
+    "rc": 1,
+    "negative": false
+  }
+]
