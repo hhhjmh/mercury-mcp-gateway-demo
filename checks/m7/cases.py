@@ -267,7 +267,7 @@ async def record(lab, name, tool, trace, expected, info, lang="Python", version=
         caseId=lab.name + "-" + trace[:8],
         clientLanguage=lang,
         serverLanguage="Java"
-        if name in (J, R, C) or name.startswith("b-java")
+        if name in (J, R, C,"parcel-java") or name.startswith("b-java")
         else "Python",
         gatewayToolName=full(name, tool),
         expectedServer=name,
