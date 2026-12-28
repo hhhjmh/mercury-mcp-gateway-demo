@@ -103,8 +103,11 @@ async def test(lab):
             owner = other
             assert (await lab.admin("/policy/draft"))["revision"] == rev + 1
             assert (await lab.admin("/policy/current"))["version"] == target
+            # Policies above grow on P. The revoked asset under transfer is J.
+            lab.server = J
             async with client(lab) as cl:
                 await check(lab, cl, "closed-" + str(target), NO)
+            lab.server = P
             lab.event("transferred", versions=target, department=owner)
         for tag in ("history", "state"):
             rows = [
