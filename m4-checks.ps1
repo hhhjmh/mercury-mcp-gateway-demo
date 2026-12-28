@@ -9,6 +9,7 @@ $installed = Join-Path $run 'installed/Scripts/python.exe'
 $starter = Join-Path $PSScriptRoot 'mercury-mcp-server-python-starter'
 $example = Join-Path $PSScriptRoot 'examples/order-mcp-server-python'
 $poc = Join-Path $PSScriptRoot 'python-mcp-server-poc'
+$oldPythonPath = $env:PYTHONPATH
 $oldLive = $env:MERCURY_M4_LIVE
 $oldOutage = $env:MERCURY_M4_OUTAGE
 $oldProxy = $env:no_grpc_proxy
@@ -21,6 +22,8 @@ function Invoke-M4Python([string]$Executable, [string[]]$Arguments) {
 [void][IO.Directory]::CreateDirectory($wheelhouse)
 Push-Location $run
 try {
+    # pip must resolve dependencies in this venv even when the caller runs Playwright.
+    $env:PYTHONPATH = $null
     $env:MERCURY_M4_LIVE = $null
     $env:MERCURY_M4_OUTAGE = $null
     Invoke-M4Python $Python @('-m','venv','build','installed')
@@ -42,6 +45,7 @@ try {
     Invoke-M4Python $installed @('-I','-m','pytest','-s','-ra','-c',"$starter/pyproject.toml",
         "--junitxml=$run/results.xml","--basetemp=$run/pytest","$starter/tests","$poc/tests")
 } finally {
+    $env:PYTHONPATH = $oldPythonPath
     $env:MERCURY_M4_LIVE = $oldLive
     $env:MERCURY_M4_OUTAGE = $oldOutage
     $env:no_grpc_proxy = $oldProxy
