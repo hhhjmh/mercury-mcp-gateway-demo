@@ -87,20 +87,29 @@ async def publish(
             endpointSpecification=json.dumps({"type": "REF", "data": ref}),
         )
         # A concurrent replica may have won the create race. Never retry with an unconditional PUT.
+        created = False
         try:
             response = await client.post(url, data=payload)
+            created = response.is_success
             if response.status_code not in (400, 409):
                 response.raise_for_status()
         except httpx.TimeoutException:
             pass
-        # The Nacos name index can precede the detail record. Retry only missing
-        # reads, never the write. A visible but conflicting definition fails below.
-        current = await read()
-        for delay in (0.1, 0.2, 0.4, 0.8, 1.0):
+        # Nacos 3.1 can expose the name before the detail (404), then
+        # return 400 while detail content is still null. Only re-read after
+        # this create. Never retry the POST or accept a partial definition.
+        delays = (0, 0.1, 0.2, 0.4, 0.8, 1.0)
+        for attempt, delay in enumerate(delays):
+            if delay:
+                await asyncio.sleep(delay)
+            try:
+                current = await read()
+            except httpx.HTTPStatusError as error:
+                if not created or error.response.status_code != 400 or attempt == len(delays) - 1:
+                    raise
+                continue
             if current is not None:
                 break
-            await asyncio.sleep(delay)
-            current = await read()
         if not current:
             raise RuntimeError("Nacos MCP definition creation not confirmed")
 

@@ -85,13 +85,39 @@ def test_create_race_and_read_only_reuse(monkeypatch, tmp_path):
             delayed.append(req.method)
             if req.method == "POST":
                 return httpx.Response(200, json={"code": 0})
-            if len(delayed) <= 3:
+            if len(delayed) <= missing_through:
                 return httpx.Response(404)
+            if missing_through == 4 and len(delayed) == 5:
+                return httpx.Response(400, json={"message": 'argument "content" is null'})
             return httpx.Response(200, json={"code": 0, "data": original})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle_delay)) as client:
+            missing_through = 3
             await registry.publish(client, cfg, tools)
             assert delayed == ["GET", "POST", "GET", "GET"]
+            delayed.clear()
+            missing_through = 4
+            await registry.publish(client, cfg, tools)
+            assert delayed == ["GET", "POST", "GET", "GET", "GET", "GET"]
+
+        for initial, write, failure, reads in [
+            (400, None, None, 0),
+            (404, 409, 400, 1),
+            (404, 200, 403, 1),
+            (404, 200, 400, 6),
+        ]:
+            seen = []
+
+            def broken(req):
+                seen.append(req.method)
+                status = initial if len(seen) == 1 else write if req.method == "POST" else failure
+                return httpx.Response(status)
+
+            async with httpx.AsyncClient(transport=httpx.MockTransport(broken)) as client:
+                with pytest.raises(httpx.HTTPStatusError) as caught:
+                    await registry.publish(client, cfg, tools)
+                assert caught.value.response.status_code == (failure or initial)
+                assert seen == ["GET"] + (["POST"] if write else []) + ["GET"] * reads
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
             await registry.publish(client, cfg, tools)
