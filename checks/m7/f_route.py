@@ -35,10 +35,10 @@ async def test(lab):
     rounds = int(os.environ.get("F_ROUNDS", "2"))
     assert 1 <= rounds <= 5
     lab.tool = full(lab.server, "describeStatus")
-    begin = time.monotonic_ns()
+    begin = time.perf_counter_ns()
 
     def ms():
-        return (time.monotonic_ns() - begin) // 1000000
+        return (time.perf_counter_ns() - begin) // 1000000
 
     async def sample(cl, s, age, i, n, visible):
         sdk, wire, sid, _ = cl

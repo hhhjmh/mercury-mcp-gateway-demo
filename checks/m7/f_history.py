@@ -2,11 +2,12 @@
 
 import asyncio
 import time
+from f_clock import millis
 import re
 from f_run import setup
 from cases import full
 from d_platform import bridge
-from host import J, P, A, elapsed, text
+from host import J, P, A, text
 from joint import change, doc, client, check, NO
 
 
@@ -36,7 +37,7 @@ async def test(lab):
                 await change(lab, "seed-" + str(lab.version), [], document=body)
 
             async def move(expected):
-                t = time.monotonic()
+                t = time.perf_counter()
                 res = await lab.http.put(
                     A + f"/servers/{J}/owner",
                     json=dict(department=other, owner="staff"),
@@ -47,7 +48,7 @@ async def test(lab):
                     versions=target,
                     rules=rules,
                     code=res.status_code,
-                    ms=elapsed(t),
+                    ms=millis(t),
                     expected=expected,
                 )
                 assert res.status_code == expected
@@ -67,22 +68,22 @@ async def test(lab):
             rev = (await lab.admin("/policy/draft"))["revision"]
 
             async def save():
-                t = time.monotonic()
+                t = time.perf_counter()
                 r = await lab.http.put(
                     A + "/policy/draft?expectedRevision=" + str(rev),
                     json=body,
                     headers=headers,
                 )
-                lab.event("save", versions=target, ms=elapsed(t), code=r.status_code)
+                lab.event("save", versions=target, ms=millis(t), code=r.status_code)
                 return r.status_code
 
             async def stale_publish():
-                t = time.monotonic()
+                t = time.perf_counter()
                 r = await lab.http.post(
                     A + "/policy/publish?draftRevision=" + str(rev - 1), headers=headers
                 )
                 lab.event(
-                    "stale-publish", versions=target, ms=elapsed(t), code=r.status_code
+                    "stale-publish", versions=target, ms=millis(t), code=r.status_code
                 )
                 assert r.status_code == 409
 

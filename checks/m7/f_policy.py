@@ -2,10 +2,11 @@
 
 import asyncio
 import time
+from f_clock import millis
 import json
 import re
 from contextlib import nullcontext
-from host import A, J, text, elapsed, until
+from host import A, J, text, until
 from cases import state, synced
 from joint import client, doc, check, USER, NO, OK, gateway, replace, status
 from f_run import setup
@@ -43,13 +44,13 @@ async def publish(lab, count, allow):
         q = "?draftRevision=" + str(r.json()["revision"])
         await lab.admin("/policy/submit" + q, "POST")
         await lab.admin("/policy/review" + q, "POST", dict(approved=True, note="F"))
-        begin = time.monotonic()
+        begin = time.perf_counter()
         online = await lab.admin("/policy/publish" + q, "POST")
         assert online["version"] == data["version"] and len(online["grants"]) == count
     else:
-        begin = time.monotonic()
+        begin = time.perf_counter()
         replace(lab, raw)
-    written = elapsed(begin)
+    written = millis(begin)
     lab.version = data["version"]
 
     async def loaded():
@@ -64,7 +65,7 @@ async def publish(lab, count, allow):
         inputBytes=len(raw),
         padding=len(raw) - len(compact(data)),
         writeMs=written,
-        visibleMs=elapsed(begin),
+        visibleMs=millis(begin),
         loaded=after["loadedAt"],
         published=after.get("publishedAt"),
     )
@@ -101,7 +102,7 @@ async def test(lab):
                                 refresh=refresh,
                                 rules=count,
                                 repeat=i,
-                                proofMs=elapsed(start),
+                                proofMs=millis(start),
                                 **params,
                             )
                             await asyncio.sleep(1.65)
@@ -121,7 +122,7 @@ async def test(lab):
 
                             failure = await until(broken, 5)
                             await check(lab, cl, "interrupt/" + lab.window)
-                            start = time.monotonic()
+                            start = time.perf_counter()
                             if lab.mode == "ADMIN":
                                 lab.pause = False
                             else:
@@ -134,7 +135,7 @@ async def test(lab):
                             lab.event(
                                 "reconfirm",
                                 window=lab.window,
-                                ms=elapsed(start),
+                                ms=millis(start),
                                 failure=failure,
                             )
                             await check(lab, cl, "confirmed/" + lab.window)

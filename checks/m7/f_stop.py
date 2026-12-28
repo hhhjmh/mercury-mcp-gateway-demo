@@ -4,10 +4,11 @@ import asyncio
 import json
 import re
 import time
+from f_clock import millis
 import httpx
 from f_run import setup
 from cases import synced, state, logs, ORDER
-from host import J, text, listeners, elapsed, until
+from host import J, text, listeners, until
 from joint import (
     gateway,
     client,
@@ -36,7 +37,7 @@ async def test(lab):
             wire.append((k, r.status_code, r.headers.get("X-Mercury-Trace-Id")))
 
         async def stop():
-            start = time.monotonic()
+            start = time.perf_counter()
             status = await lab.admin("/audits/status")
             await lab.stop("gateway")
             body = text(log)
@@ -45,7 +46,7 @@ async def test(lab):
                 "stop",
                 case=case,
                 pid=pid,
-                ms=elapsed(start),
+                ms=millis(start),
                 status=status,
                 graceful="Graceful shutdown complete" in body,
                 aborted="Graceful shutdown aborted" in body,

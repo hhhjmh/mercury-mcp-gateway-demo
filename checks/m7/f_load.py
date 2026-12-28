@@ -2,20 +2,21 @@
 
 import asyncio
 import time
+from f_clock import millis
 import json
 import re
 import os
 from contextlib import AsyncExitStack, asynccontextmanager
 import psutil
 from cases import PAIR, ORDER, full, state, start, members
-from host import J, P, G, text, BIN, until, elapsed, environment
+from host import J, P, G, text, BIN, until, environment
 from joint import client, ref, McpError
 from f_run import setup
 from f_route import timings
 
 
 def us():
-    return time.monotonic_ns() // 1000
+    return time.perf_counter_ns() // 1000
 
 
 async def queue(lab):
@@ -98,7 +99,11 @@ async def monitoring(lab):
             "1200",
             stdout=fd,
             stderr=fd,
-            env=environment(),
+            env=dict(
+                environment(),
+                TMP=str(lab.dir / "gateway/tmp"),
+                TEMP=str(lab.dir / "gateway/tmp"),
+            ),
         )
         try:
             yield
@@ -109,6 +114,9 @@ async def monitoring(lab):
             await proc.wait()
             await task
     lines = text(file).splitlines()
+    assert any("YGC" in line for line in lines), (
+        "jstat did not observe the isolated Gateway"
+    )
     header = next(i for i, line in enumerate(lines) if "YGC" in line)
     keys = lines[header].split()
     data = [
@@ -243,7 +251,7 @@ async def test(lab):
                 await window(clients, "mixed", "sustain", 30)
                 for s, p in [(J, 18087), (P, 18089)]:
                     label = "member" + str(p)
-                    begin = time.monotonic()
+                    begin = time.perf_counter()
                     start(lab, s, p, label)
                     await lab.ready(label)
 
@@ -254,22 +262,22 @@ async def test(lab):
                         )
 
                     await until(healthy, 45)
-                    registered = elapsed(begin)
+                    registered = millis(begin)
                     await state(lab, s, sorted([PAIR[s], p]))
                     lab.event(
                         "member",
                         server=s,
                         port=p,
                         healthy=registered,
-                        visible=elapsed(begin),
+                        visible=millis(begin),
                     )
                     lab.phase = "pair"
                     await window(clients, s, 1, 5)
-                    begin = time.monotonic()
+                    begin = time.perf_counter()
                     await lab.stop(label)
-                    stopped = elapsed(begin)
+                    stopped = millis(begin)
                     await state(lab, s, [PAIR[s]])
-                    lab.event("removed", server=s, stop=stopped, visible=elapsed(begin))
+                    lab.event("removed", server=s, stop=stopped, visible=millis(begin))
                     lab.phase = "after"
                     await window(clients, s, 1, 3)
         lab.window = "released"
