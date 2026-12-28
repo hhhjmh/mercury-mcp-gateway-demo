@@ -72,8 +72,18 @@ async def tabs(u):
             v["kind"] == "after-local-tick" and v["visibility"] == "visible"
             for v in data["ticks"]
         )
-        if case == "stale":
-            assert any(v["state"] == "状态未知" for v in data["ticks"])
+        (visible,) = [
+            v
+            for v in data["ticks"]
+            if v["kind"] == "after-local-tick" and v["visibility"] == "visible"
+        ]
+        assert visible["state"] != "已生效", case
+        assert any(
+            start >= visible["time"] - 50 and end >= start
+            for start, end in data["network"]
+        )
+        if case in ("revoke", "stale"):
+            assert visible["state"] == "状态未知"
         if case == "stop":
             await gateway(lab)
             await state(lab, J, [18086])

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
-import { state as s, nav, roles, label, login, logout, reload, pollStatus, tick, failed } from './console'
+import { state as s, nav, roles, label, login, logout, reload, pollStatus, tick, invalidate, failed } from './console'
 import Services from './Services.vue'
 import Tools from './Tools.vue'
 import Grants from './Grants.vue'
@@ -17,11 +17,18 @@ async function poll(){
 }
 const clock=setInterval(tick,500)
 const timer=setInterval(poll,5000)
-document.addEventListener('visibilitychange',tick)
+function visibility(){
+  tick()
+  if(document.hidden||!s.me||s.busy)return
+  // A healthy cached version may already have been revoked in another tab.
+  if(s.status?.state==='EFFECTIVE')invalidate()
+  void pollStatus().catch(failed)
+}
+document.addEventListener('visibilitychange',visibility)
 onUnmounted(()=>{
   clearInterval(timer)
   clearInterval(clock)
-  document.removeEventListener('visibilitychange',tick)
+  document.removeEventListener('visibilitychange',visibility)
   logout()
 })
 </script>

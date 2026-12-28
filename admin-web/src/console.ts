@@ -34,7 +34,7 @@ export const writable = computed(()=>online.value && state.draft?.workflow!=='LO
 let token=''
 let session=new AbortController()
 let sequence=0
-function invalidate(){
+export function invalidate(){
   if(state.status)state.status={...state.status,state:'UNKNOWN',effective:undefined}
 }
 export function tick(){

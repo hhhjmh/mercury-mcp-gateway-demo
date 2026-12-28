@@ -89,6 +89,7 @@ try{
     console.log(JSON.stringify(await evaluate(`({ticks, network:performance.getEntriesByType('resource')
        .filter(r=>r.name.endsWith('/gateway/status')).map(r=>[performance.timeOrigin+r.startTime,performance.timeOrigin+r.responseEnd])})`)))
   }
+  if(live&&!scenario)await until("document.querySelector('.status')?.textContent==='已生效'")
   const events=await evaluate('window.states')
   console.log(JSON.stringify({pid:chrome.pid,events,state:await evaluate("document.querySelector('.status')?.textContent")}))
   assert.deepEqual(events,['hidden','visible'])
