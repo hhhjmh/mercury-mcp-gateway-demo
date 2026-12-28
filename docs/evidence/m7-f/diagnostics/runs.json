@@ -1,0 +1,122 @@
+[
+  {
+    "run": "baseline-outage-6df96b46",
+    "start": "2026-12-28T00:44:42.086+00:00",
+    "end": "2026-12-28T00:48:32.443+00:00",
+    "sha": "d2ab82e79578004be94dcc25b16e478b4d21e459",
+    "exit": "done",
+    "first": 5,
+    "success": 3,
+    "timeout": 0
+  },
+  {
+    "run": "diag-aroute-089ac764",
+    "start": "2026-12-28T00:51:07.379+00:00",
+    "end": "2026-12-28T00:53:24.004+00:00",
+    "sha": "826ab33601c9a1a02224973a1e6765bd00cdec19",
+    "exit": "done",
+    "first": 8,
+    "success": 4,
+    "timeout": 0
+  },
+  {
+    "run": "diag-stall-369b5d03",
+    "start": "2026-12-28T00:53:25.281+00:00",
+    "end": "2026-12-28T00:55:41.359+00:00",
+    "sha": "826ab33601c9a1a02224973a1e6765bd00cdec19",
+    "exit": "done",
+    "first": 0,
+    "success": 0,
+    "timeout": 1
+  },
+  {
+    "run": "diag-xroute-de0cf4ca",
+    "start": "2026-12-28T00:48:54.962+00:00",
+    "end": "2026-12-28T00:51:05.135+00:00",
+    "sha": "826ab33601c9a1a02224973a1e6765bd00cdec19",
+    "exit": "done",
+    "first": 8,
+    "success": 8,
+    "timeout": 0
+  },
+  {
+    "run": "compare-outage-3ad9c7a5",
+    "start": "2026-12-28T00:55:51.006+00:00",
+    "end": "2026-12-28T00:59:40.926+00:00",
+    "sha": "9da3bba0c7e85ffadf20bca7b1738de592d34ff9",
+    "exit": "done",
+    "first": 5,
+    "success": 3,
+    "timeout": 0
+  },
+  {
+    "run": "compare-stop-dbf688a7",
+    "start": "2026-12-28T00:59:43.307+00:00",
+    "end": "2026-12-28T01:02:52.362+00:00",
+    "sha": "9da3bba0c7e85ffadf20bca7b1738de592d34ff9",
+    "exit": "done",
+    "first": 0,
+    "success": 0,
+    "timeout": 3
+  },
+  {
+    "run": "post1-aroute-16625ebd",
+    "start": "2026-12-28T01:11:32.493+00:00",
+    "end": "2026-12-28T01:13:46.701+00:00",
+    "sha": "34affcf9677be5de882b761f4eb595794979fac3",
+    "exit": "done",
+    "first": 8,
+    "success": 8,
+    "timeout": 0
+  },
+  {
+    "run": "post1-outage-51f5c581",
+    "start": "2026-12-28T01:13:49.406+00:00",
+    "end": "2026-12-28T01:17:32.154+00:00",
+    "sha": "34affcf9677be5de882b761f4eb595794979fac3",
+    "exit": "done",
+    "first": 5,
+    "success": 5,
+    "timeout": 0
+  },
+  {
+    "run": "post1-stall-bb72ba55",
+    "start": "2026-12-28T01:07:19.959+00:00",
+    "end": "2026-12-28T01:09:05.877+00:00",
+    "sha": "34affcf9677be5de882b761f4eb595794979fac3",
+    "exit": "done",
+    "first": 0,
+    "success": 0,
+    "timeout": 0
+  },
+  {
+    "run": "post1-stop-04d9daab",
+    "start": "2026-12-28T01:05:22.772+00:00",
+    "end": "2026-12-28T01:07:18.371+00:00",
+    "sha": "34affcf9677be5de882b761f4eb595794979fac3",
+    "exit": "done",
+    "first": 0,
+    "success": 0,
+    "timeout": 0
+  },
+  {
+    "run": "post1-ux-233f04d7",
+    "start": "2026-12-28T01:03:59.235+00:00",
+    "end": "2026-12-28T01:05:20.163+00:00",
+    "sha": "34affcf9677be5de882b761f4eb595794979fac3",
+    "exit": "failed",
+    "first": 0,
+    "success": 0,
+    "timeout": 0
+  },
+  {
+    "run": "post1-xroute-35a88447",
+    "start": "2026-12-28T01:09:08.139+00:00",
+    "end": "2026-12-28T01:11:29.710+00:00",
+    "sha": "34affcf9677be5de882b761f4eb595794979fac3",
+    "exit": "done",
+    "first": 8,
+    "success": 8,
+    "timeout": 0
+  }
+]
