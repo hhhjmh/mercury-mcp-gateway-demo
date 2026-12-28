@@ -132,18 +132,24 @@ async def test(lab):
     expected = {full(s) for s in PAIR}
 
     async def one(cl, op, server):
-        sdk, wire, sid, _ = cl
+        sdk, wire, sid, who = cl
         offset = len(wire)
         t = us()
         outcome = "UNKNOWN"
         row = dict(op=op, session=ref(sid), server=server, start=t, window=lab.window)
         try:
             if op == "list":
+                wanted = (
+                    expected
+                    if who != "admin"
+                    else expected | {full(s, "describeStatus") for s in PAIR}
+                )
+                row["visible"] = len(wanted)
                 page = await sdk.list_tools()
                 assert (
                     not page.nextCursor
-                    and len(page.tools) == 2
-                    and {v.name for v in page.tools} == expected
+                    and len(page.tools) == len(wanted)
+                    and {v.name for v in page.tools} == wanted
                 )
             elif op == "deny":
                 try:
@@ -280,6 +286,11 @@ async def test(lab):
                     lab.event("removed", server=s, stop=stopped, visible=millis(begin))
                     lab.phase = "after"
                     await window(clients, s, 1, 3)
+        async with client(lab, "admin") as role:
+            lab.phase = "role-four"
+            await window([role], "list", "warm", 1)
+            for rep in (1, 2):
+                await window([role], "list", rep, 4)
         lab.window = "released"
         await asyncio.sleep(12)
     await reconcile(lab, rows)
@@ -325,7 +336,10 @@ async def reconcile(lab, rows):
                 gatewayId=gw["requestId"],
             )
             if row["op"] == "list":
-                assert entry["list"]["count"] == "2" and "audit" not in entry
+                assert (
+                    int(entry["list"]["count"]) == row["visible"]
+                    and "audit" not in entry
+                )
             else:
                 end = entry["audit"]
                 assert end["requestId"] == row["gatewayId"]
@@ -355,6 +369,7 @@ async def reconcile(lab, rows):
                     serviceId=member["requestId"],
                     serviceUs=service,
                     extraUs=row["us"] - service,
+                    gatewayExtraUs=row["gatewayUs"] - service,
                     phase=timing,
                 )
             else:

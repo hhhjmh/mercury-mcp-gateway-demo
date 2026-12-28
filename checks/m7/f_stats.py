@@ -83,7 +83,14 @@ def load(requests, events):
             counts = Counter()
             for row in group:
                 counts[row["outcome"]] += 1
-                for field in ["us", "entryUs", "gatewayUs", "serviceUs", "extraUs"]:
+                for field in [
+                    "us",
+                    "entryUs",
+                    "gatewayUs",
+                    "serviceUs",
+                    "extraUs",
+                    "gatewayExtraUs",
+                ]:
                     if field in row:
                         metrics[field].append(row[field])
                 prev = 0

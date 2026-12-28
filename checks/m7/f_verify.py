@@ -106,7 +106,7 @@ def verify(base):
         assert len(selected(group(mode + "team"), "call")) == 18
         calls = rows(base / (mode + "load-requests.jsonl.gz"))
         windows = selected(group(mode + "load"), "window")
-        assert len(windows) == 41 and sum(w["attempts"] for w in windows) == len(calls)
+        assert len(windows) == 44 and sum(w["attempts"] for w in windows) == len(calls)
         for r in calls:
             if r["op"] == "call":
                 assert (
