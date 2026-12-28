@@ -29,6 +29,35 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
 
     private final WebMvcStreamableServerTransportProvider delegate;
 
+    // Only the standalone GET listener is unbounded. Do not close POST response
+    // streams or delete their SDK sessions while a dispatched call is draining.
+    private final Map<McpStreamableServerTransport, Boolean> listeners = new java.util.WeakHashMap<>();
+    private volatile boolean stopping;
+
+    boolean stopping() {
+        return stopping;
+    }
+
+    @org.springframework.context.event.EventListener(org.springframework.context.event.ContextClosedEvent.class)
+    public void stopListening() {
+        java.util.List<McpStreamableServerTransport> active;
+        synchronized (listeners) {
+            stopping = true;
+            active = java.util.List.copyOf(listeners.keySet());
+            listeners.clear();
+        }
+        log.info("MCP stream shutdown tracked={}", active.size());
+        active.forEach(this::finish);
+    }
+
+    private void finish(McpStreamableServerTransport transport) {
+        try {
+            transport.close();
+        } catch (RuntimeException failure) {
+            log.warn("MCP listener shutdown failed type={}", failure.getClass().getSimpleName());
+        }
+    }
+
     private final ToolCatalog catalog;
     private final PermissionPolicy policy;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -128,7 +157,15 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
 
         @Override
         public McpStreamableServerSessionStream listeningStream(McpStreamableServerTransport transport) {
-            return session.listeningStream(transport);
+            var stream = session.listeningStream(transport);
+            synchronized (listeners) {
+                if (!stopping) {
+                    listeners.put(transport, Boolean.TRUE);
+                    return stream;
+                }
+            }
+            finish(transport);
+            return stream;
         }
 
         @Override

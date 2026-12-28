@@ -76,6 +76,12 @@ public class EntranceApplication {
             return chain.filter(exchange.mutate().request(request).build())
                     .doOnError(error -> log.warn("entrance traceId={} requestId={} outcome=failed error={}",
                             trace, id, error.getClass().getSimpleName()))
+                    .onErrorResume(java.net.ConnectException.class, error -> {
+                        if (!exchange.getResponse().setStatusCode(HttpStatus.SERVICE_UNAVAILABLE)) {
+                            return reactor.core.publisher.Mono.error(error);
+                        }
+                        return exchange.getResponse().setComplete();
+                    })
                     .doOnSuccess(ignored -> log.info("entrance traceId={} requestId={} method={} status={}",
                             trace, id, request.getMethod(), exchange.getResponse().getStatusCode()));
         };

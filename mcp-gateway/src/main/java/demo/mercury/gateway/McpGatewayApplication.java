@@ -70,6 +70,9 @@ public class McpGatewayApplication {
                 log.info("mcp internal-auth traceId={} outcome=denied", java.util.UUID.randomUUID());
                 return ServerResponse.status(HttpStatus.UNAUTHORIZED).build();
             }
+            if (transport.stopping() && !HttpMethod.DELETE.equals(request.method())) {
+                return ServerResponse.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+            }
             var hop = Admission.Hop.from(request);
             log.info("mcp ingress traceId={} requestId={} parentRequestId={} stage=AUTHENTICATED",
                     hop.traceId(), hop.requestId(), hop.parentRequestId());
