@@ -328,11 +328,33 @@ def review(base, out, partial):
         if name == "component6":
             # The same console path may have been reused. Its creation time is not a start timestamp.
             build[name]["wallMs"] = "UNKNOWN"
-        assert (
-            build[name]["components"]
-            or "BUILD SUCCESS" in content
-            or "15 passed, 6 skipped" in content
-        )
+        if name == "wheels":
+            from xml.etree import ElementTree
+
+            (folder,) = re.findall(r"M4 isolated build and logs: (.+)", content)
+            source = base / "s"
+            tests = ElementTree.parse(Path(folder.strip()) / "results.xml").findall(".//testcase")
+            actual = {t.attrib["name"].split("[")[0] for t in tests}
+            expected = {
+                fn: path.name == "test_live.py"
+                for project in ("mercury-mcp-server-python-starter", "python-mcp-server-poc")
+                for path in (source / project / "tests").glob("test_*.py")
+                for fn in re.findall(r"^(?:async )?def (test_\w+)\(", path.read_text("utf8"), re.M)
+            }
+            assert expected and set(expected) <= actual
+            for test in tests:
+                assert test.find("failure") is None and test.find("error") is None
+                key = test.attrib["name"].split("[")[0]
+                skip = test.find("skipped")
+                assert (skip is not None) == expected.get(key, False)
+                if skip is not None:
+                    reason = skip.attrib["message"]
+                    assert reason == "requires dedicated M7 environment" or (
+                        key == "test_outage_and_recovery" and reason == "separate controlled M7 outage"
+                    )
+            build[name]["tested"] = len(tests)
+        else:
+            assert build[name]["components"] or "BUILD SUCCESS" in content
     totals["logicalCalls"] = totals["requests"] + totals["requestsWithoutPersistence"]
     report = dict(
         selected=selected,
