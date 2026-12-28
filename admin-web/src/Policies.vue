@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref,computed} from 'vue'
+import {ref,computed,watch,onBeforeUnmount} from 'vue'
 import {state as s,label,time,request,run,edit,review,platform,writable,grants,publication,failed} from './console'
 import type {Grant,Policy,Tool} from './api'
 import Drawer from './Drawer.vue'
@@ -17,8 +17,22 @@ function summary(t:Tool,policy:Policy|null){
 }
 const changes=computed(()=>s.tools.map(t=>({name:t.gatewayToolName,before:summary(t,current()),after:summary(t,d.value.config)}))
   .filter(r=>JSON.stringify(r.before)!==JSON.stringify(r.after)))
+let detailId=0
+function closeHistory(){
+  ++detailId
+  history.value=undefined
+}
+watch(()=>[s.generation,s.busy],closeHistory,{flush:'sync'})
+onBeforeUnmount(closeHistory)
 async function show(version:number){
-  try{history.value=await request<Policy>('/policy/versions/'+version)}catch(e){failed(e)}
+  closeHistory()
+  const id=detailId
+  try{
+    const policy=await request<Policy>('/policy/versions/'+version)
+    if(id!==detailId)return
+    if(policy.version!==version)throw new Error('Unexpected policy version')
+    history.value=policy
+  }catch(e){if(id===detailId)failed(e)}
 }
 function transition(action:string,title:string,approved?:boolean){
   const revision=d.value.revision
@@ -28,7 +42,8 @@ function transition(action:string,title:string,approved?:boolean){
 }
 function restore(){
   if(!history.value||!confirm('用此历史内容覆盖当前草稿？必须重新审核，以更高版本发布。'))return
-  run(()=>request('/policy/draft?expectedRevision='+d.value.revision,'PUT',history.value),'已生成新修订，等待审核')
+  const selected=history.value
+  run(()=>request('/policy/draft?expectedRevision='+d.value.revision,'PUT',selected),'已生成新修订，等待审核')
 }
 </script>
 <template>
@@ -59,6 +74,6 @@ function restore(){
 <td><div v-for="line in r.before" :key="line">{{line}}</div></td><td><div v-for="line in r.after" :key="line">{{line}}</div></td></Grid></section>
 <h2>发布历史</h2><Grid :rows="s.versions" :columns="['版本','发布时间','操作']" v-slot="{row:v}">
 <td>V{{v.version}}</td><td>{{time(v.publishedAt)}}</td><td><button @click="show(v.version)">查看内容</button></td></Grid>
-<Drawer v-if="history" :title="'历史版本 V'+history.version" @close="history=undefined">
+<Drawer v-if="history" :title="'历史版本 V'+history.version" @close="closeHistory">
 <button v-if="platform&&writable" @click="restore">复制为新草稿</button><pre>{{JSON.stringify(history,null,2)}}</pre></Drawer>
 </template>
