@@ -190,8 +190,12 @@ async def script(lab, n, flag="-Live", run=1):
         if n == 4:
             from xml.etree import ElementTree
 
-            (folder,) = re.findall(r"M4 isolated build and logs: (.+)", lines)
-            tests = ElementTree.parse(Path(folder.strip()) / "results.xml").findall(
+            # The nested Windows console can use an OEM code page. Only
+            # the ASCII run ID is portable. Resolve it in this exact export.
+            (folder,) = re.findall(
+                r"M4 isolated build and logs: [^\r\n]*[\\/](m4-[a-f0-9]{32})\r?$", lines, re.M
+            )
+            tests = ElementTree.parse(ROOT / ".demo-runtime" / folder / "results.xml").findall(
                 ".//testcase"
             )
             names = [t.attrib["name"] for t in tests]

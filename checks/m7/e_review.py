@@ -331,9 +331,13 @@ def review(base, out, partial):
         if name == "wheels":
             from xml.etree import ElementTree
 
-            (folder,) = re.findall(r"M4 isolated build and logs: (.+)", content)
+            # The nested Windows console can use an OEM code page. Only
+            # the ASCII run ID is portable. Resolve it in this exact export.
+            (folder,) = re.findall(
+                r"M4 isolated build and logs: [^\r\n]*[\\/](m4-[a-f0-9]{32})\r?$", content, re.M
+            )
             source = base / "s"
-            tests = ElementTree.parse(Path(folder.strip()) / "results.xml").findall(".//testcase")
+            tests = ElementTree.parse(source / ".demo-runtime" / folder / "results.xml").findall(".//testcase")
             actual = {t.attrib["name"].split("[")[0] for t in tests}
             expected = {
                 fn: path.name == "test_live.py"

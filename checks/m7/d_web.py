@@ -4,6 +4,7 @@ import asyncio
 import os
 import re
 import time
+import uuid
 from pathlib import Path
 
 import psutil
@@ -286,9 +287,25 @@ async def browser(lab):
 async def workflow(u):
     lab = u.lab
     await expect(u.p.locator(".empty")).to_be_visible()
-    for i in range(1, 5):
+    for i in range(1, 4):
         await u.nav(i)
-        await expect(u.p.locator(".empty").first).to_be_visible()
+        await expect(u.p.locator(".empty").first).to_have_text("暂无符合条件的记录")
+    # Sign-in and current reads may already be audited. Never count the
+    # transient loading placeholder as a verified empty result.
+    await u.nav(4)
+    query = button(u.p, "查询")
+    await expect(query).to_be_enabled()
+    await u.p.get_by_placeholder("requestId", exact=True).fill(str(uuid.uuid4()))
+    async with u.p.expect_response(
+        lambda r: r.url.endswith("/audits/management") and r.request.method == "POST"
+    ) as pending:
+        await query.click()
+    response = await pending.value
+    assert response.status == 200 and (await response.json())["items"] == []
+    await expect(query).to_be_enabled()
+    await expect(u.rows).to_have_count(0)
+    await expect(u.p.locator(".empty")).to_have_text("暂无符合条件的记录")
+    lab.event("empty-audit", http=response.status, rows=0)
     await u.nav(0)
     for _ in range(2):
         assert (await u.action("同步 Nacos 资产"))["count"] == 2
