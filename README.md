@@ -1,5 +1,7 @@
 # Mercury MCP Gateway 最小 Demo
 
+[V2.0 接收索引](docs/V2.0_DELIVERY.md) · [M7-F 执行清单](docs/V2.0_M7_F_RUNS.md) · [分阶段验收计划](docs/V2.0_M7_TEST_PLAN.md)
+
 Java 17 本机演示，支持可选的 Python 3.10 MCP Server。示例使用固定 Mock 令牌和合成业务数据。
 
 | 模块 | 端口 | 职责 |
