@@ -1,5 +1,3 @@
-"""M4-01/02 installation and simulated callers. NOT_RUN until M7."""
-
 import asyncio
 import json
 import logging
@@ -15,7 +13,6 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import pytest
 import mercury_mcp
 import order_server
-import server as poc
 from mercury_mcp.identity import FIELD, gateway_verifier
 from mercury_mcp import ErrorCode, InvocationContext, MercuryMCP, ToolFailure, TrustedCaller
 from pydantic import BaseModel
@@ -28,7 +25,7 @@ def error(result, code):
 
 
 def test_installed_outside_checkout():
-    for module in (mercury_mcp, order_server, poc):
+    for module in (mercury_mcp, order_server):
         assert Path(module.__file__).is_relative_to(sys.prefix)
     assert all(hasattr(mercury_mcp, name) for name in mercury_mcp.__all__)
 

@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import demo.mercury.permission.Grant;
@@ -25,7 +24,6 @@ import org.springframework.stereotype.Component;
 @Component
 final class PermissionPolicy {
     private static final Logger log = LoggerFactory.getLogger(PermissionPolicy.class);
-    static final Set<String> IDENTITIES = Set.of("research", "customer", "admin");
     private final PermissionProvider provider;
     private final String environment;
     private final String namespace;
@@ -37,13 +35,11 @@ final class PermissionPolicy {
             new Snapshot(null, Map.of(), null, null, Instant.MIN, null));
     private volatile String lastFailure;
     private volatile long sourceReads;
-    private Instant nextPoll = Instant.MIN;
-    private int outages;
 
     @Autowired
     PermissionPolicy(PermissionProvider provider,
             @Value("${spring.ai.alibaba.mcp.nacos.namespace:public}") String namespace,
-            @Value("${mercury.mcp.permission.mode:XINGYUN}") String mode,
+            @Value("${mercury.mcp.permission.mode:LOCAL}") String mode,
             @Value("${mercury.mcp.environment:local}") String environment,
             @Value("${mercury.mcp.permission.max-stale-ms:300000}") long maxStaleMs,
             @Value("${mercury.mcp.permission.min-version:1}") long minimumVersion) {
@@ -70,7 +66,7 @@ final class PermissionPolicy {
         this.environment = environment;
         this.maxStale = Duration.ofMillis(maxStaleMs);
         this.clock = clock;
-        if ("XINGYUN".equals(mode)) refresh();
+        if ("LOCAL".equals(mode)) refresh();
     }
 
     Snapshot current() {
@@ -102,20 +98,7 @@ final class PermissionPolicy {
                   String lastFailure, Instant publishedAt, Instant loadedAt, Instant confirmedAt,
                   Instant validUntil, boolean effective, long sourceReads, long minimumVersion, String validator) {}
 
-    @Scheduled(fixedDelayString = "${mercury.mcp.permission.refresh-ms:100}")
-    synchronized void poll() {
-        if (clock.instant().isBefore(nextPoll)) return;
-        refresh();
-        if ("ADMIN_UNAVAILABLE".equals(lastFailure) || "SOURCE_UNAVAILABLE".equals(lastFailure)
-                || lastFailure != null && lastFailure.startsWith("ADMIN_HTTP_5")) {
-            outages = Math.min(outages + 1, 5);
-            nextPoll = clock.instant().plusMillis(100L << outages);
-        } else {
-            outages = 0;
-            nextPoll = Instant.MIN;
-        }
-    }
-
+    @Scheduled(fixedDelayString = "${mercury.mcp.permission.refresh-ms:1000}")
     synchronized void refresh() {
         try {
             sourceReads++;
@@ -189,7 +172,7 @@ final class PermissionPolicy {
         Decision decide(McpIdentity identity, String name) {
             if (identity == null || name == null || !snapshot.valid(at)) return Decision.DENIED;
             var entry = snapshot.tools().get(name);
-            if (entry == null || !entry.publication().exposure()
+            if (entry == null
                     || entry.grants().stream().noneMatch(grant -> grant.matches(identity, at))) return Decision.DENIED;
             return entry.publication().published() && entry.publication().asset().equals(available.get(name))
                     ? Decision.ALLOW : Decision.OFFLINE;

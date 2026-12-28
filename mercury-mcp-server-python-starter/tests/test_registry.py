@@ -1,5 +1,3 @@
-"""M4-03 isolated adapter fixtures, no Nacos process. NOT_RUN until M7."""
-
 import asyncio
 import copy
 import json

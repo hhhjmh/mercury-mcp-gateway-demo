@@ -32,7 +32,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 
-/** M3-01 组件与 M3-02 模拟。NOT_RUN，留到 M7，无网络。 */
+/** 独立组件和模拟调用，无需 Nacos。 */
 public final class M3Checks {
     private static final String SECRET = "sensitive-test-token";
     private static final ObjectMapper JSON = new ObjectMapper();

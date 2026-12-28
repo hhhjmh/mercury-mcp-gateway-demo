@@ -91,9 +91,8 @@ class ToolAdministration implements ApplicationRunner {
         var entry = snapshot.tools().get(tool.gatewayName());
         boolean published = snapshot.valid(access.at()) && entry != null
                 && entry.publication().asset().equals(catalog.asset(tool)) && entry.publication().published();
-        boolean exposed = published && entry.publication().exposure();
         return new ToolStatus(tool.name(), tool.gatewayName(), tool.server(), state.definition().getDescription(),
-                published, exposed, registered, available && exposed, inSync, snapshot.version(),
+                published, registered, available && published, inSync, snapshot.version(),
                 lastFailure.getOrDefault(tool, inSync ? "IN_SYNC" : "PENDING"), catalog.asset(tool),
                 state.definition().getInputSchema(), state.outputSchema(), state.server().getProtocol(),
                 state.instances(), state.healthy(), state.routable(), state.revision());
@@ -111,7 +110,7 @@ class ToolAdministration implements ApplicationRunner {
     }
 
     record ToolStatus(String toolName, String gatewayToolName, String mcpServer, String description,
-                      boolean published, boolean exposed, boolean gatewayRegistered, boolean callable, boolean inSync,
+                      boolean published, boolean gatewayRegistered, boolean callable, boolean inSync,
                       long policyVersion, String lastSyncResult, ToolAsset asset,
                       Map<String, Object> inputSchema, com.fasterxml.jackson.databind.JsonNode outputSchema,
                       String protocol, List<ToolCatalog.Endpoint> instances, boolean healthy, boolean routable, String revision) {

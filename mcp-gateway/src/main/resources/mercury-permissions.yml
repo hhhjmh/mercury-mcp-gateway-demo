@@ -1,31 +1,29 @@
-# XINGYUN 示例。ADMIN 接受相同结构的 JSON 草稿。
+# 仅授权两个演示订单工具。外部文件每次修改都要递增 version。
 schemaVersion: 2
 version: 1
 assets:
-  - asset: {environment: local, namespace: public, serverId: mercury-research, originalToolName: queryResult}
+  - asset: {environment: local, namespace: public, serverId: mercury-orders, originalToolName: queryOrder}
     published: true
-    exposure: true
-  - asset: {environment: local, namespace: public, serverId: mercury-customer, originalToolName: queryCustomer}
+  - asset: {environment: local, namespace: public, serverId: mercury-orders-python, originalToolName: queryOrder}
     published: true
-    exposure: true
 grants:
-  - asset: {environment: local, namespace: public, serverId: mercury-research, originalToolName: queryResult}
-    application: mercury-demo
+  - asset: {environment: local, namespace: public, serverId: mercury-orders, originalToolName: queryOrder}
+    application: order-demo
     subjectType: DEPARTMENT
-    subjectId: research
+    subjectId: orders
     enabled: true
-  - asset: {environment: local, namespace: public, serverId: mercury-research, originalToolName: queryResult}
-    application: mercury-demo
-    subjectType: ROLE
-    subjectId: mcp-admin
+  - asset: {environment: local, namespace: public, serverId: mercury-orders, originalToolName: queryOrder}
+    application: order-demo
+    subjectType: APPLICATION
+    subjectId: order-demo
     enabled: true
-  - asset: {environment: local, namespace: public, serverId: mercury-customer, originalToolName: queryCustomer}
-    application: mercury-demo
+  - asset: {environment: local, namespace: public, serverId: mercury-orders-python, originalToolName: queryOrder}
+    application: order-demo
     subjectType: DEPARTMENT
-    subjectId: customer
+    subjectId: orders
     enabled: true
-  - asset: {environment: local, namespace: public, serverId: mercury-customer, originalToolName: queryCustomer}
-    application: mercury-demo
-    subjectType: ROLE
-    subjectId: mcp-admin
+  - asset: {environment: local, namespace: public, serverId: mercury-orders-python, originalToolName: queryOrder}
+    application: order-demo
+    subjectType: APPLICATION
+    subjectId: order-demo
     enabled: true

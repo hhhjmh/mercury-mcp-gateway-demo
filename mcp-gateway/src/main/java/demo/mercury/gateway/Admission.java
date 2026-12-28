@@ -8,7 +8,6 @@ import demo.mercury.permission.CallAudit.Outcome;
 import demo.mercury.permission.CallAudit.Stage;
 import demo.mercury.permission.McpIdentity;
 import demo.mercury.permission.ToolAsset;
-import org.springframework.web.servlet.function.ServerRequest;
 
 /** Created once per HTTP request after entrance verification. No session or thread state. */
 record Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop,
@@ -62,15 +61,8 @@ record Admission(McpIdentity identity, ToolAsset asset, long version, Hop hop,
     }
 
     record Hop(String traceId, String requestId, String parentRequestId, long started) {
-        static Hop from(ServerRequest request) {
-            var trace = validated(request, McpIdentity.TRACE_HEADER);
-            return new Hop(trace == null ? UUID.randomUUID().toString() : trace, UUID.randomUUID().toString(),
-                    validated(request, McpIdentity.REQUEST_HEADER), System.nanoTime());
-        }
-
-        private static String validated(ServerRequest request, String header) {
-            var values = request.headers().header(header);
-            return values.size() == 1 && values.get(0).matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}") ? values.get(0) : null;
+        static Hop create() {
+            return new Hop(UUID.randomUUID().toString(), UUID.randomUUID().toString(), null, System.nanoTime());
         }
     }
 }

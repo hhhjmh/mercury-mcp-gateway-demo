@@ -1,115 +1,149 @@
 package demo.mercury.admin;
 
-import java.nio.charset.StandardCharsets;
+import demo.mercury.permission.*;
 import java.security.MessageDigest;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.UUID;
-
-import jakarta.servlet.Filter;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.context.annotation.Bean;
-import org.springframework.core.env.Environment;
-import org.springframework.util.Assert;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @SpringBootApplication
-@RestController
-public class AdminServerApplication {
+public class AdminServerApplication implements WebMvcConfigurer {
     public static void main(String[] args) {
         SpringApplication.run(AdminServerApplication.class, args);
     }
 
-    @GetMapping("/api/admin/me")
-    AdminActor me(@RequestAttribute AdminActor actor) { return actor; }
+    private final String admin;
+    private final String internal;
 
-    @Bean
-    @ConditionalOnProperty(name = "mercury.admin.identity-source", havingValue = "MOCK")
-    AdminIdentitySource mockManagers(Environment env) {
-        var actors = new LinkedHashMap<String, AdminActor>();
-        String platform = env.getRequiredProperty("mercury.admin.token");
-        Assert.hasText(platform, "MERCURY_ADMIN_TOKEN required");
-        actors.put(platform, new AdminActor("platform", "platform", AdminActor.Role.PLATFORM));
-        for (String dept : java.util.List.of("research", "customer")) {
-            for (var role : AdminActor.Role.values()) {
-                if (role == AdminActor.Role.PLATFORM) continue;
-                String token = env.getProperty("MERCURY_" + dept.toUpperCase(java.util.Locale.ROOT) + "_" + role + "_TOKEN", "");
-                if (!token.isBlank()) {
-                    var actor = new AdminActor(dept + "-" + role, dept, role);
-                    Assert.isNull(actors.put(token, actor), "Duplicate management credential");
-                }
-            }
+    AdminServerApplication(@Value("${mercury.admin.token}") String admin,
+                           @Value("${mercury.admin.pull-key}") String internal,
+                           @Value("${mercury.admin.gateway-key}") String catalog) {
+        if (admin.isBlank() || internal.isBlank() || catalog.isBlank()
+                || admin.equals(internal) || admin.equals(catalog) || internal.equals(catalog)) {
+            throw new IllegalArgumentException("Three distinct management credentials required");
         }
-        for (String credential : actors.keySet()) {
-            Assert.isTrue(!credential.equals(env.getProperty("mercury.admin.pull-key"))
-                    && !credential.equals(env.getProperty("mercury.admin.gateway-key"))
-                    && !credential.equals(env.getProperty("MERCURY_INTERNAL_KEY"))
-                    && !credential.matches("(research|customer|admin|application|order-[a-z]+)-token"),
-                    "Use independent management credentials");
+        this.admin = admin;
+        this.internal = internal;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        protect(registry, "/api/**", admin);
+        protect(registry, "/internal/**", internal);
+    }
+
+    private static void protect(InterceptorRegistry registry, String pattern, String credential) {
+        byte[] expected = ("Bearer " + credential).getBytes(StandardCharsets.UTF_8);
+        registry.addInterceptor(new HandlerInterceptor() {
+            @Override
+            public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {
+                res.setHeader("Cache-Control", "no-store");
+                var headers = Collections.list(req.getHeaders("Authorization"));
+                if (headers.size() == 1 && MessageDigest.isEqual(expected, headers.get(0).getBytes(StandardCharsets.UTF_8)))
+                    return true;
+                res.setStatus(401);
+                return false;
+            }
+        }).addPathPatterns(pattern);
+    }
+}
+
+@RestController
+class Routes {
+    private final PermissionStore store;
+    private final DirectoryClient gateway;
+    private final JdbcTemplate db;
+    private final AssetScope scope;
+
+    Routes(PermissionStore store, DirectoryClient gateway, JdbcTemplate db, AssetScope scope) {
+        this.store = store;
+        this.gateway = gateway;
+        this.db = db;
+        this.scope = scope;
+    }
+
+    @GetMapping("/internal/permissions/current")
+    ResponseEntity<byte[]> snapshot(@RequestHeader(value="If-None-Match", required=false) String previous) {
+        byte[] body = store.encode(store.current());
+        String tag = PermissionConfigDocument.entityTag(body);
+        if (tag.equals(previous)) return ResponseEntity.status(304).eTag(tag).build();
+        return ResponseEntity.ok().eTag(tag).contentType(MediaType.APPLICATION_JSON).body(body);
+    }
+
+    @PostMapping("/internal/calls")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void append(@RequestBody CallAudit event) {
+        var asset = event.asset();
+        if (asset != null) scope.check(asset);
+        db.update("""
+                INSERT INTO mcp_call_log(env,ns,server_id,tool_name,application,subject_ref,outcome,
+                trace_id,request_id,elapsed_us,policy_version) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """,scope.environment(), scope.namespace(), asset == null ? null : asset.serverId(),
+                asset == null ? null : asset.originalToolName(), event.application(), event.subjectRef(),
+                event.outcome().name(), event.traceId(), event.requestId(), event.elapsedUs(), event.policyVersion());
+    }
+
+    @GetMapping("/api/admin/view")
+    PermissionStore.View view() { return store.view(); }
+
+    @GetMapping("/api/admin/status")
+    Object status() { return Map.of("status", gateway.status(), "tools", gateway.tools()); }
+
+    @PostMapping("/api/admin/sync")
+    void sync() { store.sync(gateway.tools()); }
+
+    record Switch(long version, ToolAsset asset, Boolean published) {}
+    record Change(long version, Grant grant) {}
+
+    @PutMapping("/api/admin/tool")
+    void tool(@RequestBody Switch change) {
+        if (change.asset() == null || change.published() == null) throw new IllegalArgumentException();
+        store.publish(change.version(), change.asset(), change.published());
+    }
+
+    @PutMapping("/api/admin/grant")
+    void grant(@RequestBody Change change) { store.authorize(change.version(), change.grant(), false); }
+
+    @PostMapping("/api/admin/revoke")
+    void revoke(@RequestBody Change change) { store.authorize(change.version(), change.grant(), true); }
+
+    @GetMapping("/api/admin/logs")
+    Object logs(@RequestParam(defaultValue="false") boolean management,
+                @RequestParam(defaultValue="0") int page,
+                @RequestParam(defaultValue="") String keyword,
+                @RequestParam(required=false) java.time.Instant since,
+                @RequestParam(required=false) java.time.Instant until) {
+        if (page < 0 || page > 100000 || keyword.length() > 160) throw new IllegalArgumentException();
+        var sql = new StringBuilder(management ? "SELECT * FROM mcp_admin_log" : "SELECT * FROM mcp_call_log");
+        sql.append(" WHERE env=? AND ns=?");
+        var args = new ArrayList<Object>(List.of(scope.environment(), scope.namespace()));
+        if (!keyword.isBlank()) {
+            String fields = management ? "target,operation,actor" : "server_id,tool_name,application,subject_ref,outcome,trace_id,request_id";
+            sql.append(" AND LOCATE(LOWER(?),LOWER(CONCAT_WS(' '," + fields + ")))>0");
+            args.add(keyword);
         }
-        return header -> {
-            for (var entry : actors.entrySet()) {
-                if (matches(header, entry.getKey())) return entry.getValue();
-            }
-            return null;
-        };
+        if (since != null) { sql.append(" AND recorded_at>=?"); args.add(since); }
+        if (until != null) { sql.append(" AND recorded_at<=?"); args.add(until); }
+        sql.append(" ORDER BY id DESC LIMIT 50 OFFSET ?");
+        args.add(page * 50);
+        return db.queryForList(sql.toString(), args.toArray());
     }
 
-    @Bean
-    FilterRegistrationBean<Filter> policyAuthentication(AdminIdentitySource source, ManagementAudit audit,
-            @Value("${mercury.admin.pull-key}") String pullKey,
-            @Value("${mercury.admin.gateway-key}") String catalogKey,
-            @Value("${MERCURY_INTERNAL_KEY:}") String internalKey) {
-        Assert.hasText(pullKey, "MERCURY_ADMIN_PULL_KEY required");
-        Assert.isTrue(!pullKey.matches("(research|customer|admin|application|order-[a-z]+)-token")
-                && !pullKey.equals(internalKey) && !pullKey.equals(catalogKey), "Use independent service credentials");
-        var filter = new FilterRegistrationBean<Filter>((request, response, chain) -> {
-            var http = (HttpServletRequest) request;
-            var result = (HttpServletResponse) response;
-            result.setHeader("Cache-Control", "no-store");
-            String id = UUID.randomUUID().toString();
-            http.setAttribute("requestId", id);
-            result.setHeader("X-Request-Id", id);
-            var credentials = Collections.list(http.getHeaders("Authorization"));
-            String header = credentials.size() == 1 ? credentials.get(0) : "";
-            boolean internal = http.getRequestURI().equals(http.getContextPath() + "/internal/permissions/current");
-            if (internal) {
-                if ("GET".equals(http.getMethod()) && matches(header, pullKey)) {
-                    chain.doFilter(request, response);
-                    return;
-                }
-            } else if (!header.isBlank() && !matches(header, pullKey)) {
-                var actor = source.authenticate(header);
-                if (actor != null) {
-                    http.setAttribute("actor", actor);
-                    boolean finished = false;
-                    try {
-                        chain.doFilter(request, response);
-                        finished = true;
-                    } finally {
-                        if (!finished || result.getStatus() >= 400) audit.failure(http, finished ? result.getStatus() : 500);
-                    }
-                    return;
-                }
-            }
-            result.setHeader("WWW-Authenticate", "Bearer");
-            result.setStatus(401);
-            audit.failure(http, 401);
-        });
-        filter.addUrlPatterns("/*");
-        return filter;
-    }
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    void invalid() {}
 
-    private static boolean matches(String header, String secret) {
-        return MessageDigest.isEqual(("Bearer " + secret).getBytes(StandardCharsets.UTF_8),
-                header.getBytes(StandardCharsets.UTF_8));
-    }
+    @ExceptionHandler(org.springframework.web.client.RestClientException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    void unavailable() {}
 }

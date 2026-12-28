@@ -48,13 +48,8 @@ public final class PermissionConfigDocument {
 
     public static PermissionConfig parse(Object input) {
         var root = map(input);
-        if (!(root.get("schemaVersion") instanceof Integer schema) || (schema != 1 && schema != 2)) {
+        if (!(root.get("schemaVersion") instanceof Integer schema) || schema != 2) {
             throw new IllegalArgumentException("UNSUPPORTED_SCHEMA");
-        }
-        if (schema == 1) {
-            optionalFields(root, Set.of("schemaVersion", "version", "servers"), Set.of("publishedAt"));
-            var servers = list(root.get("servers")).stream().map(item -> server(map(item))).toList();
-            return PermissionConfig.migrate(version(root.get("version")), timestamp(root, "publishedAt"), servers);
         }
         optionalFields(root, Set.of("schemaVersion", "version", "assets", "grants"), Set.of("publishedAt", "expiresAt"));
         return new PermissionConfig(schema, version(root.get("version")), timestamp(root, "publishedAt"),
@@ -63,9 +58,9 @@ public final class PermissionConfigDocument {
     }
 
     private static PermissionConfig.Publication publication(Map<?, ?> entry) {
-        fields(entry, Set.of("asset", "published", "exposure"));
+        fields(entry, Set.of("asset", "published"));
         return new PermissionConfig.Publication(asset(map(entry.get("asset"))),
-                bool(entry.get("published")), bool(entry.get("exposure")));
+                bool(entry.get("published")));
     }
 
     private static ToolAsset asset(Map<?, ?> item) {
@@ -98,24 +93,6 @@ public final class PermissionConfigDocument {
                 || value.keySet().stream().anyMatch(key -> !required.contains(key) && !optional.contains(key))) {
             throw new IllegalArgumentException("INVALID_POLICY_FIELDS");
         }
-    }
-
-    private static ServerPermissionConfig server(Map<?, ?> server) {
-        fields(server, Set.of("namespace", "name", "tools"));
-        return new ServerPermissionConfig(string(server.get("namespace")), string(server.get("name")),
-                list(server.get("tools")).stream().map(item -> tool(map(item))).toList());
-    }
-
-    private static ToolPermissionConfig tool(Map<?, ?> tool) {
-        fields(tool, Set.of("name", "exposure", "permission"));
-        if (!(tool.get("exposure") instanceof Boolean exposure)) {
-            throw new IllegalArgumentException("INVALID_EXPOSURE");
-        }
-        var rules = map(tool.get("permission"));
-        fields(rules, Set.of("applications", "departments", "roles", "users"));
-        return new ToolPermissionConfig(string(tool.get("name")), exposure,
-                new ToolPermission(strings(rules.get("applications")), strings(rules.get("departments")),
-                        strings(rules.get("roles")), strings(rules.get("users"))));
     }
 
     private static long version(Object value) {
@@ -151,10 +128,6 @@ public final class PermissionConfigDocument {
             return entries;
         }
         throw new IllegalArgumentException("INVALID_LIST");
-    }
-
-    private static List<String> strings(Object value) {
-        return list(value).stream().map(PermissionConfigDocument::string).toList();
     }
 
     private static String string(Object value) {

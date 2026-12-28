@@ -48,37 +48,19 @@ final class DownstreamCalls {
             return GatewayResults.failure(Outcome.UNAUTHENTICATED, fallback, fallback);
         }
         var hop = admission.hop();
-        boolean measure = Boolean.getBoolean("mercury.measure");
-        long begin = System.nanoTime();
-        String phase = "selection";
-        String failure = "none";
-        int selectedPort = 0;
-        long selected = 0, checked = 0, built = 0, initialized = 0, verified = 0;
-        long dispatched = 0, replied = 0, closed = 0;
         try {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             var endpoint = catalog.select(state);
             if (endpoint == null) throw new IllegalStateException("NO_ENDPOINT");
-            selected = System.nanoTime();
-            phase = "firstCheck";
             var current = catalog.live(asset, state);
             int port = ToolCatalog.choose(current, endpoint.getIp(), endpoint.getPort());
-            checked = System.nanoTime();
-            selectedPort = port;
-            phase = "create";
             var transport = transport(current, port);
             var client = McpClient.sync(transport).requestTimeout(timeout).initializationTimeout(timeout)
                     .enableCallToolSchemaCaching(false).build();
             try {
-                built = System.nanoTime();
-                phase = "initialize";
                 client.initialize();
-                initialized = System.nanoTime();
-                phase = "secondCheck";
                 // Initialization can take seconds. Reconfirm this exact member before signing and dispatch.
                 ToolCatalog.choose(catalog.live(asset, state), "127.0.0.1", port);
-                verified = System.nanoTime();
-                phase = "sign";
                 Map<String, Object> meta = signingKey == null ? Map.of() : Map.of(GatewayToken.FIELD,
                         GatewayToken.issue(signingKey, issuer, admission.identity(), asset, hop.traceId(),
                                 hop.requestId(), admission.version(), java.time.Instant.now()));
@@ -87,11 +69,7 @@ final class DownstreamCalls {
                 if (!admission.dispatch()) {
                     return GatewayResults.failure(Outcome.RESULT_UNKNOWN, hop.traceId(), hop.requestId());
                 }
-                phase = "dispatch";
-                dispatched = System.nanoTime();
                 var result = client.callTool(call);
-                replied = System.nanoTime();
-                phase = "reply";
                 if (signingKey != null && result != null && GatewayResults.outcome(result) != Outcome.UNAUTHENTICATED) {
                     admission.evidence(result.meta());
                 }
@@ -106,25 +84,12 @@ final class DownstreamCalls {
                     // A failed teardown cannot replace an explicit business result.
                     org.slf4j.LoggerFactory.getLogger(getClass()).warn("MCP session cleanup failed");
                 }
-                closed = System.nanoTime();
+
             }
         } catch (Exception error) {
-            failure = error.getClass().getSimpleName();
-            return GatewayResults.failure(classify(error, admission.dispatched().get()), hop.traceId(), hop.requestId());
-        } finally {
-            if (measure) {
-                org.slf4j.LoggerFactory.getLogger(getClass()).info(
-                        "mcp timing trace={} request={} phase={} failure={} port={} select={} check={} create={} init={} verify={} dispatch={} reply={} close={} end={}",
-                        hop.traceId(), hop.requestId(), phase, failure, selectedPort,
-                        micros(begin, selected), micros(begin, checked), micros(begin, built),
-                        micros(begin, initialized), micros(begin, verified), micros(begin, dispatched),
-                        micros(begin, replied), micros(begin, closed), micros(begin, System.nanoTime()));
-            }
-        }
-    }
 
-    private static long micros(long start, long mark) {
-        return mark == 0 ? -1 : (mark - start) / 1000;
+            return GatewayResults.failure(classify(error, admission.dispatched().get()), hop.traceId(), hop.requestId());
+        }
     }
 
     static Outcome classify(Exception error, boolean dispatched) {

@@ -60,7 +60,7 @@ final class PermissionTransport implements McpStreamableServerTransportProvider 
 
     private final ToolCatalog catalog;
     private final PermissionPolicy policy;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.beans.factory.annotation.Autowired
     private AuditJournal journal;
     private java.util.function.Consumer<String> releaseSession = ignored -> {};
 
