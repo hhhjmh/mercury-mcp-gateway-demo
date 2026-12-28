@@ -170,8 +170,7 @@ final class AuditJournal {
                 "keyId", Objects.toString(subjects.keyId(), "UNAVAILABLE"));
     }
 
-    AuditQuery.Page query(AuditQuery.Calls request) throws SQLException {
-        var values = new ArrayList<Object>();
+    static String querySql(AuditQuery.Calls request, List<Object> values) {
         String where = " WHERE (environment=? AND ns=?)";
         values.add(request.environment());
         values.add(request.namespace());
@@ -196,7 +195,12 @@ final class AuditJournal {
         } else {
             where = " WHERE ((environment=? AND ns=?) OR environment IS NULL)";
         }
-        String sql = "SELECT * FROM call_audit" + where + request.filter().clause(values, true);
+        return "SELECT * FROM call_audit" + where + request.filter().clause(values, true);
+    }
+
+    AuditQuery.Page query(AuditQuery.Calls request) throws SQLException {
+        var values = new ArrayList<Object>();
+        String sql = querySql(request, values);
         try (var db = open(); var ps = db.prepareStatement(sql)) {
             bind(ps, values);
             try (var rs = ps.executeQuery()) {

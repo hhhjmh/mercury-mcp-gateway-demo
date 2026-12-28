@@ -32,6 +32,11 @@ async def bridge(lab):
     # Guard also routes the local browser here to delay real responses.
     async def forward(req):
         policy = req.path == "/internal/permissions/current"
+        if req.path.endswith("permission-status") and getattr(lab, "slow", None):
+            received, release = lab.slow
+            lab.slow = None
+            received.set()
+            await asyncio.wait_for(release.wait(), 3)
         if policy and lab.hold and req.headers.get("If-None-Match") == lab.hold:
             return web.Response(status=304, headers={"ETag": lab.hold})
         if policy and lab.pause:
