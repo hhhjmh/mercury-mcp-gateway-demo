@@ -1,0 +1,1199 @@
+{
+  "info": {
+    "name": "Mercury-MCP-Lifecycle",
+    "_postman_id": "0cfda572-f489-4dbe-a318-146aaaa00004",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "按编号单击，不可整包连跑。01–09 配合 ADMIN 页面，10 为 LOCAL 停复机。"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Mercury MCP · 单一回环实例。会话只存运行时变量，关闭后删除。",
+          "const env = k => pm.environment.get(k);",
+          "const gw = env(\"gatewayUrl\"), proto = env(\"protocol\");",
+          "const tool = lang => env(lang === \"J\" ? \"javaTool\" : \"pythonTool\");",
+          "const check = (title, fn) => pm.test(title, fn);",
+          "const eq = (a, b) => pm.expect(a).to.eql(b);",
+          "const required = (a, msg) => { if (!a) throw Error(msg); };",
+          "const parse = (r, id) => {",
+          "  const text = r.text().trim();",
+          "  const events = text.split(/\\r?\\n\\r?\\n/).map(block => block.split(/\\r?\\n/)",
+          "    .filter(line => line.startsWith(\"data:\")).map(line => line.slice(5).trimStart()).join(\"\\n\")).filter(Boolean);",
+          "  const list = (events.length ? events : [text]).map(raw => JSON.parse(raw));",
+          "  const hits = list.filter(x => x.id === id && x.jsonrpc === \"2.0\");",
+          "  required(hits.length === 1, \"没有唯一匹配的 JSON-RPC 响应 \" + id);",
+          "  return hits[0];",
+          "};",
+          "const initParams = () => ({protocolVersion:proto,capabilities:{},clientInfo:{name:\"mercury-postman\",version:\"2.0\"}});",
+          "const headers = (token, session) => {",
+          "  const h = {Accept:\"application/json, text/event-stream\",\"Content-Type\":\"application/json\",Authorization:\"Bearer \"+token};",
+          "  if (session) { h[\"Mcp-Session-Id\"]=session.sid; h[\"MCP-Protocol-Version\"]=session.version; }",
+          "  return h;",
+          "};",
+          "function rpc(token, s, method, params, id, cb) {",
+          "  const req = {url:gw, method:method?\"POST\":\"DELETE\", header:headers(token,s)};",
+          "  if (method) req.body={mode:\"raw\",raw:JSON.stringify({jsonrpc:\"2.0\",method,params,id})};",
+          "  pm.sendRequest(req, (err,r) => { if(err) throw err; cb(r); });",
+          "}",
+          "function opened(r) {",
+          "  eq(r.code,200);",
+          "  const data=parse(r,1); eq(data.error,undefined);",
+          "  eq(data.result.protocolVersion,proto);",
+          "  required(data.result.capabilities.tools,\"未协商 tools\");",
+          "  const sid=r.headers.get(\"Mcp-Session-Id\");",
+          "  required(sid,\"缺少 Mcp-Session-Id\");",
+          "  return {sid,version:data.result.protocolVersion};",
+          "}",
+          "function automatic(token, next) {",
+          "  rpc(token,null,\"initialize\",initParams(),1,r=>{",
+          "    const s=opened(r);",
+          "    rpc(token,s,\"notifications/initialized\",{},undefined,res=>{",
+          "      if(res.code!==202) { rpc(token,s,null,{},undefined,()=>{}); throw Error(\"初始化通知失败 \"+res.code); }",
+          "      next(s);",
+          "    });",
+          "  });",
+          "}",
+          "function callCheck(r,id,lang,want) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,id);",
+          "  if(typeof want===\"number\"){",
+          "    eq(msg.error.code,want);",
+          "    required(!msg.result && msg.error.data.traceId && msg.error.data.requestId,\"拒绝响应不完整\");",
+          "    return;",
+          "  }",
+          "  eq(msg.error,undefined);",
+          "  const result=msg.result;",
+          "  if(want===\"SHIPPED\") {",
+          "    eq(result.isError,false);",
+          "    const obj=result.structuredContent || JSON.parse(result.content[0].text);",
+          "    eq(obj,{orderId:env(\"orderId\"),status:want,source:tool(lang).split(\"_tools_\")[0]});",
+          "  } else {",
+          "    eq(result.isError,true); eq(JSON.parse(result.content[0].text).code,want);",
+          "  }",
+          "}",
+          "function listCheck(r, expected) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,2); eq(msg.error,undefined);",
+          "  const list=msg.result.tools;",
+          "  required(!msg.result.nextCursor,\"需核实后续页\");",
+          "  eq(list.map(t=>t.name).sort(),expected.split(\"\").map(tool).sort());",
+          "  list.forEach(t=>{",
+          "    eq(t.inputSchema.type,\"object\");",
+          "    eq(t.inputSchema.properties.orderId.type,\"string\");",
+          "    pm.expect(t.inputSchema.required).to.include(\"orderId\");",
+          "  });",
+          "}",
+          "function verifyOrders(s, token, tests, done) {",
+          "  if(!tests.length) return done();",
+          "  const [lang,want]=tests.shift();",
+          "  rpc(token,s,\"tools/call\",{name:tool(lang),arguments:{orderId:env(want===\"ACCESS_DENIED\"?\"deniedOrderId\":\"orderId\")}},3,r=>{",
+          "    check(tool(lang)+\" → \"+want,()=>callCheck(r,3,lang,want));",
+          "    verifyOrders(s,token,tests,done);",
+          "  });",
+          "}",
+          "",
+          "const c = {",
+          " \"01 创建并通知 · 仅一次\": {",
+          "  \"op\": \"init\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"hold\": true,",
+          "  \"autoNotify\": true",
+          " },",
+          " \"02 新工具默认拒绝\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32001",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    -32001",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"03 上架未授权\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32001",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    -32001",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"04 部门授权与数据范围\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"J\",",
+          "    \"ACCESS_DENIED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"ACCESS_DENIED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"05 撤销 Java · 保持原会话\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"P\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32001",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"06 重新授权 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"07 保留授权下架 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"P\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32002",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"08 重新上架 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"09 关闭原始 Session\": {",
+          "  \"op\": \"close\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"hold\": true",
+          " },",
+          " \"仅 Java · 停 Python\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"J\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    -32002",
+          "   ]",
+          "  ]",
+          " },",
+          " \"Python 恢复 · 共存\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ]",
+          " },",
+          " \"仅 Python · 停 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"P\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32002",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ]",
+          " },",
+          " \"Java 恢复 · 共存\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ]",
+          " }",
+          "}[pm.info.requestName];",
+          "required(c,'请求名称不匹配，请重新导入');",
+          "const key = \"activeMcp\";",
+          "const blocked = msg => { if(pm.execution && pm.execution.skipRequest) pm.execution.skipRequest(); throw Error(msg); };",
+          "if(gw!==\"http://127.0.0.1:8080/mcp\" || !proto || !tool(\"J\") || !tool(\"P\")) blocked(\"请先选 Mercury-MCP-Local 环境\");",
+          "const cache = pm.collectionVariables.get(key);",
+          "const apply = s => { pm.variables.set(\"_sid\",s.sid); pm.variables.set(\"_version\",s.version); };",
+          "if(c.op===\"init\") {",
+          "  if(c.hold && cache) blocked(\"请先关闭上次原会话\");",
+          "} else if(c.hold) {",
+          "  if(!cache) blocked(\"原会话不存在，请从第一步开始\");",
+          "  const s=JSON.parse(cache);",
+          "  if(s.url!==gw || s.version!==proto || (!s.ready && ![\"notify\",\"close\"].includes(c.op))) blocked(\"请检查环境和通知步骤\");",
+          "  apply(s);",
+          "} else {",
+          "  automatic(env((c.cross?\"user\":c.as)+\"Token\"),apply);",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Mercury MCP · 单一回环实例。会话只存运行时变量，关闭后删除。",
+          "const env = k => pm.environment.get(k);",
+          "const gw = env(\"gatewayUrl\"), proto = env(\"protocol\");",
+          "const tool = lang => env(lang === \"J\" ? \"javaTool\" : \"pythonTool\");",
+          "const check = (title, fn) => pm.test(title, fn);",
+          "const eq = (a, b) => pm.expect(a).to.eql(b);",
+          "const required = (a, msg) => { if (!a) throw Error(msg); };",
+          "const parse = (r, id) => {",
+          "  const text = r.text().trim();",
+          "  const events = text.split(/\\r?\\n\\r?\\n/).map(block => block.split(/\\r?\\n/)",
+          "    .filter(line => line.startsWith(\"data:\")).map(line => line.slice(5).trimStart()).join(\"\\n\")).filter(Boolean);",
+          "  const list = (events.length ? events : [text]).map(raw => JSON.parse(raw));",
+          "  const hits = list.filter(x => x.id === id && x.jsonrpc === \"2.0\");",
+          "  required(hits.length === 1, \"没有唯一匹配的 JSON-RPC 响应 \" + id);",
+          "  return hits[0];",
+          "};",
+          "const initParams = () => ({protocolVersion:proto,capabilities:{},clientInfo:{name:\"mercury-postman\",version:\"2.0\"}});",
+          "const headers = (token, session) => {",
+          "  const h = {Accept:\"application/json, text/event-stream\",\"Content-Type\":\"application/json\",Authorization:\"Bearer \"+token};",
+          "  if (session) { h[\"Mcp-Session-Id\"]=session.sid; h[\"MCP-Protocol-Version\"]=session.version; }",
+          "  return h;",
+          "};",
+          "function rpc(token, s, method, params, id, cb) {",
+          "  const req = {url:gw, method:method?\"POST\":\"DELETE\", header:headers(token,s)};",
+          "  if (method) req.body={mode:\"raw\",raw:JSON.stringify({jsonrpc:\"2.0\",method,params,id})};",
+          "  pm.sendRequest(req, (err,r) => { if(err) throw err; cb(r); });",
+          "}",
+          "function opened(r) {",
+          "  eq(r.code,200);",
+          "  const data=parse(r,1); eq(data.error,undefined);",
+          "  eq(data.result.protocolVersion,proto);",
+          "  required(data.result.capabilities.tools,\"未协商 tools\");",
+          "  const sid=r.headers.get(\"Mcp-Session-Id\");",
+          "  required(sid,\"缺少 Mcp-Session-Id\");",
+          "  return {sid,version:data.result.protocolVersion};",
+          "}",
+          "function automatic(token, next) {",
+          "  rpc(token,null,\"initialize\",initParams(),1,r=>{",
+          "    const s=opened(r);",
+          "    rpc(token,s,\"notifications/initialized\",{},undefined,res=>{",
+          "      if(res.code!==202) { rpc(token,s,null,{},undefined,()=>{}); throw Error(\"初始化通知失败 \"+res.code); }",
+          "      next(s);",
+          "    });",
+          "  });",
+          "}",
+          "function callCheck(r,id,lang,want) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,id);",
+          "  if(typeof want===\"number\"){",
+          "    eq(msg.error.code,want);",
+          "    required(!msg.result && msg.error.data.traceId && msg.error.data.requestId,\"拒绝响应不完整\");",
+          "    return;",
+          "  }",
+          "  eq(msg.error,undefined);",
+          "  const result=msg.result;",
+          "  if(want===\"SHIPPED\") {",
+          "    eq(result.isError,false);",
+          "    const obj=result.structuredContent || JSON.parse(result.content[0].text);",
+          "    eq(obj,{orderId:env(\"orderId\"),status:want,source:tool(lang).split(\"_tools_\")[0]});",
+          "  } else {",
+          "    eq(result.isError,true); eq(JSON.parse(result.content[0].text).code,want);",
+          "  }",
+          "}",
+          "function listCheck(r, expected) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,2); eq(msg.error,undefined);",
+          "  const list=msg.result.tools;",
+          "  required(!msg.result.nextCursor,\"需核实后续页\");",
+          "  eq(list.map(t=>t.name).sort(),expected.split(\"\").map(tool).sort());",
+          "  list.forEach(t=>{",
+          "    eq(t.inputSchema.type,\"object\");",
+          "    eq(t.inputSchema.properties.orderId.type,\"string\");",
+          "    pm.expect(t.inputSchema.required).to.include(\"orderId\");",
+          "  });",
+          "}",
+          "function verifyOrders(s, token, tests, done) {",
+          "  if(!tests.length) return done();",
+          "  const [lang,want]=tests.shift();",
+          "  rpc(token,s,\"tools/call\",{name:tool(lang),arguments:{orderId:env(want===\"ACCESS_DENIED\"?\"deniedOrderId\":\"orderId\")}},3,r=>{",
+          "    check(tool(lang)+\" → \"+want,()=>callCheck(r,3,lang,want));",
+          "    verifyOrders(s,token,tests,done);",
+          "  });",
+          "}",
+          "",
+          "const c = {",
+          " \"01 创建并通知 · 仅一次\": {",
+          "  \"op\": \"init\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"hold\": true,",
+          "  \"autoNotify\": true",
+          " },",
+          " \"02 新工具默认拒绝\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32001",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    -32001",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"03 上架未授权\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32001",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    -32001",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"04 部门授权与数据范围\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"J\",",
+          "    \"ACCESS_DENIED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"ACCESS_DENIED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"05 撤销 Java · 保持原会话\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"P\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32001",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"06 重新授权 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"07 保留授权下架 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"P\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32002",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"08 重新上架 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ],",
+          "  \"hold\": true",
+          " },",
+          " \"09 关闭原始 Session\": {",
+          "  \"op\": \"close\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"hold\": true",
+          " },",
+          " \"仅 Java · 停 Python\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"J\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    -32002",
+          "   ]",
+          "  ]",
+          " },",
+          " \"Python 恢复 · 共存\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ]",
+          " },",
+          " \"仅 Python · 停 Java\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"P\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    -32002",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ]",
+          " },",
+          " \"Java 恢复 · 共存\": {",
+          "  \"op\": \"list\",",
+          "  \"as\": \"user\",",
+          "  \"http\": 200,",
+          "  \"visible\": \"JP\",",
+          "  \"tests\": [",
+          "   [",
+          "    \"J\",",
+          "    \"SHIPPED\"",
+          "   ],",
+          "   [",
+          "    \"P\",",
+          "    \"SHIPPED\"",
+          "   ]",
+          "  ]",
+          " }",
+          "}[pm.info.requestName];",
+          "required(c,'请求名称不匹配，请重新导入');",
+          "const res=pm.response, key=\"activeMcp\";",
+          "const owner=env((c.cross?\"user\":c.as)+\"Token\");",
+          "const release = s => rpc(owner,s,null,{},undefined,r=>check(\"自动关闭临时会话\",()=>eq(r.code,200)));",
+          "check(\"HTTP \"+c.http,()=>eq(res.code,c.http));",
+          "if(c.op===\"init\" && res.code===200) {",
+          "  const s=opened(res);",
+          "  check(\"协商协议及会话\",()=>eq(s.version,proto));",
+          "  if(c.hold) pm.collectionVariables.set(key,JSON.stringify({...s,url:gw,ready:false}));",
+          "  if(c.autoNotify || !c.hold) rpc(owner,s,\"notifications/initialized\",{},undefined,r=>{",
+          "    check(\"初始化通知\",()=>eq(r.code,202));",
+          "    if(c.hold && r.code===202) pm.collectionVariables.set(key,JSON.stringify({...s,url:gw,ready:true}));",
+          "    if(!c.hold) release(s);",
+          "  });",
+          "} else if(c.op===\"notify\" && res.code===202) {",
+          "  const s=JSON.parse(pm.collectionVariables.get(key)); s.ready=true; pm.collectionVariables.set(key,JSON.stringify(s));",
+          "} else if(c.op===\"close\") {",
+          "  if([200,404].includes(res.code))pm.collectionVariables.unset(key);",
+          "} else if(c.op!==\"init\" && c.op!==\"notify\") {",
+          "  const s={sid:pm.variables.get(\"_sid\"),version:pm.variables.get(\"_version\")};",
+          "  if(c.hold)check(\"原会话一致\",()=>required(JSON.parse(pm.collectionVariables.get(key)).sid===s.sid,\"会话已变更\"));",
+          "  if(c.http===200) check(c.op===\"list\"?\"可见集合与 Schema\":\"业务结果及错误语义\",()=>c.op===\"list\"?listCheck(res,c.visible):callCheck(res,3,c.lang,c.want));",
+          "  if(c.cross) rpc(owner,s,\"tools/list\",{},2,r=>{check(\"原身份仍可使用\",()=>listCheck(r,\"JP\"));release(s);});",
+          "  else verifyOrders(s,owner,res.code===200?(c.tests||[]):[],()=>{if(!c.hold)release(s);});",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 ADMIN · 建立唯一会话",
+      "description": "仅在全新 ADMIN 测试库开始。点击一次初始化，再执行下方各步，期间不要切换环境、重新初始化或重启 Gateway。",
+      "item": [
+        {
+          "name": "01 创建并通知 · 仅一次",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "description": "仅在全新 ADMIN 测试库开始。点击一次初始化，再执行下方各步，期间不要切换环境、重新初始化或重启 Gateway。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\n    \"protocolVersion\": \"{{protocol}}\",\n    \"capabilities\": {},\n    \"clientInfo\": {\n      \"name\": \"mercury-postman\",\n      \"version\": \"2.0\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 新工具默认拒绝",
+      "description": "页面同步服务目录，不上架。",
+      "item": [
+        {
+          "name": "02 新工具默认拒绝",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "页面同步服务目录，不上架。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 上架未授权",
+      "description": "上架两个 queryOrder，暂不授权。",
+      "item": [
+        {
+          "name": "03 上架未授权",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "上架两个 queryOrder，暂不授权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 部门授权与数据范围",
+      "description": "分别给 order-demo 的 orders 部门授权两个工具。",
+      "item": [
+        {
+          "name": "04 部门授权与数据范围",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "分别给 order-demo 的 orders 部门授权两个工具。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 撤销 Java · 保持原会话",
+      "description": "仅撤销 Java 部门授权。",
+      "item": [
+        {
+          "name": "05 撤销 Java · 保持原会话",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "仅撤销 Java 部门授权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 重新授权 Java",
+      "description": "恢复 Java 部门授权。",
+      "item": [
+        {
+          "name": "06 重新授权 Java",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "恢复 Java 部门授权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 保留授权下架 Java",
+      "description": "下架 Java，不撤权。",
+      "item": [
+        {
+          "name": "07 保留授权下架 Java",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "下架 Java，不撤权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 重新上架 Java",
+      "description": "上架 Java，核对两个调用。",
+      "item": [
+        {
+          "name": "08 重新上架 Java",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "上架 Java，核对两个调用。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 ADMIN · 结束会话",
+      "description": "确认原会话关闭。",
+      "item": [
+        {
+          "name": "09 关闭原始 Session",
+          "request": {
+            "method": "DELETE",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "确认原会话关闭。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 LOCAL · 手动切换实例",
+      "description": "每次按名称单独 Send，先等目录收敛。两种语言均保持 LOCAL 业务授权。",
+      "item": [
+        {
+          "name": "仅 Java · 停 Python",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "每次按名称单独 Send，先等目录收敛。两种语言均保持 LOCAL 业务授权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Python 恢复 · 共存",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "每次按名称单独 Send，先等目录收敛。两种语言均保持 LOCAL 业务授权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "仅 Python · 停 Java",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "每次按名称单独 Send，先等目录收敛。两种语言均保持 LOCAL 业务授权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Java 恢复 · 共存",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Mcp-Session-Id",
+                "value": "{{_sid}}"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "{{_version}}"
+              }
+            ],
+            "description": "每次按名称单独 Send，先等目录收敛。两种语言均保持 LOCAL 业务授权。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

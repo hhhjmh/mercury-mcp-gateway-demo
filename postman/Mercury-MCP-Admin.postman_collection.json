@@ -1,0 +1,1002 @@
+{
+  "info": {
+    "name": "Mercury-MCP-Admin",
+    "_postman_id": "0cfda572-f489-4dbe-a318-146aaaa00003",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "只读检查与隔离 H2 写入。写入默认锁定，执行前请阅读 README。"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Mercury MCP · 单一回环实例。会话只存运行时变量，关闭后删除。",
+          "const env = k => pm.environment.get(k);",
+          "const gw = env(\"gatewayUrl\"), proto = env(\"protocol\");",
+          "const tool = lang => env(lang === \"J\" ? \"javaTool\" : \"pythonTool\");",
+          "const check = (title, fn) => pm.test(title, fn);",
+          "const eq = (a, b) => pm.expect(a).to.eql(b);",
+          "const required = (a, msg) => { if (!a) throw Error(msg); };",
+          "const parse = (r, id) => {",
+          "  const text = r.text().trim();",
+          "  const events = text.split(/\\r?\\n\\r?\\n/).map(block => block.split(/\\r?\\n/)",
+          "    .filter(line => line.startsWith(\"data:\")).map(line => line.slice(5).trimStart()).join(\"\\n\")).filter(Boolean);",
+          "  const list = (events.length ? events : [text]).map(raw => JSON.parse(raw));",
+          "  const hits = list.filter(x => x.id === id && x.jsonrpc === \"2.0\");",
+          "  required(hits.length === 1, \"没有唯一匹配的 JSON-RPC 响应 \" + id);",
+          "  return hits[0];",
+          "};",
+          "const initParams = () => ({protocolVersion:proto,capabilities:{},clientInfo:{name:\"mercury-postman\",version:\"2.0\"}});",
+          "const headers = (token, session) => {",
+          "  const h = {Accept:\"application/json, text/event-stream\",\"Content-Type\":\"application/json\",Authorization:\"Bearer \"+token};",
+          "  if (session) { h[\"Mcp-Session-Id\"]=session.sid; h[\"MCP-Protocol-Version\"]=session.version; }",
+          "  return h;",
+          "};",
+          "function rpc(token, s, method, params, id, cb) {",
+          "  const req = {url:gw, method:method?\"POST\":\"DELETE\", header:headers(token,s)};",
+          "  if (method) req.body={mode:\"raw\",raw:JSON.stringify({jsonrpc:\"2.0\",method,params,id})};",
+          "  pm.sendRequest(req, (err,r) => { if(err) throw err; cb(r); });",
+          "}",
+          "function opened(r) {",
+          "  eq(r.code,200);",
+          "  const data=parse(r,1); eq(data.error,undefined);",
+          "  eq(data.result.protocolVersion,proto);",
+          "  required(data.result.capabilities.tools,\"未协商 tools\");",
+          "  const sid=r.headers.get(\"Mcp-Session-Id\");",
+          "  required(sid,\"缺少 Mcp-Session-Id\");",
+          "  return {sid,version:data.result.protocolVersion};",
+          "}",
+          "function automatic(token, next) {",
+          "  rpc(token,null,\"initialize\",initParams(),1,r=>{",
+          "    const s=opened(r);",
+          "    rpc(token,s,\"notifications/initialized\",{},undefined,res=>{",
+          "      if(res.code!==202) { rpc(token,s,null,{},undefined,()=>{}); throw Error(\"初始化通知失败 \"+res.code); }",
+          "      next(s);",
+          "    });",
+          "  });",
+          "}",
+          "function callCheck(r,id,lang,want) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,id);",
+          "  if(typeof want===\"number\"){",
+          "    eq(msg.error.code,want);",
+          "    required(!msg.result && msg.error.data.traceId && msg.error.data.requestId,\"拒绝响应不完整\");",
+          "    return;",
+          "  }",
+          "  eq(msg.error,undefined);",
+          "  const result=msg.result;",
+          "  if(want===\"SHIPPED\") {",
+          "    eq(result.isError,false);",
+          "    const obj=result.structuredContent || JSON.parse(result.content[0].text);",
+          "    eq(obj,{orderId:env(\"orderId\"),status:want,source:tool(lang).split(\"_tools_\")[0]});",
+          "  } else {",
+          "    eq(result.isError,true); eq(JSON.parse(result.content[0].text).code,want);",
+          "  }",
+          "}",
+          "function listCheck(r, expected) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,2); eq(msg.error,undefined);",
+          "  const list=msg.result.tools;",
+          "  required(!msg.result.nextCursor,\"需核实后续页\");",
+          "  eq(list.map(t=>t.name).sort(),expected.split(\"\").map(tool).sort());",
+          "  list.forEach(t=>{",
+          "    eq(t.inputSchema.type,\"object\");",
+          "    eq(t.inputSchema.properties.orderId.type,\"string\");",
+          "    pm.expect(t.inputSchema.required).to.include(\"orderId\");",
+          "  });",
+          "}",
+          "function verifyOrders(s, token, tests, done) {",
+          "  if(!tests.length) return done();",
+          "  const [lang,want]=tests.shift();",
+          "  rpc(token,s,\"tools/call\",{name:tool(lang),arguments:{orderId:env(want===\"ACCESS_DENIED\"?\"deniedOrderId\":\"orderId\")}},3,r=>{",
+          "    check(tool(lang)+\" → \"+want,()=>callCheck(r,3,lang,want));",
+          "    verifyOrders(s,token,tests,done);",
+          "  });",
+          "}",
+          "const base=env(\"adminUrl\")+\"/api/admin/\";",
+          "const same = (a,b)=>[\"environment\",\"namespace\",\"serverId\",\"originalToolName\"].every(k=>a[k]===b[k]);",
+          "const nameOf = a=>a.serverId+\"_tools_\"+a.originalToolName;",
+          "function readAdmin(path, next) {",
+          " pm.sendRequest({method:\"GET\",url:base+path,header:{Authorization:\"Bearer \"+env(\"adminToken\")}},(err,r)=>{",
+          "   if(err)throw err; eq(r.code,200); next(r.json());",
+          " });",
+          "}",
+          "function matchView(x) {",
+          " required(Number.isSafeInteger(x.policy.version),\"缺少版本\");",
+          " required(Array.isArray(x.policy.assets)&&Array.isArray(x.policy.grants)&&Array.isArray(x.tools),\"目录或策略不完整\");",
+          " x.tools.filter(t=>[tool(\"J\"),tool(\"P\")].includes(nameOf(t.asset))).forEach(t=>{",
+          "  eq(JSON.parse(t.inputSchema).properties.orderId.type,\"string\");",
+          "  required(x.policy.assets.some(a=>same(a.asset,t.asset)),\"缺少对应资产\");",
+          " });",
+          "}",
+          "function matches(g,a) {return same(g.asset,a) && g.application===\"order-demo\" && g.subjectType===c.kind && g.subjectId===c.id && g.enabled===true;}",
+          "function inSync(s,n) {return s.mode===\"ADMIN\" && s.effective===true && s.syncResult===\"IN_SYNC\" && s.loadedVersion===n;}",
+          "const c = {",
+          " \"未认证拒绝\": {",
+          "  \"path\": \"view\",",
+          "  \"write\": false,",
+          "  \"guest\": true",
+          " },",
+          " \"管理员 · 服务与工具 Schema\": {",
+          "  \"path\": \"view\",",
+          "  \"write\": false",
+          " },",
+          " \"授权列表与当前版本\": {",
+          "  \"path\": \"view\",",
+          "  \"write\": false",
+          " },",
+          " \"Gateway 实例与生效版本\": {",
+          "  \"path\": \"status\",",
+          "  \"write\": false",
+          " },",
+          " \"工具调用记录\": {",
+          "  \"path\": \"logs?management=false&page={{logPage}}&keyword={{logKeyword}}\",",
+          "  \"write\": false",
+          " },",
+          " \"管理操作记录\": {",
+          "  \"path\": \"logs?management=true&page={{logPage}}&keyword={{logKeyword}}\",",
+          "  \"write\": false",
+          " },",
+          " \"同步服务目录\": {",
+          "  \"path\": \"sync\",",
+          "  \"write\": true",
+          " },",
+          " \"上架 Java\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"on\": true",
+          " },",
+          " \"上架 Python\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"P\",",
+          "  \"on\": true",
+          " },",
+          " \"授予用户 · buyer\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"USER\",",
+          "  \"id\": \"buyer\"",
+          " },",
+          " \"撤销用户 · buyer\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"USER\",",
+          "  \"id\": \"buyer\"",
+          " },",
+          " \"授予部门 · orders\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"DEPARTMENT\",",
+          "  \"id\": \"orders\"",
+          " },",
+          " \"撤销部门 · orders\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"DEPARTMENT\",",
+          "  \"id\": \"orders\"",
+          " },",
+          " \"授予角色 · reader\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"ROLE\",",
+          "  \"id\": \"reader\"",
+          " },",
+          " \"撤销角色 · reader\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"ROLE\",",
+          "  \"id\": \"reader\"",
+          " },",
+          " \"授予纯应用 · order-demo\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"APPLICATION\",",
+          "  \"id\": \"order-demo\"",
+          " },",
+          " \"撤销纯应用 · order-demo\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"APPLICATION\",",
+          "  \"id\": \"order-demo\"",
+          " },",
+          " \"下架 Java\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"on\": false",
+          " },",
+          " \"下架 Python\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"P\",",
+          "  \"on\": false",
+          " }",
+          "}[pm.info.requestName];",
+          "required(c,'请求名称不匹配，请重新导入');",
+          "pm.variables.set(\"_writeUrl\",\"\");",
+          "required(base===\"http://127.0.0.1:19090/api/admin/\" && gw===\"http://127.0.0.1:8080/mcp\",\"仅用于默认本机地址\");",
+          "if(!c.guest)required(env(\"adminToken\"),\"缺少本地管理令牌\");",
+          "if(c.write) {",
+          " required(env(\"writeScope\")===\"ISOLATED_H2\",\"仅在独立测试库启用 ISOLATED_H2\");",
+          " readAdmin(\"view\",v=>{",
+          "  matchView(v);",
+          "  const p=v.policy;",
+          "  pm.variables.set(\"_before\",p.version);",
+          "  if(c.path===\"sync\"){",
+          "   required(!p.assets.length&&!p.grants.length,\"同步用例要求空白测试库\");",
+          "  }else{",
+          "   const hits=v.tools.filter(t=>nameOf(t.asset)===tool(c.lang));",
+          "   eq(hits.length,1);",
+          "   const asset=hits[0].asset;",
+          "   const pub=p.assets.find(a=>same(a.asset,asset));",
+          "   required(pub,\"找不到工具，请先同步\");",
+          "   const revoke=c.path===\"revoke\";",
+          "   if(revoke)required(p.grants.length===1 && matches(p.grants[0],asset),\"撤销前需且仅有本用例授权\");",
+          "   else eq(p.grants.length,0);",
+          "   const data={version:p.version};",
+          "   if(c.path===\"tool\"){ eq(pub.published,!c.on); Object.assign(data,{asset,published:c.on}); }",
+          "   else{",
+          "    eq(pub.published,true);",
+          "    data.grant=revoke?p.grants[0]:{asset,application:\"order-demo\",subjectType:c.kind,subjectId:c.id,enabled:true};",
+          "   }",
+          "   pm.variables.set(\"_json\",JSON.stringify(data));",
+          "  }",
+          "  pm.variables.set(\"_writeUrl\",base+c.path);",
+          " });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Mercury MCP · 单一回环实例。会话只存运行时变量，关闭后删除。",
+          "const env = k => pm.environment.get(k);",
+          "const gw = env(\"gatewayUrl\"), proto = env(\"protocol\");",
+          "const tool = lang => env(lang === \"J\" ? \"javaTool\" : \"pythonTool\");",
+          "const check = (title, fn) => pm.test(title, fn);",
+          "const eq = (a, b) => pm.expect(a).to.eql(b);",
+          "const required = (a, msg) => { if (!a) throw Error(msg); };",
+          "const parse = (r, id) => {",
+          "  const text = r.text().trim();",
+          "  const events = text.split(/\\r?\\n\\r?\\n/).map(block => block.split(/\\r?\\n/)",
+          "    .filter(line => line.startsWith(\"data:\")).map(line => line.slice(5).trimStart()).join(\"\\n\")).filter(Boolean);",
+          "  const list = (events.length ? events : [text]).map(raw => JSON.parse(raw));",
+          "  const hits = list.filter(x => x.id === id && x.jsonrpc === \"2.0\");",
+          "  required(hits.length === 1, \"没有唯一匹配的 JSON-RPC 响应 \" + id);",
+          "  return hits[0];",
+          "};",
+          "const initParams = () => ({protocolVersion:proto,capabilities:{},clientInfo:{name:\"mercury-postman\",version:\"2.0\"}});",
+          "const headers = (token, session) => {",
+          "  const h = {Accept:\"application/json, text/event-stream\",\"Content-Type\":\"application/json\",Authorization:\"Bearer \"+token};",
+          "  if (session) { h[\"Mcp-Session-Id\"]=session.sid; h[\"MCP-Protocol-Version\"]=session.version; }",
+          "  return h;",
+          "};",
+          "function rpc(token, s, method, params, id, cb) {",
+          "  const req = {url:gw, method:method?\"POST\":\"DELETE\", header:headers(token,s)};",
+          "  if (method) req.body={mode:\"raw\",raw:JSON.stringify({jsonrpc:\"2.0\",method,params,id})};",
+          "  pm.sendRequest(req, (err,r) => { if(err) throw err; cb(r); });",
+          "}",
+          "function opened(r) {",
+          "  eq(r.code,200);",
+          "  const data=parse(r,1); eq(data.error,undefined);",
+          "  eq(data.result.protocolVersion,proto);",
+          "  required(data.result.capabilities.tools,\"未协商 tools\");",
+          "  const sid=r.headers.get(\"Mcp-Session-Id\");",
+          "  required(sid,\"缺少 Mcp-Session-Id\");",
+          "  return {sid,version:data.result.protocolVersion};",
+          "}",
+          "function automatic(token, next) {",
+          "  rpc(token,null,\"initialize\",initParams(),1,r=>{",
+          "    const s=opened(r);",
+          "    rpc(token,s,\"notifications/initialized\",{},undefined,res=>{",
+          "      if(res.code!==202) { rpc(token,s,null,{},undefined,()=>{}); throw Error(\"初始化通知失败 \"+res.code); }",
+          "      next(s);",
+          "    });",
+          "  });",
+          "}",
+          "function callCheck(r,id,lang,want) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,id);",
+          "  if(typeof want===\"number\"){",
+          "    eq(msg.error.code,want);",
+          "    required(!msg.result && msg.error.data.traceId && msg.error.data.requestId,\"拒绝响应不完整\");",
+          "    return;",
+          "  }",
+          "  eq(msg.error,undefined);",
+          "  const result=msg.result;",
+          "  if(want===\"SHIPPED\") {",
+          "    eq(result.isError,false);",
+          "    const obj=result.structuredContent || JSON.parse(result.content[0].text);",
+          "    eq(obj,{orderId:env(\"orderId\"),status:want,source:tool(lang).split(\"_tools_\")[0]});",
+          "  } else {",
+          "    eq(result.isError,true); eq(JSON.parse(result.content[0].text).code,want);",
+          "  }",
+          "}",
+          "function listCheck(r, expected) {",
+          "  eq(r.code,200);",
+          "  const msg=parse(r,2); eq(msg.error,undefined);",
+          "  const list=msg.result.tools;",
+          "  required(!msg.result.nextCursor,\"需核实后续页\");",
+          "  eq(list.map(t=>t.name).sort(),expected.split(\"\").map(tool).sort());",
+          "  list.forEach(t=>{",
+          "    eq(t.inputSchema.type,\"object\");",
+          "    eq(t.inputSchema.properties.orderId.type,\"string\");",
+          "    pm.expect(t.inputSchema.required).to.include(\"orderId\");",
+          "  });",
+          "}",
+          "function verifyOrders(s, token, tests, done) {",
+          "  if(!tests.length) return done();",
+          "  const [lang,want]=tests.shift();",
+          "  rpc(token,s,\"tools/call\",{name:tool(lang),arguments:{orderId:env(want===\"ACCESS_DENIED\"?\"deniedOrderId\":\"orderId\")}},3,r=>{",
+          "    check(tool(lang)+\" → \"+want,()=>callCheck(r,3,lang,want));",
+          "    verifyOrders(s,token,tests,done);",
+          "  });",
+          "}",
+          "const base=env(\"adminUrl\")+\"/api/admin/\";",
+          "const same = (a,b)=>[\"environment\",\"namespace\",\"serverId\",\"originalToolName\"].every(k=>a[k]===b[k]);",
+          "const nameOf = a=>a.serverId+\"_tools_\"+a.originalToolName;",
+          "function readAdmin(path, next) {",
+          " pm.sendRequest({method:\"GET\",url:base+path,header:{Authorization:\"Bearer \"+env(\"adminToken\")}},(err,r)=>{",
+          "   if(err)throw err; eq(r.code,200); next(r.json());",
+          " });",
+          "}",
+          "function matchView(x) {",
+          " required(Number.isSafeInteger(x.policy.version),\"缺少版本\");",
+          " required(Array.isArray(x.policy.assets)&&Array.isArray(x.policy.grants)&&Array.isArray(x.tools),\"目录或策略不完整\");",
+          " x.tools.filter(t=>[tool(\"J\"),tool(\"P\")].includes(nameOf(t.asset))).forEach(t=>{",
+          "  eq(JSON.parse(t.inputSchema).properties.orderId.type,\"string\");",
+          "  required(x.policy.assets.some(a=>same(a.asset,t.asset)),\"缺少对应资产\");",
+          " });",
+          "}",
+          "function matches(g,a) {return same(g.asset,a) && g.application===\"order-demo\" && g.subjectType===c.kind && g.subjectId===c.id && g.enabled===true;}",
+          "function inSync(s,n) {return s.mode===\"ADMIN\" && s.effective===true && s.syncResult===\"IN_SYNC\" && s.loadedVersion===n;}",
+          "const c = {",
+          " \"未认证拒绝\": {",
+          "  \"path\": \"view\",",
+          "  \"write\": false,",
+          "  \"guest\": true",
+          " },",
+          " \"管理员 · 服务与工具 Schema\": {",
+          "  \"path\": \"view\",",
+          "  \"write\": false",
+          " },",
+          " \"授权列表与当前版本\": {",
+          "  \"path\": \"view\",",
+          "  \"write\": false",
+          " },",
+          " \"Gateway 实例与生效版本\": {",
+          "  \"path\": \"status\",",
+          "  \"write\": false",
+          " },",
+          " \"工具调用记录\": {",
+          "  \"path\": \"logs?management=false&page={{logPage}}&keyword={{logKeyword}}\",",
+          "  \"write\": false",
+          " },",
+          " \"管理操作记录\": {",
+          "  \"path\": \"logs?management=true&page={{logPage}}&keyword={{logKeyword}}\",",
+          "  \"write\": false",
+          " },",
+          " \"同步服务目录\": {",
+          "  \"path\": \"sync\",",
+          "  \"write\": true",
+          " },",
+          " \"上架 Java\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"on\": true",
+          " },",
+          " \"上架 Python\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"P\",",
+          "  \"on\": true",
+          " },",
+          " \"授予用户 · buyer\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"USER\",",
+          "  \"id\": \"buyer\"",
+          " },",
+          " \"撤销用户 · buyer\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"USER\",",
+          "  \"id\": \"buyer\"",
+          " },",
+          " \"授予部门 · orders\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"DEPARTMENT\",",
+          "  \"id\": \"orders\"",
+          " },",
+          " \"撤销部门 · orders\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"DEPARTMENT\",",
+          "  \"id\": \"orders\"",
+          " },",
+          " \"授予角色 · reader\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"ROLE\",",
+          "  \"id\": \"reader\"",
+          " },",
+          " \"撤销角色 · reader\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"ROLE\",",
+          "  \"id\": \"reader\"",
+          " },",
+          " \"授予纯应用 · order-demo\": {",
+          "  \"path\": \"grant\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"APPLICATION\",",
+          "  \"id\": \"order-demo\"",
+          " },",
+          " \"撤销纯应用 · order-demo\": {",
+          "  \"path\": \"revoke\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"kind\": \"APPLICATION\",",
+          "  \"id\": \"order-demo\"",
+          " },",
+          " \"下架 Java\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"J\",",
+          "  \"on\": false",
+          " },",
+          " \"下架 Python\": {",
+          "  \"path\": \"tool\",",
+          "  \"write\": true,",
+          "  \"lang\": \"P\",",
+          "  \"on\": false",
+          " }",
+          "}[pm.info.requestName];",
+          "required(c,'请求名称不匹配，请重新导入');",
+          "const r=pm.response;",
+          "check(\"认证及 HTTP\",()=>eq(r.code,c.guest?401:200));",
+          "function prove(token,label,allow) {",
+          " automatic(token,s=>rpc(token,s,\"tools/list\",{},2,resp=>{",
+          "   check(label+\" · 目录\",()=>listCheck(resp,allow?\"J\":\"\"));",
+          "   verifyOrders(s,token,[[\"J\",allow?\"SHIPPED\":-32001]],()=>rpc(token,s,null,{},undefined,end=>check(label+\" · 关闭\",()=>eq(end.code,200))));",
+          " }));",
+          "}",
+          "if(!c.guest && r.code===200){",
+          " if(!c.write){",
+          "  if(c.path===\"view\")check(\"工具资产、版本与授权结构\",()=>matchView(r.json()));",
+          "  else if(c.path===\"status\")readAdmin(\"view\",v=>check(\"生效版本与健康目录\",()=>{",
+          "   const x=r.json();eq(inSync(x.status,v.policy.version),true);",
+          "   for(const lang of [\"J\",\"P\"])required(x.tools.some(t=>nameOf(t.asset)===tool(lang)&&t.healthy&&t.instances.some(i=>i.healthy)),\"未发现健康实例 \"+lang);",
+          "  }));",
+          "  else check(\"记录结构及正文脱敏\",()=>{",
+          "   const records=r.json();pm.expect(records).to.be.an(\"array\");",
+          "   for(const row of records){",
+          "    required(row.RECORDED_AT && (c.path.includes(\"true\")?row.OPERATION:row.OUTCOME && row.REQUEST_ID && row.TRACE_ID),\"缺少记录字段\");",
+          "    for(const value of [env(\"adminToken\"),env(\"userToken\"),env(\"orderId\"),env(\"deniedOrderId\"),\"SHIPPED\"]) required(!JSON.stringify(row).includes(value),\"日志出现凭据或正文\");",
+          "   }",
+          "  });",
+          " } else readAdmin(\"view\",v=>{",
+          "   const next=Number(pm.variables.get(\"_before\"))+1;",
+          "   check(\"写后策略和版本\",()=>{",
+          "    matchView(v);eq(v.policy.version,next);",
+          "    if(c.path===\"sync\")for(const lang of [\"J\",\"P\"])required(v.policy.assets.some(a=>nameOf(a.asset)===tool(lang)&&!a.published),\"未确认新工具默认关闭\");",
+          "    else {",
+          "     const a=JSON.parse(pm.variables.get(\"_json\"));",
+          "     if(c.path===\"tool\")eq(v.policy.assets.find(x=>same(x.asset,a.asset)).published,c.on);",
+          "     else eq(v.policy.grants.filter(g=>matches(g,a.grant.asset)).length,c.path===\"grant\"?1:0);",
+          "    }",
+          "   });",
+          "   const poll=left=>readAdmin(\"status\",x=>{",
+          "    if(!inSync(x.status,next)&&left>0)return setTimeout(()=>poll(left-1),400);",
+          "    check(\"Gateway 已加载新版本\",()=>eq(inSync(x.status,next),true));",
+          "    if(c.kind){",
+          "     const grant=c.path===\"grant\";",
+          "     prove(env(\"userToken\"),\"用户\",grant && c.kind!==\"APPLICATION\");",
+          "     prove(env(\"appToken\"),\"纯应用\",grant && c.kind===\"APPLICATION\");",
+          "     prove(env(\"peerToken\"),\"跨部门\",false);",
+          "     prove(env(\"otherToken\"),\"跨应用\",false);",
+          "    }",
+          "   });",
+          "   poll(30);",
+          " });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 只读 · 身份、目录与记录",
+      "description": "只读。选择本地环境，设置仅本机使用的管理令牌。同步前可为空。",
+      "item": [
+        {
+          "name": "未认证拒绝",
+          "request": {
+            "method": "GET",
+            "url": "{{adminUrl}}/api/admin/view",
+            "description": "只读。选择本地环境，设置仅本机使用的管理令牌。同步前可为空。\nGET /api/admin/view",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "管理员 · 服务与工具 Schema",
+          "request": {
+            "method": "GET",
+            "url": "{{adminUrl}}/api/admin/view",
+            "description": "只读。选择本地环境，设置仅本机使用的管理令牌。同步前可为空。\nGET /api/admin/view",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "授权列表与当前版本",
+          "request": {
+            "method": "GET",
+            "url": "{{adminUrl}}/api/admin/view",
+            "description": "只读。选择本地环境，设置仅本机使用的管理令牌。同步前可为空。\nGET /api/admin/view",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Gateway 实例与生效版本",
+          "request": {
+            "method": "GET",
+            "url": "{{adminUrl}}/api/admin/status",
+            "description": "只读。选择本地环境，设置仅本机使用的管理令牌。同步前可为空。\nGET /api/admin/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "工具调用记录",
+          "request": {
+            "method": "GET",
+            "url": "{{adminUrl}}/api/admin/logs?management=false&page={{logPage}}&keyword={{logKeyword}}",
+            "description": "只读。选择本地环境，设置仅本机使用的管理令牌。同步前可为空。\nGET /api/admin/logs?management=false&page={{logPage}}&keyword={{logKeyword}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "管理操作记录",
+          "request": {
+            "method": "GET",
+            "url": "{{adminUrl}}/api/admin/logs?management=true&page={{logPage}}&keyword={{logKeyword}}",
+            "description": "只读。选择本地环境，设置仅本机使用的管理令牌。同步前可为空。\nGET /api/admin/logs?management=true&page={{logPage}}&keyword={{logKeyword}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 写入 · 独立空库同步及上架",
+      "description": "仅用于本地新建空白测试库，两服务在线。设置 writeScope 后逐组操作。先同步，在没有授权时上架。",
+      "item": [
+        {
+          "name": "同步服务目录",
+          "request": {
+            "method": "POST",
+            "url": "{{_writeUrl}}",
+            "description": "仅用于本地新建空白测试库，两服务在线。设置 writeScope 后逐组操作。先同步，在没有授权时上架。\nPOST /api/admin/sync",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "上架 Java",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "仅用于本地新建空白测试库，两服务在线。设置 writeScope 后逐组操作。先同步，在没有授权时上架。\nPUT /api/admin/tool",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "上架 Python",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "仅用于本地新建空白测试库，两服务在线。设置 writeScope 后逐组操作。先同步，在没有授权时上架。\nPUT /api/admin/tool",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 写入 · Java 四类逐项授权及撤销",
+      "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。",
+      "item": [
+        {
+          "name": "授予用户 · buyer",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPUT /api/admin/grant",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "撤销用户 · buyer",
+          "request": {
+            "method": "POST",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPOST /api/admin/revoke",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "授予部门 · orders",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPUT /api/admin/grant",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "撤销部门 · orders",
+          "request": {
+            "method": "POST",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPOST /api/admin/revoke",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "授予角色 · reader",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPUT /api/admin/grant",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "撤销角色 · reader",
+          "request": {
+            "method": "POST",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPOST /api/admin/revoke",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "授予纯应用 · order-demo",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPUT /api/admin/grant",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "撤销纯应用 · order-demo",
+          "request": {
+            "method": "POST",
+            "url": "{{_writeUrl}}",
+            "description": "前置为双工具上架、无任何授权。每次保存和撤销后等待加载，自动以真实身份验证。必须按顺序执行。\nPOST /api/admin/revoke",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 写入 · 测试后下架",
+      "description": "无授权时下架两个订单工具。",
+      "item": [
+        {
+          "name": "下架 Java",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "无授权时下架两个订单工具。\nPUT /api/admin/tool",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "下架 Python",
+          "request": {
+            "method": "PUT",
+            "url": "{{_writeUrl}}",
+            "description": "无授权时下架两个订单工具。\nPUT /api/admin/tool",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
